@@ -16,9 +16,13 @@ internal sealed class Handwriting(int seed = 4321)
 
     public IReadOnlyList<Stroke> Strokes => _strokes;
 
+    /// <summary>Anotação de cada símbolo escrito: índices dos traços e significado.</summary>
+    public List<(int[] StrokeIndexes, string Label)> Symbols { get; } = [];
+
     /// <summary>Escreve uma forma com o canto superior esquerdo em (left, top) e tamanho aproximado <paramref name="size"/>.</summary>
-    public Handwriting Write(string shapeClass, double left, double top, double size, int variant = 0)
+    public Handwriting Write(string shapeClass, double left, double top, double size, int variant = 0, string? label = null)
     {
+        int first = _strokes.Count;
         List<List<List<(double X, double Y)>>> shapes = [.. DefaultTemplates.BaseShapes().Where(b => b.ShapeClass == shapeClass).Select(b => b.Shape)];
         List<List<(double X, double Y)>> varied = DefaultTemplates.Vary(shapes[variant % shapes.Count], _random);
         foreach (List<(double X, double Y)> stroke in varied)
@@ -26,6 +30,7 @@ internal sealed class Handwriting(int seed = 4321)
             _strokes.Add(MakeStroke(stroke, left, top, size));
         }
 
+        Symbols.Add(([.. Enumerable.Range(first, _strokes.Count - first)], label ?? shapeClass));
         return this;
     }
 
@@ -47,6 +52,7 @@ internal sealed class Handwriting(int seed = 4321)
         }
 
         _strokes.Add(MakeStroke(points, left, top, size));
+        Symbols.Add(([_strokes.Count - 1], "?"));
         return this;
     }
 
