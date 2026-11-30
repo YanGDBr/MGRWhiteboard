@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- $Q com lista de candidatos, agrupamento, analisador espacial, perfil de caligrafia. Sem dependência de interface. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\MGR.Core\MGR.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MGR.Recognition.Tests" />
+  </ItemGroup>
+
+</Project>

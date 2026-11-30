@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <IsUiProject>true</IsUiProject>
+    <AssemblyName>MGRWhiteboard</AssemblyName>
+    <RootNamespace>MGR.App</RootNamespace>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\assets\app-icon\mgrwhiteboard.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Ícone da janela; o arquivo-fonte fica em assets/app-icon. -->
+    <AvaloniaResource Include="..\..\assets\app-icon\mgrwhiteboard.ico" Link="Assets\mgrwhiteboard.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="Avalonia.Fonts.Inter" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MGR.Core\MGR.Core.csproj" />
+    <ProjectReference Include="..\MGR.Recognition\MGR.Recognition.csproj" />
+    <ProjectReference Include="..\MGR.Rendering\MGR.Rendering.csproj" />
+  </ItemGroup>
+
+</Project>

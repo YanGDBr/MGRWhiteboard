@@ -1,0 +1,20 @@
+<Project>
+  <!--
+    O núcleo não depende de interface.
+    Só projetos marcados com IsUiProject=true podem usar bibliotecas de UI.
+    A checagem roda sobre as referências já resolvidas (pacotes, projetos e DLLs,
+    diretas ou transitivas), então pega Avalonia.* trazido por qualquer caminho.
+  -->
+  <Target Name="MgrEnforceUiFreeCore"
+          AfterTargets="ResolveAssemblyReferences"
+          Condition="'$(IsUiProject)' != 'true' And '$(IsTestProject)' != 'true'">
+    <ItemGroup>
+      <_MgrUiReference Include="@(ReferencePath)"
+                       Condition="$([System.String]::Copy('%(Filename)').StartsWith('Avalonia'))
+                               Or '%(Filename)' == 'PresentationFramework'
+                               Or '%(Filename)' == 'System.Windows.Forms'" />
+    </ItemGroup>
+    <Error Condition="'@(_MgrUiReference)' != ''"
+           Text="$(MSBuildProjectName) não pode depender de interface, mas resolve: @(_MgrUiReference->'%(Filename)', ', '). Só projetos com IsUiProject=true podem." />
+  </Target>
+</Project>

@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MGR.App/MGR.App.csproj" />
+    <Project Path="src/MGR.Core/MGR.Core.csproj" />
+    <Project Path="src/MGR.Recognition/MGR.Recognition.csproj" />
+    <Project Path="src/MGR.Rendering/MGR.Rendering.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MGR.Core.Tests/MGR.Core.Tests.csproj" />
+    <Project Path="tests/MGR.Recognition.Tests/MGR.Recognition.Tests.csproj" />
+    <Project Path="tests/MGR.Rendering.Tests/MGR.Rendering.Tests.csproj" />
+  </Folder>
+</Solution>

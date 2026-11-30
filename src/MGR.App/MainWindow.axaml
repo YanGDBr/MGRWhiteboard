@@ -1,0 +1,12 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="MGR.App.MainWindow"
+        Title="MGRWhiteboard"
+        Icon="avares://MGRWhiteboard/Assets/mgrwhiteboard.ico"
+        Width="1280" Height="800"
+        WindowStartupLocation="CenterScreen">
+  <TextBlock Text="MGRWhiteboard"
+             HorizontalAlignment="Center"
+             VerticalAlignment="Center"
+             FontSize="24" />
+</Window>

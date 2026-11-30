@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Documento, traços com versão, geometria, índice espacial, desfazer/refazer. Sem dependência de interface. -->
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MGR.Core.Tests" />
+  </ItemGroup>
+
+</Project>

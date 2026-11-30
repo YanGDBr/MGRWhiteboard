@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Árvore da expressão para desenho, variantes de estilo. Sem dependência de interface. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\MGR.Core\MGR.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MGR.Rendering.Tests" />
+  </ItemGroup>
+
+</Project>
