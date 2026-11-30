@@ -1,0 +1,46 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+  <sys:String x:Key="App.Title">Gravador de amostras de escrita</sys:String>
+  <sys:String x:Key="Setup.Consent">As escritas ficam neste computador e servem só para medir o reconhecimento.</sys:String>
+  <sys:String x:Key="Setup.Writer">Identificador anônimo de quem escreve</sys:String>
+  <sys:String x:Key="Setup.WriterExample">Exemplo: p01</sys:String>
+  <sys:String x:Key="Setup.Split">Conjunto</sys:String>
+  <sys:String x:Key="Setup.Train">Treino</sys:String>
+  <sys:String x:Key="Setup.Validation">Validação</sys:String>
+  <sys:String x:Key="Setup.Test">Teste</sys:String>
+  <sys:String x:Key="Setup.Device">Dispositivo</sys:String>
+  <sys:String x:Key="Setup.DefaultDevice">mouse</sys:String>
+  <sys:String x:Key="Setup.Start">Concordo e quero começar</sys:String>
+  <sys:String x:Key="Setup.InvalidWriter">Use letras sem acento, números, hífen ou sublinhado no identificador.</sys:String>
+  <sys:String x:Key="Setup.MissingDevice">Informe o dispositivo usado para escrever.</sys:String>
+  <sys:String x:Key="Setup.PromptError">Não foi possível ler o roteiro. Confira o arquivo prompts.txt e tente novamente.</sys:String>
+  <sys:String x:Key="Setup.EmptyPrompts">Adicione pelo menos um alvo ao arquivo prompts.txt para começar.</sys:String>
+
+  <sys:String x:Key="Writing.Progress">Amostra {0} de {1}</sys:String>
+  <sys:String x:Key="Writing.Instruction">Escreva a expressão no espaço abaixo.</sys:String>
+  <sys:String x:Key="Writing.Scribble">Faça um rabisco livre no espaço abaixo.</sys:String>
+  <sys:String x:Key="Writing.Canvas">Área de escrita e seleção de traços</sys:String>
+  <sys:String x:Key="Writing.Undo">Desfazer traço</sys:String>
+  <sys:String x:Key="Writing.Clear">Limpar</sys:String>
+  <sys:String x:Key="Writing.Annotate">Anotar</sys:String>
+  <sys:String x:Key="Writing.Recognizing">Preparando a pré-anotação…</sys:String>
+
+  <sys:String x:Key="Annotation.Instruction">Clique nos traços para selecionar ou tirar da seleção. Revise os grupos e seus rótulos.</sys:String>
+  <sys:String x:Key="Annotation.Scribble">Todos os traços deste alvo são anotados como rabisco (?).</sys:String>
+  <sys:String x:Key="Annotation.Group">Agrupar seleção</sys:String>
+  <sys:String x:Key="Annotation.Split">Separar</sys:String>
+  <sys:String x:Key="Annotation.Label">Rótulo do grupo</sys:String>
+  <sys:String x:Key="Annotation.LabelExample">Exemplo: ×</sys:String>
+  <sys:String x:Key="Annotation.MarkScribble">Marcar como rabisco (?)</sys:String>
+  <sys:String x:Key="Annotation.Unlabeled">Sem rótulo</sys:String>
+  <sys:String x:Key="Annotation.Expected">Estrutura esperada</sys:String>
+  <sys:String x:Key="Annotation.MissingLabels">Atribua um rótulo a todos os traços antes de salvar.</sys:String>
+  <sys:String x:Key="Annotation.Back">Voltar à escrita</sys:String>
+  <sys:String x:Key="Annotation.Save">Salvar amostra</sys:String>
+  <sys:String x:Key="Annotation.SaveError">Não foi possível salvar a amostra. Confira o acesso à pasta de amostras e tente novamente.</sys:String>
+
+  <sys:String x:Key="Result.Title">Roteiro concluído</sys:String>
+  <sys:String x:Key="Result.Saved">Amostras salvas nesta sessão: {0}.</sys:String>
+  <sys:String x:Key="Result.Restart">Iniciar nova sessão</sys:String>
+</ResourceDictionary>

@@ -1,0 +1,117 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:MGR.InkRecorder"
+        x:Class="MGR.InkRecorder.MainWindow"
+        Title="{StaticResource App.Title}"
+        Width="960" Height="720" MinWidth="740" MinHeight="620"
+        WindowStartupLocation="CenterScreen"
+        Background="#F3F5F8" Foreground="#192638">
+  <Window.Styles>
+    <Style Selector="TextBlock.field">
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.hint">
+      <Setter Property="Foreground" Value="#4B5E75" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.status">
+      <Setter Property="Foreground" Value="#844016" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+  </Window.Styles>
+
+  <Grid RowDefinitions="Auto,*">
+    <Border Background="White" BorderBrush="#D8E0E9" BorderThickness="0,0,0,1" Padding="24,16">
+      <TextBlock Text="{StaticResource App.Title}" FontSize="21" FontWeight="SemiBold" />
+    </Border>
+
+    <Grid Grid.Row="1" Margin="24,16,24,20">
+      <Border x:Name="Setup" MaxWidth="490" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+              Padding="28" Background="White" BorderBrush="#D8E0E9" BorderThickness="1" CornerRadius="10">
+        <StackPanel Spacing="16">
+          <TextBlock Classes="hint" Text="{StaticResource Setup.Consent}" FontSize="16" />
+          <StackPanel Spacing="5">
+            <TextBlock Classes="field" Text="{StaticResource Setup.Writer}" />
+            <TextBox x:Name="Writer" PlaceholderText="{StaticResource Setup.WriterExample}" MaxLength="40"
+                     AutomationProperties.Name="{StaticResource Setup.Writer}" />
+          </StackPanel>
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+            <StackPanel Spacing="5">
+              <TextBlock Classes="field" Text="{StaticResource Setup.Split}" />
+              <ComboBox x:Name="SplitPicker" SelectedIndex="0" HorizontalAlignment="Stretch"
+                        AutomationProperties.Name="{StaticResource Setup.Split}">
+                <ComboBoxItem Content="{StaticResource Setup.Train}" />
+                <ComboBoxItem Content="{StaticResource Setup.Validation}" />
+                <ComboBoxItem Content="{StaticResource Setup.Test}" />
+              </ComboBox>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="5">
+              <TextBlock Classes="field" Text="{StaticResource Setup.Device}" />
+              <TextBox x:Name="Device" Text="{StaticResource Setup.DefaultDevice}"
+                       AutomationProperties.Name="{StaticResource Setup.Device}" />
+            </StackPanel>
+          </Grid>
+          <TextBlock x:Name="SetupStatus" Classes="status" IsVisible="False" />
+          <Button Content="{StaticResource Setup.Start}" Classes="accent" Click="Start" />
+        </StackPanel>
+      </Border>
+
+      <Grid x:Name="Work" IsVisible="False" RowDefinitions="Auto,*,Auto" RowSpacing="12">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+          <StackPanel Spacing="3">
+            <TextBlock x:Name="Target" FontSize="26" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock x:Name="Instruction" Classes="hint" />
+          </StackPanel>
+          <TextBlock x:Name="Progress" Grid.Column="1" Classes="hint" Margin="0,8,0,0" />
+        </Grid>
+
+        <Border Grid.Row="1" Background="White" BorderBrush="#C9D4E2" BorderThickness="1" CornerRadius="8">
+          <local:InkCanvas x:Name="Pad" AutomationProperties.Name="{StaticResource Writing.Canvas}" />
+        </Border>
+
+        <Grid Grid.Row="2">
+          <Grid x:Name="WritingActions" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
+            <Button x:Name="UndoStrokeButton" Content="{StaticResource Writing.Undo}" Click="UndoStroke" />
+            <Button x:Name="ClearButton" Grid.Column="1" Content="{StaticResource Writing.Clear}" Click="Clear" />
+            <TextBlock x:Name="WritingStatus" Grid.Column="2" Classes="hint" VerticalAlignment="Center" />
+            <Button x:Name="AnnotateButton" Grid.Column="3" Content="{StaticResource Writing.Annotate}"
+                    Classes="accent" Click="Annotate" />
+          </Grid>
+          <StackPanel x:Name="AnnotationActions" IsVisible="False" Spacing="9">
+            <Grid x:Name="GroupActions" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
+              <Button x:Name="GroupButton" Content="{StaticResource Annotation.Group}" Click="Group" VerticalAlignment="Bottom" />
+              <Button x:Name="SeparateButton" Grid.Column="1" Content="{StaticResource Annotation.Split}" Click="Separate" VerticalAlignment="Bottom" />
+              <StackPanel Grid.Column="2" Spacing="4">
+                <TextBlock Classes="field" Text="{StaticResource Annotation.Label}" />
+                <TextBox x:Name="GroupLabel" PlaceholderText="{StaticResource Annotation.LabelExample}"
+                         AutomationProperties.Name="{StaticResource Annotation.Label}" />
+              </StackPanel>
+              <Button x:Name="MarkScribbleButton" Grid.Column="3" Content="{StaticResource Annotation.MarkScribble}"
+                      Click="MarkScribble" VerticalAlignment="Bottom" />
+            </Grid>
+            <StackPanel Spacing="4">
+              <TextBlock Classes="field" Text="{StaticResource Annotation.Expected}" />
+              <TextBox x:Name="Expected" AutomationProperties.Name="{StaticResource Annotation.Expected}" />
+            </StackPanel>
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+              <Button Content="{StaticResource Annotation.Back}" Click="BackToWriting" />
+              <TextBlock x:Name="AnnotationStatus" Grid.Column="1" Classes="status" VerticalAlignment="Center" />
+              <Button x:Name="SaveButton" Grid.Column="2" Content="{StaticResource Annotation.Save}"
+                      Classes="accent" Click="Save" />
+            </Grid>
+          </StackPanel>
+        </Grid>
+      </Grid>
+
+      <Border x:Name="Complete" IsVisible="False" MaxWidth="490" HorizontalAlignment="Stretch"
+              VerticalAlignment="Center" Padding="28" Background="White"
+              BorderBrush="#D8E0E9" BorderThickness="1" CornerRadius="10">
+        <StackPanel Spacing="12">
+          <TextBlock Text="{StaticResource Result.Title}" FontSize="24" FontWeight="SemiBold" />
+          <TextBlock x:Name="Result" Classes="hint" />
+          <Button Content="{StaticResource Result.Restart}" Click="Restart" />
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>
