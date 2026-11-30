@@ -1,0 +1,55 @@
+using System.Collections.Immutable;
+
+using MGR.Core.Ink;
+
+namespace MGR.Core.Expressions;
+
+/// <summary>Papel de um símbolo na expressão; orienta espaçamento e estilo de exibição.</summary>
+public enum SymbolRole
+{
+    Identifier,
+    Digit,
+    Operator,
+    Relation,
+    Arrow,
+    Other,
+}
+
+/// <summary>
+/// Nó da árvore semântica de uma expressão. Guarda o significado (a variável <c>x</c>),
+/// nunca a aparência: o estilo de exibição é aplicado na renderização.
+/// </summary>
+public abstract record MathNode
+{
+    /// <summary>Todos os traços que originaram este nó e seus filhos.</summary>
+    public abstract IEnumerable<StrokeId> SourceStrokes();
+}
+
+/// <summary>Um símbolo: letra, algarismo, operador, relação ou seta.</summary>
+/// <param name="Value">Significado em Unicode simples (ex.: "x", "×", "2", "=", "⇌").</param>
+public sealed record SymbolNode(string Value, SymbolRole Role, ImmutableArray<StrokeId> Strokes) : MathNode
+{
+    public override IEnumerable<StrokeId> SourceStrokes() => Strokes;
+}
+
+/// <summary>Sequência horizontal de nós na mesma linha de base.</summary>
+public sealed record RowNode(ImmutableArray<MathNode> Children) : MathNode
+{
+    public override IEnumerable<StrokeId> SourceStrokes() => Children.SelectMany(c => c.SourceStrokes());
+}
+
+/// <summary>Base com expoente e/ou índice (ex.: x², H₂).</summary>
+public sealed record ScriptNode(MathNode Base, MathNode? Superscript, MathNode? Subscript) : MathNode
+{
+    public override IEnumerable<StrokeId> SourceStrokes() =>
+        Base.SourceStrokes()
+            .Concat(Superscript?.SourceStrokes() ?? [])
+            .Concat(Subscript?.SourceStrokes() ?? []);
+}
+
+/// <summary>Fração empilhada, com os traços da barra desenhada.</summary>
+public sealed record FractionNode(MathNode Numerator, MathNode Denominator, ImmutableArray<StrokeId> BarStrokes) : MathNode
+{
+    public override IEnumerable<StrokeId> SourceStrokes() =>
+        Numerator.SourceStrokes().Concat(BarStrokes).Concat(Denominator.SourceStrokes());
+}

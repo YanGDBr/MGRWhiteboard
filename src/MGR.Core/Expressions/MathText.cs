@@ -1,0 +1,72 @@
+using System.Text;
+
+namespace MGR.Core.Expressions;
+
+/// <summary>
+/// Converte a árvore em texto linear, no estilo do LaTeX (ex.: <c>x^{2}+2x=3</c>).
+/// Serve para testes, depuração e comparação de estruturas; não é formato de exportação.
+/// </summary>
+public static class MathText
+{
+    public static string Format(MathNode node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        var builder = new StringBuilder();
+        Append(builder, node);
+        return builder.ToString();
+    }
+
+    private static void Append(StringBuilder builder, MathNode node)
+    {
+        switch (node)
+        {
+            case SymbolNode symbol:
+                builder.Append(symbol.Value);
+                break;
+            case RowNode row:
+                foreach (MathNode child in row.Children)
+                {
+                    Append(builder, child);
+                }
+
+                break;
+            case ScriptNode script:
+                AppendGrouped(builder, script.Base, alwaysBrace: false);
+                if (script.Subscript is not null)
+                {
+                    builder.Append('_');
+                    AppendGrouped(builder, script.Subscript, alwaysBrace: true);
+                }
+
+                if (script.Superscript is not null)
+                {
+                    builder.Append('^');
+                    AppendGrouped(builder, script.Superscript, alwaysBrace: true);
+                }
+
+                break;
+            case FractionNode fraction:
+                builder.Append(@"\frac");
+                AppendGrouped(builder, fraction.Numerator, alwaysBrace: true);
+                AppendGrouped(builder, fraction.Denominator, alwaysBrace: true);
+                break;
+            default:
+                throw new NotSupportedException($"Nó desconhecido: {node.GetType().Name}");
+        }
+    }
+
+    private static void AppendGrouped(StringBuilder builder, MathNode node, bool alwaysBrace)
+    {
+        bool brace = alwaysBrace || node is RowNode or FractionNode;
+        if (brace)
+        {
+            builder.Append('{');
+        }
+
+        Append(builder, node);
+        if (brace)
+        {
+            builder.Append('}');
+        }
+    }
+}

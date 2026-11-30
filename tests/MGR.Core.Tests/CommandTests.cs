@@ -1,0 +1,141 @@
+using MGR.Core.Commands;
+using MGR.Core.Documents;
+using MGR.Core.Ink;
+
+using static MGR.Core.Tests.TestInk;
+
+namespace MGR.Core.Tests;
+
+public sealed class CommandTests
+{
+    private readonly BoardDocument _document = new();
+    private readonly CommandHistory _history;
+
+    public CommandTests() => _history = new CommandHistory(_document);
+
+    [Fact]
+    public void StrokeVersionGrowsOnEveryChange()
+    {
+        Stroke stroke = Line(0, 0, 10, 10);
+
+        Stroke moved = stroke.Translate(5, 0);
+
+        Assert.Equal(stroke.Id, moved.Id);
+        Assert.Equal(stroke.Version + 1, moved.Version);
+        Assert.Equal(5, moved.Bounds.Left);
+    }
+
+    [Fact]
+    public void UndoAndRedoAddStroke()
+    {
+        Stroke stroke = Line(0, 0, 10, 10);
+
+        _history.Execute(DocumentCommands.AddStroke(stroke));
+        Assert.Single(_document.Strokes);
+
+        _history.Undo();
+        Assert.Empty(_document.Strokes);
+
+        _history.Redo();
+        Assert.Same(stroke, Assert.Single(_document.Strokes));
+    }
+
+    [Fact]
+    public void ErasingAStrokeUndoesTheConversionAndUndoRestoresBoth()
+    {
+        Stroke a = Line(0, 0, 10, 10);
+        Stroke b = Line(0, 10, 10, 0);
+        _history.Execute(DocumentCommands.AddStroke(a));
+        _history.Execute(DocumentCommands.AddStroke(b));
+        _history.Execute(DocumentCommands.ApplyRecognition(_document, [Expression("x", a, b)]));
+
+        _history.Execute(DocumentCommands.EraseStrokes(_document, [a.Id]));
+
+        Assert.Empty(_document.Expressions);
+        Assert.Equal([b.Id], _document.Strokes.Select(s => s.Id));
+
+        _history.Undo();
+
+        Assert.Equal([a.Id, b.Id], _document.Strokes.Select(s => s.Id));
+        Assert.Equal("x", Assert.Single(_document.Expressions).ToString());
+    }
+
+    [Fact]
+    public void NewRecognitionReplacesExpressionsThatShareStrokes()
+    {
+        Stroke x1 = Line(0, 0, 10, 10);
+        Stroke x2 = Line(0, 10, 10, 0);
+        Stroke two = Line(12, -8, 16, -4);
+        _history.Execute(DocumentCommands.AddStroke(x1));
+        _history.Execute(DocumentCommands.AddStroke(x2));
+        _history.Execute(DocumentCommands.ApplyRecognition(_document, [Expression("x", x1, x2)]));
+        _history.Execute(DocumentCommands.AddStroke(two));
+
+        _history.Execute(DocumentCommands.ApplyRecognition(_document, [Expression("x2", x1, x2, two)]));
+
+        Assert.Equal("x2", Assert.Single(_document.Expressions).ToString());
+
+        _history.Undo();
+
+        Assert.Equal("x", Assert.Single(_document.Expressions).ToString());
+    }
+
+    [Fact]
+    public void RestoreInkRemovesTheExpressionAndKeepsTheStrokesAsInk()
+    {
+        Stroke a = Line(0, 0, 10, 10);
+        _history.Execute(DocumentCommands.AddStroke(a));
+        _history.Execute(DocumentCommands.ApplyRecognition(_document, [Expression("x", a)]));
+        Guid expressionId = _document.Expressions.Single().Id;
+
+        _history.Execute(DocumentCommands.RestoreInk(_document, expressionId));
+
+        Assert.Empty(_document.Expressions);
+        Assert.Equal(SymbolDecisionKind.KeepInk, _document.DecisionFor(a.Id)?.Kind);
+    }
+
+    [Fact]
+    public void RegroupReplacesOverlappingDecisionsAndUndoBringsThemBack()
+    {
+        Stroke a = Line(0, 0, 10, 0);
+        Stroke b = Line(0, 5, 10, 5);
+        Stroke c = Line(20, 0, 30, 0);
+        foreach (Stroke s in new[] { a, b, c })
+        {
+            _history.Execute(DocumentCommands.AddStroke(s));
+        }
+
+        _history.Execute(DocumentCommands.MergeStrokes(_document, [a.Id, b.Id]));
+        SymbolDecision merged = _document.DecisionFor(a.Id)!;
+
+        _history.Execute(DocumentCommands.Regroup(_document, [[a.Id], [b.Id, c.Id]]));
+
+        Assert.NotSame(_document.DecisionFor(a.Id), _document.DecisionFor(b.Id));
+        Assert.Same(_document.DecisionFor(b.Id), _document.DecisionFor(c.Id));
+
+        _history.Undo();
+
+        Assert.Same(merged, _document.DecisionFor(a.Id));
+        Assert.Same(merged, _document.DecisionFor(b.Id));
+        Assert.Null(_document.DecisionFor(c.Id));
+    }
+
+    [Fact]
+    public void ExecutingAfterUndoClearsRedo()
+    {
+        _history.Execute(DocumentCommands.AddStroke(Line(0, 0, 1, 1)));
+        _history.Undo();
+
+        _history.Execute(DocumentCommands.AddStroke(Line(5, 5, 6, 6)));
+
+        Assert.False(_history.CanRedo);
+    }
+
+    [Fact]
+    public void EmptyCommandsAreNotRecorded()
+    {
+        _history.Execute(DocumentCommands.EraseStrokes(_document, []));
+
+        Assert.False(_history.CanUndo);
+    }
+}

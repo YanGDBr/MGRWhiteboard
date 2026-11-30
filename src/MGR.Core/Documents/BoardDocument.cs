@@ -1,0 +1,185 @@
+using MGR.Core.Expressions;
+using MGR.Core.Geometry;
+using MGR.Core.Ink;
+
+namespace MGR.Core.Documents;
+
+/// <summary>Aviso de mudança no documento, com a área da lousa afetada.</summary>
+public sealed class DocumentChangedEventArgs(Bounds area) : EventArgs
+{
+    public Bounds Area { get; } = area;
+}
+
+/// <summary>
+/// Conteúdo de uma lousa: traços, correções manuais e expressões convertidas.
+/// Só é alterado por comandos (<see cref="Commands.CommandHistory"/>), para que tudo possa ser desfeito.
+/// Não é thread-safe: use na thread da interface. Os objetos que expõe são imutáveis
+/// e podem ser lidos em segundo plano.
+/// </summary>
+public sealed class BoardDocument
+{
+    private readonly List<Stroke> _strokes = [];
+    private readonly Dictionary<StrokeId, Stroke> _strokesById = [];
+    private readonly Dictionary<Guid, SymbolDecision> _decisions = [];
+    private readonly Dictionary<StrokeId, SymbolDecision> _decisionByStroke = [];
+    private readonly Dictionary<Guid, ConvertedExpression> _expressions = [];
+    private readonly Dictionary<StrokeId, ConvertedExpression> _expressionByStroke = [];
+
+    public event EventHandler<DocumentChangedEventArgs>? Changed;
+
+    /// <summary>Aumenta a cada mudança; útil para saber se algo mudou desde uma leitura.</summary>
+    public long Revision { get; private set; }
+
+    /// <summary>Traços na ordem em que foram desenhados (a ordem de pintura).</summary>
+    public IReadOnlyList<Stroke> Strokes => _strokes;
+
+    public IReadOnlyCollection<SymbolDecision> Decisions => _decisions.Values;
+
+    public IReadOnlyCollection<ConvertedExpression> Expressions => _expressions.Values;
+
+    public Stroke? FindStroke(StrokeId id) => _strokesById.GetValueOrDefault(id);
+
+    public SymbolDecision? DecisionFor(StrokeId id) => _decisionByStroke.GetValueOrDefault(id);
+
+    public ConvertedExpression? ExpressionFor(StrokeId id) => _expressionByStroke.GetValueOrDefault(id);
+
+    public ConvertedExpression? FindExpression(Guid id) => _expressions.GetValueOrDefault(id);
+
+    public IEnumerable<Stroke> StrokesIntersecting(Bounds area, StrokeKind? kind = null) =>
+        _strokes.Where(s => (kind is null || s.Kind == kind) && s.Bounds.Intersects(area));
+
+    internal int IndexOf(StrokeId id) => _strokes.FindIndex(s => s.Id == id);
+
+    internal void InsertStroke(Stroke stroke, int index)
+    {
+        ArgumentNullException.ThrowIfNull(stroke);
+        if (_strokesById.ContainsKey(stroke.Id))
+        {
+            throw new InvalidOperationException($"O traço {stroke.Id} já está no documento.");
+        }
+
+        _strokes.Insert(Math.Clamp(index, 0, _strokes.Count), stroke);
+        _strokesById[stroke.Id] = stroke;
+        RaiseChanged(stroke.Bounds);
+    }
+
+    internal void RemoveStroke(StrokeId id)
+    {
+        Stroke stroke = RequireStroke(id);
+        if (_decisionByStroke.ContainsKey(id) || _expressionByStroke.ContainsKey(id))
+        {
+            throw new InvalidOperationException(
+                $"O traço {id} ainda pertence a uma decisão ou expressão; remova-as antes.");
+        }
+
+        _strokes.RemoveAt(IndexOf(id));
+        _strokesById.Remove(id);
+        RaiseChanged(stroke.Bounds);
+    }
+
+    internal void ReplaceStroke(Stroke updated)
+    {
+        ArgumentNullException.ThrowIfNull(updated);
+        Stroke current = RequireStroke(updated.Id);
+        _strokes[IndexOf(updated.Id)] = updated;
+        _strokesById[updated.Id] = updated;
+        RaiseChanged(current.Bounds.Union(updated.Bounds));
+    }
+
+    internal void AddDecision(SymbolDecision decision)
+    {
+        ArgumentNullException.ThrowIfNull(decision);
+        foreach (StrokeId id in decision.StrokeIds)
+        {
+            RequireStroke(id);
+            if (_decisionByStroke.ContainsKey(id))
+            {
+                throw new InvalidOperationException($"O traço {id} já tem uma decisão; substitua-a.");
+            }
+        }
+
+        _decisions[decision.Id] = decision;
+        foreach (StrokeId id in decision.StrokeIds)
+        {
+            _decisionByStroke[id] = decision;
+        }
+
+        RaiseChanged(BoundsOf(decision.StrokeIds));
+    }
+
+    internal void RemoveDecision(Guid decisionId)
+    {
+        if (!_decisions.Remove(decisionId, out SymbolDecision? decision))
+        {
+            throw new InvalidOperationException($"A decisão {decisionId} não está no documento.");
+        }
+
+        foreach (StrokeId id in decision.StrokeIds)
+        {
+            _decisionByStroke.Remove(id);
+        }
+
+        RaiseChanged(BoundsOf(decision.StrokeIds));
+    }
+
+    internal void AddExpression(ConvertedExpression expression)
+    {
+        ArgumentNullException.ThrowIfNull(expression);
+        foreach (StrokeId id in expression.Strokes)
+        {
+            RequireStroke(id);
+            if (_expressionByStroke.ContainsKey(id))
+            {
+                throw new InvalidOperationException($"O traço {id} já pertence a outra expressão.");
+            }
+        }
+
+        _expressions[expression.Id] = expression;
+        foreach (StrokeId id in expression.Strokes)
+        {
+            _expressionByStroke[id] = expression;
+        }
+
+        RaiseChanged(expression.InkBounds);
+    }
+
+    internal void RemoveExpression(Guid expressionId)
+    {
+        if (!_expressions.Remove(expressionId, out ConvertedExpression? expression))
+        {
+            throw new InvalidOperationException($"A expressão {expressionId} não está no documento.");
+        }
+
+        foreach (StrokeId id in expression.Strokes)
+        {
+            _expressionByStroke.Remove(id);
+        }
+
+        RaiseChanged(expression.InkBounds);
+    }
+
+    internal Stroke RequireStroke(StrokeId id) =>
+        _strokesById.TryGetValue(id, out Stroke? stroke)
+            ? stroke
+            : throw new InvalidOperationException($"O traço {id} não está no documento.");
+
+    internal Bounds BoundsOf(IEnumerable<StrokeId> ids)
+    {
+        Bounds area = Bounds.Empty;
+        foreach (StrokeId id in ids)
+        {
+            if (_strokesById.TryGetValue(id, out Stroke? stroke))
+            {
+                area = area.Union(stroke.Bounds);
+            }
+        }
+
+        return area;
+    }
+
+    private void RaiseChanged(Bounds area)
+    {
+        Revision++;
+        Changed?.Invoke(this, new DocumentChangedEventArgs(area));
+    }
+}

@@ -1,0 +1,71 @@
+using MGR.Core.Documents;
+using MGR.Core.Expressions;
+using MGR.Core.Ink;
+
+namespace MGR.Core.Commands;
+
+/// <summary>Alteração elementar e reversível do documento. Comandos são listas destas operações.</summary>
+internal abstract class DocumentOperation
+{
+    public abstract void Apply(BoardDocument document);
+
+    public abstract void Revert(BoardDocument document);
+}
+
+internal sealed class AddStrokeOperation(Stroke stroke) : DocumentOperation
+{
+    public override void Apply(BoardDocument document) => document.InsertStroke(stroke, document.Strokes.Count);
+
+    public override void Revert(BoardDocument document) => document.RemoveStroke(stroke.Id);
+}
+
+internal sealed class RemoveStrokeOperation(StrokeId id) : DocumentOperation
+{
+    private Stroke? _removed;
+    private int _index;
+
+    public override void Apply(BoardDocument document)
+    {
+        _removed = document.RequireStroke(id);
+        _index = document.IndexOf(id);
+        document.RemoveStroke(id);
+    }
+
+    public override void Revert(BoardDocument document) =>
+        document.InsertStroke(_removed ?? throw new InvalidOperationException("Operação não aplicada."), _index);
+}
+
+internal sealed class ReplaceStrokeOperation(Stroke before, Stroke after) : DocumentOperation
+{
+    public override void Apply(BoardDocument document) => document.ReplaceStroke(after);
+
+    public override void Revert(BoardDocument document) => document.ReplaceStroke(before);
+}
+
+internal sealed class AddDecisionOperation(SymbolDecision decision) : DocumentOperation
+{
+    public override void Apply(BoardDocument document) => document.AddDecision(decision);
+
+    public override void Revert(BoardDocument document) => document.RemoveDecision(decision.Id);
+}
+
+internal sealed class RemoveDecisionOperation(SymbolDecision decision) : DocumentOperation
+{
+    public override void Apply(BoardDocument document) => document.RemoveDecision(decision.Id);
+
+    public override void Revert(BoardDocument document) => document.AddDecision(decision);
+}
+
+internal sealed class AddExpressionOperation(ConvertedExpression expression) : DocumentOperation
+{
+    public override void Apply(BoardDocument document) => document.AddExpression(expression);
+
+    public override void Revert(BoardDocument document) => document.RemoveExpression(expression.Id);
+}
+
+internal sealed class RemoveExpressionOperation(ConvertedExpression expression) : DocumentOperation
+{
+    public override void Apply(BoardDocument document) => document.RemoveExpression(expression.Id);
+
+    public override void Revert(BoardDocument document) => document.AddExpression(expression);
+}
