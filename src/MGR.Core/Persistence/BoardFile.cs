@@ -1,0 +1,248 @@
+using System.Collections.Immutable;
+using System.Globalization;
+using System.IO.Compression;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+using MGR.Core.Documents;
+using MGR.Core.Expressions;
+using MGR.Core.Geometry;
+using MGR.Core.Ink;
+
+namespace MGR.Core.Persistence;
+
+/// <summary>
+/// Arquivo de lousa <c>.mgrwb</c>: um ZIP versionado com <c>manifest.json</c> e <c>board.json</c>
+/// (traços originais, correções manuais e expressões com a árvore completa). Identificadores e
+/// versões são preservados, para que correções e símbolos continuem ligados aos traços.
+/// </summary>
+/// <remarks>
+/// A gravação é atômica: o arquivo é escrito ao lado e só então substitui o anterior. Imagens e
+/// estilo aplicado entram em versões futuras do formato, com migração automática.
+/// </remarks>
+public static class BoardFile
+{
+    public const string Extension = ".mgrwb";
+    public const int FormatVersion = 1;
+
+    private const string ManifestEntry = "manifest.json";
+    private const string BoardEntry = "board.json";
+    private const string FormatName = "mgrwb";
+
+    public static void Save(BoardDocument document, string path)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentException.ThrowIfNullOrEmpty(path);
+
+        string directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        Directory.CreateDirectory(directory);
+        string temporary = path + ".tmp";
+        using (FileStream stream = File.Create(temporary))
+        {
+            Write(document, stream);
+        }
+
+        File.Move(temporary, path, overwrite: true);
+    }
+
+    public static void Write(BoardDocument document, Stream stream)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(stream);
+        using var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true);
+
+        var manifest = new JsonObject
+        {
+            ["format"] = FormatName,
+            ["version"] = FormatVersion,
+            ["app"] = "MGRWhiteboard",
+            ["savedAt"] = DateTimeOffset.Now.ToString("O", CultureInfo.InvariantCulture),
+        };
+        WriteEntry(zip, ManifestEntry, manifest);
+
+        var board = new JsonObject
+        {
+            ["strokes"] = new JsonArray([.. document.Strokes.Select(StrokeToJson)]),
+            ["decisions"] = new JsonArray([.. document.Decisions.Select(DecisionToJson)]),
+            ["expressions"] = new JsonArray([.. document.Expressions.Select(ExpressionToJson)]),
+        };
+        WriteEntry(zip, BoardEntry, board);
+    }
+
+    public static BoardDocument Load(string path)
+    {
+        using FileStream stream = File.OpenRead(path);
+        return Read(stream);
+    }
+
+    /// <summary>Lê uma lousa. Arquivos corrompidos ou de formato mais novo geram <see cref="InvalidDataException"/>.</summary>
+    public static BoardDocument Read(Stream stream)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        try
+        {
+            using var zip = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
+            JsonObject manifest = ReadEntry(zip, ManifestEntry);
+            if ((string?)manifest["format"] != FormatName)
+            {
+                throw new InvalidDataException("O arquivo não é uma lousa do MGRWhiteboard.");
+            }
+
+            int version = (int?)manifest["version"] ?? 0;
+            if (version > FormatVersion)
+            {
+                throw new InvalidDataException(
+                    $"Esta lousa foi salva por uma versão mais nova do MGRWhiteboard (formato {version}).");
+            }
+
+            JsonObject board = ReadEntry(zip, BoardEntry);
+            var document = new BoardDocument();
+            foreach (JsonNode? node in Array(board, "strokes"))
+            {
+                document.InsertStroke(StrokeFromJson(Required(node)), document.Strokes.Count);
+            }
+
+            foreach (JsonNode? node in Array(board, "decisions"))
+            {
+                document.AddDecision(DecisionFromJson(Required(node)));
+            }
+
+            foreach (JsonNode? node in Array(board, "expressions"))
+            {
+                document.AddExpression(ExpressionFromJson(Required(node)));
+            }
+
+            return document;
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or ArgumentException or FormatException
+                                       or KeyNotFoundException or InvalidCastException or NullReferenceException)
+        {
+            throw new InvalidDataException("A lousa está corrompida ou incompleta.", ex);
+        }
+    }
+
+    private static JsonObject StrokeToJson(Stroke stroke) => new()
+    {
+        ["id"] = stroke.Id.Value,
+        ["kind"] = stroke.Kind == StrokeKind.Formula ? "formula" : "free",
+        ["color"] = stroke.Style.ColorArgb,
+        ["width"] = stroke.Style.Width,
+        ["version"] = stroke.Version,
+        ["points"] = new JsonArray([.. stroke.Points.Select(p => (JsonNode)new JsonArray(Math.Round(p.X, 3), Math.Round(p.Y, 3), p.TimestampMs))]),
+    };
+
+    private static Stroke StrokeFromJson(JsonObject json) => new(
+        new StrokeId((Guid)json["id"]!),
+        [.. Array(json, "points").Select(p => Required<JsonArray>(p)).Select(p => new InkPoint((double)p[0]!, (double)p[1]!, (long)p[2]!))],
+        new StrokeStyle((uint)json["color"]!, (double)json["width"]!),
+        (string?)json["kind"] == "formula" ? StrokeKind.Formula : StrokeKind.Free,
+        (int)json["version"]!);
+
+    private static JsonObject DecisionToJson(SymbolDecision decision) => new()
+    {
+        ["id"] = decision.Id,
+        ["kind"] = decision.Kind switch
+        {
+            SymbolDecisionKind.Group => "group",
+            SymbolDecisionKind.Label => "label",
+            _ => "keepInk",
+        },
+        ["label"] = decision.Label,
+        ["strokes"] = Ids(decision.StrokeIds),
+    };
+
+    private static SymbolDecision DecisionFromJson(JsonObject json) => new(
+        (Guid)json["id"]!,
+        StrokeIds(json, "strokes"),
+        (string?)json["kind"] switch
+        {
+            "group" => SymbolDecisionKind.Group,
+            "label" => SymbolDecisionKind.Label,
+            "keepInk" => SymbolDecisionKind.KeepInk,
+            var other => throw new InvalidDataException($"Tipo de decisão desconhecido: {other}"),
+        },
+        (string?)json["label"]);
+
+    private static JsonObject ExpressionToJson(ConvertedExpression expression) => new()
+    {
+        ["id"] = expression.Id,
+        ["inkBounds"] = new JsonArray(expression.InkBounds.Left, expression.InkBounds.Top, expression.InkBounds.Right, expression.InkBounds.Bottom),
+        ["root"] = NodeToJson(expression.Root),
+    };
+
+    private static ConvertedExpression ExpressionFromJson(JsonObject json)
+    {
+        JsonArray b = Required<JsonArray>(json["inkBounds"]);
+        return new ConvertedExpression(
+            (Guid)json["id"]!,
+            NodeFromJson(Required(json["root"])),
+            new Bounds((double)b[0]!, (double)b[1]!, (double)b[2]!, (double)b[3]!));
+    }
+
+    private static JsonObject NodeToJson(MathNode node) => node switch
+    {
+        SymbolNode s => new JsonObject { ["type"] = "symbol", ["value"] = s.Value, ["role"] = s.Role.ToString(), ["strokes"] = Ids(s.Strokes) },
+        RowNode r => new JsonObject { ["type"] = "row", ["children"] = new JsonArray([.. r.Children.Select(c => (JsonNode)NodeToJson(c))]) },
+        ScriptNode s => new JsonObject
+        {
+            ["type"] = "script",
+            ["base"] = NodeToJson(s.Base),
+            ["superscript"] = s.Superscript is null ? null : NodeToJson(s.Superscript),
+            ["subscript"] = s.Subscript is null ? null : NodeToJson(s.Subscript),
+        },
+        FractionNode f => new JsonObject
+        {
+            ["type"] = "fraction",
+            ["numerator"] = NodeToJson(f.Numerator),
+            ["denominator"] = NodeToJson(f.Denominator),
+            ["bar"] = Ids(f.BarStrokes),
+        },
+        _ => throw new NotSupportedException($"Nó desconhecido: {node.GetType().Name}"),
+    };
+
+    private static MathNode NodeFromJson(JsonObject json) => (string?)json["type"] switch
+    {
+        "symbol" => new SymbolNode(
+            (string)json["value"]!,
+            Enum.Parse<SymbolRole>((string)json["role"]!),
+            StrokeIds(json, "strokes")),
+        "row" => new RowNode([.. Array(json, "children").Select(c => NodeFromJson(Required(c)))]),
+        "script" => new ScriptNode(
+            NodeFromJson(Required(json["base"])),
+            json["superscript"] is JsonObject sup ? NodeFromJson(sup) : null,
+            json["subscript"] is JsonObject sub ? NodeFromJson(sub) : null),
+        "fraction" => new FractionNode(
+            NodeFromJson(Required(json["numerator"])),
+            NodeFromJson(Required(json["denominator"])),
+            StrokeIds(json, "bar")),
+        var other => throw new InvalidDataException($"Nó desconhecido no arquivo: {other}"),
+    };
+
+    private static JsonArray Ids(IEnumerable<StrokeId> ids) => new([.. ids.Select(id => (JsonNode)JsonValue.Create(id.Value))]);
+
+    private static ImmutableArray<StrokeId> StrokeIds(JsonObject json, string property) =>
+        [.. Array(json, property).Select(n => new StrokeId((Guid)n!))];
+
+    private static JsonArray Array(JsonObject json, string property) => Required<JsonArray>(json[property]);
+
+    private static JsonObject Required(JsonNode? node) => Required<JsonObject>(node);
+
+    private static T Required<T>(JsonNode? node)
+        where T : JsonNode =>
+        node as T ?? throw new InvalidDataException("A lousa está corrompida ou incompleta.");
+
+    private static void WriteEntry(ZipArchive zip, string name, JsonNode content)
+    {
+        ZipArchiveEntry entry = zip.CreateEntry(name, CompressionLevel.Optimal);
+        using Stream stream = entry.Open();
+        using var writer = new Utf8JsonWriter(stream);
+        content.WriteTo(writer);
+    }
+
+    private static JsonObject ReadEntry(ZipArchive zip, string name)
+    {
+        ZipArchiveEntry entry = zip.GetEntry(name) ?? throw new InvalidDataException($"Falta {name} na lousa.");
+        using Stream stream = entry.Open();
+        return JsonNode.Parse(stream) as JsonObject ?? throw new InvalidDataException($"{name} inválido.");
+    }
+}

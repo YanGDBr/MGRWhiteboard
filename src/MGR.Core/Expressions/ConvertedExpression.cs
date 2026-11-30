@@ -12,9 +12,15 @@ namespace MGR.Core.Expressions;
 public sealed class ConvertedExpression
 {
     public ConvertedExpression(MathNode root, Bounds inkBounds)
+        : this(Guid.NewGuid(), root, inkBounds)
+    {
+    }
+
+    /// <summary>Recria uma expressão salva, com o identificador original.</summary>
+    internal ConvertedExpression(Guid id, MathNode root, Bounds inkBounds)
     {
         ArgumentNullException.ThrowIfNull(root);
-        Id = Guid.NewGuid();
+        Id = id;
         Root = root;
         InkBounds = inkBounds;
         Strokes = [.. root.SourceStrokes()];

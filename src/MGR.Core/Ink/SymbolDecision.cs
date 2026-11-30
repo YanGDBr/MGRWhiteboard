@@ -22,6 +22,12 @@ public enum SymbolDecisionKind
 public sealed class SymbolDecision
 {
     public SymbolDecision(IEnumerable<StrokeId> strokeIds, SymbolDecisionKind kind, string? label = null)
+        : this(Guid.NewGuid(), strokeIds, kind, label)
+    {
+    }
+
+    /// <summary>Recria uma decisão salva, com o identificador original.</summary>
+    internal SymbolDecision(Guid id, IEnumerable<StrokeId> strokeIds, SymbolDecisionKind kind, string? label)
     {
         ArgumentNullException.ThrowIfNull(strokeIds);
         StrokeIds = [.. strokeIds];
@@ -35,7 +41,7 @@ public sealed class SymbolDecision
             throw new ArgumentException("Uma decisão de leitura precisa do símbolo escolhido.", nameof(label));
         }
 
-        Id = Guid.NewGuid();
+        Id = id;
         Kind = kind;
         Label = kind == SymbolDecisionKind.Label ? label : null;
     }
