@@ -30,6 +30,7 @@ public sealed class BoardCanvas : Control
     private readonly HashSet<StrokeId> _erasing = [];
     private readonly HashSet<StrokeId> _selection = [];
     private readonly HashSet<ItemId> _selectedItems = [];
+    private readonly Dictionary<StrokeId, (int Version, StreamGeometry Geometry)> _geometryCache = [];
     private readonly HashSet<ItemId> _erasingItems = [];
     private readonly Dictionary<string, Avalonia.Media.Imaging.Bitmap> _bitmaps = new(StringComparer.Ordinal);
     private bool _resizing;
@@ -81,6 +82,7 @@ public sealed class BoardCanvas : Control
         _selection.Clear();
         _selectedItems.Clear();
         _bitmaps.Clear();
+        _geometryCache.Clear();
         _currentPoints.Clear();
         _drawing = false;
         history.Document.Changed += OnDocumentChanged;
@@ -128,7 +130,8 @@ public sealed class BoardCanvas : Control
                 }
             }
 
-            foreach (Stroke stroke in document.Strokes)
+            Bounds visible = VisibleArea.Inflate(32 / _viewport.Scale);
+            foreach (Stroke stroke in document.StrokesIntersecting(visible))
             {
                 if (document.ExpressionFor(stroke.Id) is not null)
                 {
@@ -139,12 +142,12 @@ public sealed class BoardCanvas : Control
                 {
                     using (context.PushTransform(PreviewMatrix))
                     {
-                        DrawStroke(context, stroke.Points, stroke.Style, AccentBrush);
+                        DrawCachedStroke(context, stroke, AccentBrush);
                     }
                 }
                 else
                 {
-                    DrawStroke(context, stroke.Points, stroke.Style, _erasing.Contains(stroke.Id) ? MutedBrush : BrushFor(stroke.Style));
+                    DrawCachedStroke(context, stroke, _erasing.Contains(stroke.Id) ? MutedBrush : BrushFor(stroke.Style));
                 }
             }
 
@@ -829,6 +832,38 @@ public sealed class BoardCanvas : Control
         return result;
     }
 
+    /// <summary>Desenha um traço do documento reaproveitando a geometria enquanto a versão não muda.</summary>
+    private void DrawCachedStroke(DrawingContext context, Stroke stroke, IBrush brush)
+    {
+        if (stroke.Points.Length == 1)
+        {
+            DrawStroke(context, stroke.Points, stroke.Style, brush);
+            return;
+        }
+
+        if (!_geometryCache.TryGetValue(stroke.Id, out (int Version, StreamGeometry Geometry) cached) || cached.Version != stroke.Version)
+        {
+            cached = (stroke.Version, BuildGeometry(stroke.Points));
+            _geometryCache[stroke.Id] = cached;
+        }
+
+        context.DrawGeometry(null, new Pen(brush, stroke.Style.Width, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), cached.Geometry);
+    }
+
+    private static StreamGeometry BuildGeometry(IReadOnlyList<InkPoint> points)
+    {
+        var geometry = new StreamGeometry();
+        using StreamGeometryContext g = geometry.Open();
+        g.BeginFigure(new Point(points[0].X, points[0].Y), false);
+        for (int i = 1; i < points.Count; i++)
+        {
+            g.LineTo(new Point(points[i].X, points[i].Y));
+        }
+
+        g.EndFigure(false);
+        return geometry;
+    }
+
     private static void DrawStroke(DrawingContext context, IReadOnlyList<InkPoint> points, StrokeStyle style, IBrush brush)
     {
         var pen = new Pen(brush, style.Width, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
@@ -968,6 +1003,11 @@ public sealed class BoardCanvas : Control
         foreach (Guid id in _layoutCache.Keys.Where(id => document.FindExpression(id) is null).ToList())
         {
             _layoutCache.Remove(id);
+        }
+
+        foreach (StrokeId id in _geometryCache.Keys.Where(id => document.FindStroke(id) is null).ToList())
+        {
+            _geometryCache.Remove(id);
         }
     }
 }

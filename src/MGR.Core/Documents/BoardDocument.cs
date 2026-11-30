@@ -25,6 +25,9 @@ public sealed class BoardDocument
     private readonly Dictionary<StrokeId, SymbolDecision> _decisionByStroke = [];
     private readonly Dictionary<Guid, ConvertedExpression> _expressions = [];
     private readonly Dictionary<StrokeId, ConvertedExpression> _expressionByStroke = [];
+    private readonly SpatialGrid<StrokeId> _strokeIndex = new();
+    private readonly Dictionary<StrokeId, long> _drawingOrder = [];
+    private long _nextOrder;
     private readonly List<BoardItem> _items = [];
     private readonly Dictionary<ItemId, BoardItem> _itemsById = [];
     private readonly Dictionary<string, byte[]> _images = new(StringComparer.Ordinal);
@@ -79,8 +82,12 @@ public sealed class BoardDocument
 
     public ConvertedExpression? FindExpression(Guid id) => _expressions.GetValueOrDefault(id);
 
+    /// <summary>Traços que tocam a área, na ordem em que foram desenhados (usa o índice espacial).</summary>
     public IEnumerable<Stroke> StrokesIntersecting(Bounds area, StrokeKind? kind = null) =>
-        _strokes.Where(s => (kind is null || s.Kind == kind) && s.Bounds.Intersects(area));
+        _strokeIndex.Query(area)
+            .Select(id => _strokesById[id])
+            .Where(s => (kind is null || s.Kind == kind) && s.Bounds.Intersects(area))
+            .OrderBy(s => _drawingOrder[s.Id]);
 
     internal int IndexOf(StrokeId id) => _strokes.FindIndex(s => s.Id == id);
 
@@ -143,6 +150,13 @@ public sealed class BoardDocument
 
         _strokes.Insert(Math.Clamp(index, 0, _strokes.Count), stroke);
         _strokesById[stroke.Id] = stroke;
+        _strokeIndex.Add(stroke.Id, stroke.Bounds);
+
+        // A ordem de desenho é mantida ao desfazer e refazer: o traço volta com o número que já tinha.
+        if (!_drawingOrder.ContainsKey(stroke.Id))
+        {
+            _drawingOrder[stroke.Id] = _nextOrder++;
+        }
         RaiseChanged(stroke.Bounds);
     }
 
@@ -157,6 +171,7 @@ public sealed class BoardDocument
 
         _strokes.RemoveAt(IndexOf(id));
         _strokesById.Remove(id);
+        _strokeIndex.Remove(id, stroke.Bounds);
         RaiseChanged(stroke.Bounds);
     }
 
@@ -166,6 +181,8 @@ public sealed class BoardDocument
         Stroke current = RequireStroke(updated.Id);
         _strokes[IndexOf(updated.Id)] = updated;
         _strokesById[updated.Id] = updated;
+        _strokeIndex.Remove(updated.Id, current.Bounds);
+        _strokeIndex.Add(updated.Id, updated.Bounds);
         RaiseChanged(current.Bounds.Union(updated.Bounds));
     }
 
