@@ -36,9 +36,10 @@ public sealed class SymbolHypothesis
     public double BestDistance => Candidates.IsEmpty ? double.PositiveInfinity : Candidates[0].Distance;
 
     /// <summary>Distância do segundo candidato dividida pela do primeiro; infinita se só há um.</summary>
+    /// <remarks>Empate perfeito (duas classes com distância zero) vale 1: é ambíguo, não confiável.</remarks>
     public double Margin =>
         Candidates.Length < 2 ? double.PositiveInfinity
-        : Candidates[0].Distance <= 0 ? double.PositiveInfinity
+        : Candidates[0].Distance <= 0 ? (Candidates[1].Distance <= 0 ? 1 : double.PositiveInfinity)
         : Candidates[1].Distance / Candidates[0].Distance;
 
     public ImmutableArray<StrokeId> StrokeIds => [.. Strokes.Select(s => s.Id)];

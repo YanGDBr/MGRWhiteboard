@@ -91,4 +91,23 @@ public sealed class CoordinatorTests
                 Assert.Equal(["7"], board.Expressions());
             },
             idleDelay: TimeSpan.FromMilliseconds(150));
+
+    [Fact]
+    public Task ErasingTheExponentKeepsTheBase() =>
+        BoardDriver.RunAsync(async board =>
+        {
+            board.Write(ShapeClasses.X, 0, 20, 24);
+            board.Write(ShapeClasses.Digit(2), 28, 4, 16);
+            board.Key(Key.Enter);
+            await board.SettleAsync();
+            Assert.Equal(["x^{2}"], board.Expressions());
+
+            Avalonia.Point exponent = board.Window.Board.GlyphCenters().Single(g => g.Text == "2").Center;
+            board.Key(Key.E);
+            board.ClickOnBoard(exponent);
+            board.Key(Key.Enter);
+            await board.SettleAsync();
+
+            Assert.Equal(["x"], board.Expressions());
+        });
 }

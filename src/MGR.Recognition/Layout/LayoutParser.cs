@@ -8,14 +8,18 @@ using MGR.Recognition.Shapes;
 namespace MGR.Recognition.Layout;
 
 /// <summary>
-/// Monta a árvore da expressão a partir dos símbolos e de suas posições: combina ⇌ e "=",
-/// encontra frações, separa expoentes e índices da linha de base e decide o significado de
+/// Monta a árvore da expressão a partir dos símbolos e de suas posições, nesta ordem:
+/// frações (barras com escrita acima e abaixo), símbolos de dois traços separados (⇌ e "="),
+/// expoentes e índices (pela geometria, antes de ordenar a linha) e, por fim, o significado de
 /// formas ambíguas pelo contexto (por exemplo, <c>x</c> entre dois números vira <c>×</c>).
 /// </summary>
 public static class LayoutParser
 {
     private const string Equilibrium = "⇌";
     private const string EqualsCombined = "=";
+
+    /// <summary>Quanto um candidato alternativo pode ficar acima do primeiro e ainda ser considerado.</summary>
+    private const double AlternativeRatio = 1.5;
 
     public static MathNode Parse(IReadOnlyList<SymbolHypothesis> symbols)
     {
@@ -30,32 +34,9 @@ public static class LayoutParser
 
     private static MathNode ParseRow(List<Unit> units)
     {
-        units = CombinePairs(units);
         units = ExtractFractions(units);
-        units.Sort((a, b) => a.Bounds.Left.CompareTo(b.Bounds.Left));
-
-        var items = new List<RowItem>();
-        foreach (Unit unit in units)
-        {
-            RowItem? last = items.LastOrDefault(i => !i.Unit.IsOperatorShape);
-            bool lastIsCurrent = items.Count > 0 && ReferenceEquals(last, items[^1]);
-            if (lastIsCurrent && !unit.IsOperatorShape && last!.Unit.CanCarryScripts)
-            {
-                if (IsSuperscript(unit, last.Unit))
-                {
-                    last.Superscripts.Add(unit);
-                    continue;
-                }
-
-                if (IsSubscript(unit, last.Unit))
-                {
-                    last.Subscripts.Add(unit);
-                    continue;
-                }
-            }
-
-            items.Add(new RowItem(unit));
-        }
+        units = CombinePairs(units);
+        List<RowItem> items = AssignScripts(units);
 
         var children = new List<MathNode>(items.Count);
         for (int i = 0; i < items.Count; i++)
@@ -66,6 +47,123 @@ public static class LayoutParser
         }
 
         return children.Count == 1 ? children[0] : new RowNode([.. children]);
+    }
+
+    /// <summary>
+    /// Decide, pela geometria, quais unidades são expoente ou índice de qual base, e só então ordena
+    /// a linha. Uma unidade é script da base mais próxima à sua esquerda em cuja zona de expoente
+    /// ou de índice ela cai; operadores podem estar num script (x⁻²), mas nunca são base.
+    /// </summary>
+    private static List<RowItem> AssignScripts(List<Unit> units)
+    {
+        var scriptOf = new Dictionary<Unit, (Unit Base, bool Superscript)>();
+        foreach (Unit unit in units)
+        {
+            (Unit Base, bool Superscript, double Gap)? best = null;
+            foreach (Unit candidate in units)
+            {
+                if (candidate == unit || !candidate.CanCarryScripts)
+                {
+                    continue;
+                }
+
+                bool? superscript = ScriptRelation(unit, candidate);
+                if (superscript is null)
+                {
+                    continue;
+                }
+
+                double gap = Math.Max(0, unit.Bounds.Left - candidate.Bounds.Right);
+                if (best is null || gap < best.Value.Gap)
+                {
+                    best = (candidate, superscript.Value, gap);
+                }
+            }
+
+            if (best is { } found)
+            {
+                scriptOf[unit] = (found.Base, found.Superscript);
+            }
+        }
+
+        // Encadeamento: quem continua na mesma faixa de um script já atribuído (x^{2+2}) entra nele.
+        bool grew = true;
+        while (grew)
+        {
+            grew = false;
+            foreach (Unit unit in units)
+            {
+                if (scriptOf.ContainsKey(unit) || scriptOf.Values.Any(v => v.Base == unit))
+                {
+                    continue;
+                }
+
+                foreach ((Unit script, (Unit baseUnit, bool superscript)) in scriptOf.ToList())
+                {
+                    bool sameBand = unit.Bounds.VerticalOverlapRatio(script.Bounds) >= 0.4
+                        || Math.Abs(unit.Bounds.CenterY - script.Bounds.CenterY) <= 0.5 * script.Bounds.Height;
+                    bool adjacent = unit.Bounds.Left >= script.Bounds.Left
+                        && unit.Bounds.Left - script.Bounds.Right <= 0.6 * baseUnit.Bounds.Height;
+                    if (sameBand && adjacent && ScriptRelation(unit, baseUnit, checkHorizontal: false) == superscript)
+                    {
+                        scriptOf[unit] = (baseUnit, superscript);
+                        grew = true;
+                        break;
+                    }
+                }
+            }
+        }
+
+        // Uma base que é ela mesma script de outra não recebe scripts (sem aninhamento na etapa 1).
+        foreach (Unit unit in scriptOf.Keys.ToList())
+        {
+            if (scriptOf.ContainsKey(scriptOf[unit].Base))
+            {
+                scriptOf.Remove(unit);
+            }
+        }
+
+        var items = units.Where(u => !scriptOf.ContainsKey(u))
+            .OrderBy(u => u.Bounds.Left)
+            .Select(u => new RowItem(u))
+            .ToList();
+        foreach (RowItem item in items)
+        {
+            foreach ((Unit script, (Unit baseUnit, bool superscript)) in scriptOf.OrderBy(s => s.Key.Bounds.Left))
+            {
+                if (baseUnit == item.Unit)
+                {
+                    (superscript ? item.Superscripts : item.Subscripts).Add(script);
+                }
+            }
+        }
+
+        return items;
+    }
+
+    /// <summary>Verdadeiro para expoente, falso para índice, nulo se a unidade não é script da base.</summary>
+    private static bool? ScriptRelation(Unit unit, Unit baseUnit, bool checkHorizontal = true)
+    {
+        Bounds u = unit.Bounds;
+        Bounds b = baseUnit.Bounds;
+        bool toTheRight = u.CenterX > b.CenterX && (!checkHorizontal || u.Left - b.Right <= 0.6 * b.Height);
+        bool smallerOrThin = u.Height < 1.1 * b.Height;
+        if (!toTheRight || !smallerOrThin)
+        {
+            return null;
+        }
+
+        if (u.CenterY < b.Top + (0.3 * b.Height) && u.Bottom < b.CenterY + (0.15 * b.Height))
+        {
+            return true;
+        }
+
+        if (u.CenterY > b.Bottom - (0.3 * b.Height) && u.Top > b.CenterY - (0.15 * b.Height))
+        {
+            return false;
+        }
+
+        return null;
     }
 
     private static MathNode BuildItem(RowItem item, RowItem? previous, RowItem? next)
@@ -115,7 +213,7 @@ public static class LayoutParser
         && previous is not null && next is not null
         && previous.Unit.IsNumberLike && next.Unit.IsNumberLike;
 
-    private static SymbolRole RoleOf(string label) => label switch
+    internal static SymbolRole RoleOf(string label) => label switch
     {
         _ when label.All(char.IsAsciiDigit) => SymbolRole.Digit,
         _ when label.All(char.IsLetter) => SymbolRole.Identifier,
@@ -124,24 +222,49 @@ public static class LayoutParser
         _ => SymbolRole.Operator,
     };
 
-    private static bool IsSuperscript(Unit unit, Unit baseUnit)
+    /// <summary>
+    /// Traço horizontal com escrita acima e abaixo, dentro da sua largura, vira fração. Barras mais
+    /// largas primeiro (frações dentro de frações). Numerador, denominador e barra nunca dividem traços.
+    /// Um traço cuja primeira leitura não é "hline", mas que é reto e tem "hline" como alternativa
+    /// próxima, também pode ser barra.
+    /// </summary>
+    private static List<Unit> ExtractFractions(List<Unit> units)
     {
-        Bounds u = unit.Bounds;
-        Bounds b = baseUnit.Bounds;
-        return u.Left > b.Left + (0.5 * b.Width)
-            && u.CenterY < b.Top + (0.3 * b.Height)
-            && u.Bottom < b.CenterY + (0.15 * b.Height)
-            && u.Height < 1.1 * b.Height;
-    }
+        var remaining = new List<Unit>(units);
+        double typicalHeight = TypicalHeight(units);
+        foreach (Unit bar in units.Where(u => u.CouldBeBar).OrderByDescending(u => u.Bounds.Width))
+        {
+            if (!remaining.Contains(bar))
+            {
+                continue;
+            }
 
-    private static bool IsSubscript(Unit unit, Unit baseUnit)
-    {
-        Bounds u = unit.Bounds;
-        Bounds b = baseUnit.Bounds;
-        return u.Left > b.Left + (0.5 * b.Width)
-            && u.CenterY > b.Bottom - (0.3 * b.Height)
-            && u.Top > b.CenterY - (0.15 * b.Height)
-            && u.Height < 1.1 * b.Height;
+            Bounds b = bar.Bounds;
+            double tolerance = 0.1 * b.Width;
+            bool WithinBar(Unit u) => u.Bounds.CenterX >= b.Left - tolerance && u.Bounds.CenterX <= b.Right + tolerance;
+
+            List<Unit> above = [.. remaining.Where(u => u != bar && WithinBar(u)
+                && u.Bounds.CenterY < b.CenterY && b.CenterY - u.Bounds.Bottom <= 2 * typicalHeight && u.Bounds.Bottom <= b.Bottom)];
+            List<Unit> below = [.. remaining.Where(u => u != bar && !above.Contains(u) && WithinBar(u)
+                && u.Bounds.CenterY > b.CenterY && u.Bounds.Top - b.CenterY <= 2 * typicalHeight && u.Bounds.Top >= b.Top)];
+
+            if (!above.Any(u => !u.IsOperatorShape) || !below.Any(u => !u.IsOperatorShape))
+            {
+                continue;
+            }
+
+            double contentWidth = Math.Max(Span(above).Width, Span(below).Width);
+            if (b.Width < 0.6 * contentWidth)
+            {
+                continue;
+            }
+
+            var node = new FractionNode(ParseRow(above), ParseRow(below), bar.Strokes);
+            remaining.RemoveAll(u => u == bar || above.Contains(u) || below.Contains(u));
+            remaining.Add(Unit.FromFraction(node, Span([.. above, .. below, bar])));
+        }
+
+        return remaining;
     }
 
     /// <summary>
@@ -216,50 +339,6 @@ public static class LayoutParser
         return equals ? EqualsCombined : null;
     }
 
-    /// <summary>
-    /// Traço horizontal com escrita acima e abaixo, dentro da sua largura, vira fração.
-    /// As barras mais largas são tratadas primeiro, para que frações dentro de frações funcionem.
-    /// </summary>
-    private static List<Unit> ExtractFractions(List<Unit> units)
-    {
-        var remaining = new List<Unit>(units);
-        double typicalHeight = TypicalHeight(units);
-        foreach (Unit bar in units.Where(u => u.Shape == ShapeClasses.HorizontalLine && u.ForcedLabel is null)
-                     .OrderByDescending(u => u.Bounds.Width))
-        {
-            if (!remaining.Contains(bar))
-            {
-                continue;
-            }
-
-            Bounds b = bar.Bounds;
-            double tolerance = 0.1 * b.Width;
-            bool WithinBar(Unit u) => u.Bounds.CenterX >= b.Left - tolerance && u.Bounds.CenterX <= b.Right + tolerance;
-
-            List<Unit> above = [.. remaining.Where(u => u != bar && WithinBar(u)
-                && u.Bounds.Bottom <= b.CenterY && b.CenterY - u.Bounds.Bottom <= 2 * typicalHeight)];
-            List<Unit> below = [.. remaining.Where(u => u != bar && WithinBar(u)
-                && u.Bounds.Top >= b.CenterY && u.Bounds.Top - b.CenterY <= 2 * typicalHeight)];
-
-            if (!above.Any(u => !u.IsOperatorShape) || !below.Any(u => !u.IsOperatorShape))
-            {
-                continue;
-            }
-
-            double contentWidth = Math.Max(Span(above).Width, Span(below).Width);
-            if (b.Width < 0.6 * contentWidth)
-            {
-                continue;
-            }
-
-            var node = new FractionNode(ParseRow(above), ParseRow(below), bar.Strokes);
-            remaining.RemoveAll(u => u == bar || above.Contains(u) || below.Contains(u));
-            remaining.Add(Unit.FromFraction(node, Span([.. above, .. below, bar])));
-        }
-
-        return remaining;
-    }
-
     private static double TypicalHeight(List<Unit> units)
     {
         double[] heights = [.. units.Where(u => !u.IsOperatorShape).Select(u => u.Bounds.Height).Order()];
@@ -279,13 +358,26 @@ public static class LayoutParser
 
     private sealed class Unit
     {
-        private Unit(Bounds bounds, string? shape, string? forcedLabel, ImmutableArray<StrokeId> strokes, MathNode? node)
+        private static readonly HashSet<string> OperatorShapes =
+        [
+            ShapeClasses.HorizontalLine, ShapeClasses.EqualsSign, ShapeClasses.Plus, ShapeClasses.ArrowRight,
+            ShapeClasses.ArrowLeft, ShapeClasses.HarpoonRight, ShapeClasses.HarpoonLeft, Equilibrium, EqualsCombined,
+        ];
+
+        private Unit(
+            Bounds bounds,
+            string? shape,
+            string? forcedLabel,
+            ImmutableArray<StrokeId> strokes,
+            MathNode? node,
+            ImmutableArray<ShapeCandidate> candidates)
         {
             Bounds = bounds;
             Shape = shape;
             ForcedLabel = forcedLabel;
             Strokes = strokes;
             Node = node;
+            Candidates = candidates;
         }
 
         public Bounds Bounds { get; }
@@ -299,23 +391,54 @@ public static class LayoutParser
         /// <summary>Nó já montado (frações).</summary>
         public MathNode? Node { get; }
 
-        /// <summary>Operadores, relações e setas: ficam sempre na linha e nunca recebem expoente.</summary>
-        public bool IsOperatorShape => ForcedLabel is null && Shape is ShapeClasses.HorizontalLine or ShapeClasses.EqualsSign
-            or ShapeClasses.Plus or ShapeClasses.ArrowRight or ShapeClasses.ArrowLeft or ShapeClasses.HarpoonRight
-            or ShapeClasses.HarpoonLeft or Equilibrium or EqualsCombined;
+        public ImmutableArray<ShapeCandidate> Candidates { get; }
+
+        /// <summary>
+        /// Operadores, relações e setas: nunca são base de expoente. Leituras escolhidas pela pessoa
+        /// mantêm o papel geométrico do símbolo escolhido.
+        /// </summary>
+        public bool IsOperatorShape => ForcedLabel is { } label
+            ? RoleOf(label) is SymbolRole.Operator or SymbolRole.Relation or SymbolRole.Arrow
+            : Shape is not null && OperatorShapes.Contains(Shape);
 
         public bool CanCarryScripts => Node is null && !IsOperatorShape;
 
         public bool IsNumberLike => Node is FractionNode
             || (ForcedLabel ?? Shape) is { } s && s.All(char.IsAsciiDigit);
 
+        /// <summary>
+        /// Pode ser barra de fração: lido como "hline", ou reto e achatado com "hline" entre as
+        /// alternativas próximas (o $Q às vezes prefere "7" ou "1" para um traço levemente torto).
+        /// </summary>
+        public bool CouldBeBar
+        {
+            get
+            {
+                if (ForcedLabel is not null || Node is not null)
+                {
+                    return false;
+                }
+
+                if (Shape == ShapeClasses.HorizontalLine)
+                {
+                    return true;
+                }
+
+                bool flat = Bounds.Height < 0.25 * Bounds.Width;
+                double best = Candidates.IsEmpty ? double.PositiveInfinity : Candidates[0].Distance;
+                bool alternative = Candidates.Any(c => c.ShapeClass == ShapeClasses.HorizontalLine
+                    && c.Distance <= Math.Max(best, 1e-9) * AlternativeRatio);
+                return flat && alternative;
+            }
+        }
+
         public static Unit FromSymbol(SymbolHypothesis symbol) =>
-            new(symbol.Bounds, symbol.BestShape, symbol.ForcedLabel, symbol.StrokeIds, null);
+            new(symbol.Bounds, symbol.BestShape, symbol.ForcedLabel, symbol.StrokeIds, null, symbol.Candidates);
 
         public static Unit FromFraction(FractionNode node, Bounds bounds) =>
-            new(bounds, null, null, [.. node.SourceStrokes()], node);
+            new(bounds, null, null, [.. node.SourceStrokes()], node, []);
 
         public static Unit Combine(Unit a, Unit b, string shape) =>
-            new(a.Bounds.Union(b.Bounds), shape, null, [.. a.Strokes, .. b.Strokes], null);
+            new(a.Bounds.Union(b.Bounds), shape, null, [.. a.Strokes, .. b.Strokes], null, []);
     }
 }

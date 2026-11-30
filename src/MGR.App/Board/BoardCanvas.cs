@@ -270,7 +270,10 @@ public sealed class BoardCanvas : Control
             }
         }
 
-        // Em expressões convertidas, a borracha apaga o símbolo desenhado sob ela.
+        // Em expressões convertidas, a borracha apaga só o símbolo atingido diretamente; a margem do
+        // raio serve apenas para desempatar pelo símbolo mais próximo (mirar no expoente não apaga a base).
+        var direct = new List<IReadOnlyList<StrokeId>>();
+        (double Distance, IReadOnlyList<StrokeId>? Strokes) nearest = (double.PositiveInfinity, null);
         foreach (ConvertedExpression expression in document.Expressions)
         {
             if (!_layoutCache.TryGetValue(expression.Id, out (MathLayout Layout, double FontSize) cached))
@@ -279,23 +282,33 @@ public sealed class BoardCanvas : Control
             }
 
             Point origin = LayoutOrigin(expression, cached.Layout);
-            foreach (PlacedGlyph glyph in cached.Layout.Glyphs)
+            IEnumerable<(Bounds Box, IReadOnlyList<StrokeId> Strokes)> targets =
+                cached.Layout.Glyphs.Select(g => (new Bounds(origin.X + g.X, origin.Y + g.Top, origin.X + g.X + g.Metrics.Width, origin.Y + g.Bottom), (IReadOnlyList<StrokeId>)g.SourceStrokes))
+                    .Concat(cached.Layout.Rules.Select(r => (new Bounds(origin.X + r.X, origin.Y + r.Y, origin.X + r.X + r.Width, origin.Y + r.Y + r.Thickness), (IReadOnlyList<StrokeId>)r.SourceStrokes)));
+            foreach ((Bounds box, IReadOnlyList<StrokeId> strokes) in targets)
             {
-                var box = new Bounds(origin.X + glyph.X, origin.Y + glyph.Top, origin.X + glyph.X + glyph.Metrics.Width, origin.Y + glyph.Bottom);
-                if (box.Inflate(radius).Contains(board.X, board.Y))
+                if (box.Contains(board.X, board.Y))
                 {
-                    _erasing.UnionWith(glyph.SourceStrokes);
+                    direct.Add(strokes);
+                    continue;
                 }
-            }
 
-            foreach (PlacedRule rule in cached.Layout.Rules)
-            {
-                var box = new Bounds(origin.X + rule.X, origin.Y + rule.Y, origin.X + rule.X + rule.Width, origin.Y + rule.Y + rule.Thickness);
-                if (box.Inflate(radius).Contains(board.X, board.Y))
+                var probePoint = new Bounds(board.X, board.Y, board.X, board.Y);
+                double distance = box.DistanceTo(probePoint);
+                if (distance <= radius && distance < nearest.Distance)
                 {
-                    _erasing.UnionWith(rule.SourceStrokes);
+                    nearest = (distance, strokes);
                 }
             }
+        }
+
+        if (direct.Count > 0)
+        {
+            direct.ForEach(_erasing.UnionWith);
+        }
+        else if (nearest.Strokes is not null)
+        {
+            _erasing.UnionWith(nearest.Strokes);
         }
 
         InvalidateVisual();
@@ -429,6 +442,21 @@ public sealed class BoardCanvas : Control
 
         FormattedText label = AvaloniaGlyphMeasurer.Format("? " + MathText.Format(suggestion.Root), 13, GlyphStyle.Upright, AccentBrush);
         context.DrawText(label, new Point(b.Left, b.Top - label.Height - 2));
+    }
+
+    /// <summary>Centro de cada glifo desenhado, em coordenadas da tela da lousa (para testes).</summary>
+    internal IEnumerable<(string Text, Point Center)> GlyphCenters()
+    {
+        foreach (ConvertedExpression expression in Document?.Expressions ?? [])
+        {
+            (MathLayout layout, _) = LayoutFor(expression);
+            Point origin = LayoutOrigin(expression, layout);
+            foreach (PlacedGlyph glyph in layout.Glyphs)
+            {
+                var center = new Point(origin.X + glyph.X + (glyph.Metrics.Width / 2), origin.Y + ((glyph.Top + glyph.Bottom) / 2));
+                yield return (glyph.Text, _viewport.ToScreen(center));
+            }
+        }
     }
 
     /// <summary>Remove do cache os layouts de expressões que saíram do documento.</summary>

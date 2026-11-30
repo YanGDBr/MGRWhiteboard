@@ -72,6 +72,14 @@ internal sealed class BoardDriver
         }
     }
 
+    /// <summary>Clica com o botão esquerdo num ponto da lousa dado em coordenadas da tela da lousa.</summary>
+    public void ClickOnBoard(Point boardScreenPoint)
+    {
+        Point origin = Window.Board.TranslatePoint(new Point(0, 0), Window) ?? throw new InvalidOperationException("Lousa fora da janela.");
+        Window.MouseDown(origin + boardScreenPoint, MouseButton.Left);
+        Window.MouseUp(origin + boardScreenPoint, MouseButton.Left);
+    }
+
     public void Key(Key key, RawInputModifiers modifiers = RawInputModifiers.None) =>
         Window.KeyPress(key, modifiers, PhysicalOf(key), null);
 
