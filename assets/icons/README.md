@@ -15,6 +15,9 @@ Os ícones são desenhados à mão em SVG e usam a cor do texto do tema. Consult
 
 | Arquivo | Ferramenta |
 | --- | --- |
+| [file-new.svg](file-new.svg) | Nova lousa |
+| [file-open.svg](file-open.svg) | Abrir lousa |
+| [file-save.svg](file-save.svg) | Salvar lousa |
 | [pen-free.svg](pen-free.svg) | Caneta livre |
 | [pen-formula.svg](pen-formula.svg) | Caneta de fórmula |
 | [shapes.svg](shapes.svg) | Formas |

@@ -16,23 +16,25 @@ namespace MGR.App;
 
 public partial class MainWindow : Window
 {
-    private readonly CommandHistory _history;
-    private readonly RecognitionCoordinator _recognition;
+    private CommandHistory _history = null!;
+    private RecognitionCoordinator _recognition = null!;
     private readonly IReadOnlyList<ShapeTemplate> _defaultTemplates = DefaultTemplates.Create();
     private HandwritingProfile _profile = LoadProfile();
     private ShapeRecognizer _shapes;
 
     public MainWindow()
+        : this(BoardFileSession.DefaultRecoveryPath)
+    {
+    }
+
+    /// <summary>Janela com um caminho próprio para a cópia de recuperação (usado nos testes).</summary>
+    internal MainWindow(string recoveryPath)
     {
         InitializeComponent();
-
-        _history = new CommandHistory(new BoardDocument());
+        _session = new BoardFileSession(recoveryPath);
         _shapes = _profile.CreateRecognizer(_defaultTemplates);
-        _recognition = new RecognitionCoordinator(_history, new ExpressionRecognizer(_shapes));
-        Board.Attach(_history, _recognition);
-
-        _recognition.StatusChanged += (_, message) => StatusText.Text = message;
-        _history.Changed += (_, _) => UpdateCommands();
+        UseDocument(new BoardDocument(), path: null);
+        SetUpFiles();
 
         FreePenButton.Click += (_, _) => SelectTool(BoardTool.FreePen);
         FormulaPenButton.Click += (_, _) => SelectTool(BoardTool.FormulaPen);
@@ -52,6 +54,21 @@ public partial class MainWindow : Window
         UpdateCommands();
     }
 
+    /// <summary>Troca o documento aberto: novo histórico, novo coordenador e lousa religada.</summary>
+    private void UseDocument(BoardDocument document, string? path)
+    {
+        _recognition?.Stop();
+        _history = new CommandHistory(document);
+        _recognition = new RecognitionCoordinator(_history, new ExpressionRecognizer(_shapes));
+        _recognition.StatusChanged += (_, message) => StatusText.Text = message;
+        _history.Changed += (_, _) => UpdateCommands();
+        _history.Document.Changed += (_, _) => UpdateTitle();
+        Board.Attach(_history, _recognition);
+        _session.Opened(document, path);
+        UpdateCommands();
+        UpdateTitle();
+    }
+
     /// <summary>Histórico do documento aberto (exposto para os testes de interface).</summary>
     internal CommandHistory History => _history;
 
@@ -59,6 +76,12 @@ public partial class MainWindow : Window
 
     private void OnShortcut(object? sender, KeyEventArgs e)
     {
+        if (HandleFileShortcut(e))
+        {
+            e.Handled = true;
+            return;
+        }
+
         bool ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
         bool shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         switch (e.Key)

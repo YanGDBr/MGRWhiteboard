@@ -64,6 +64,14 @@ public sealed class RecognitionCoordinator
 
     private BoardDocument Document => _history.Document;
 
+    /// <summary>Para de agendar conversões (o documento foi fechado). Resultados em andamento são ignorados.</summary>
+    public void Stop()
+    {
+        _idleTimer.Stop();
+        _pending = Bounds.Empty;
+        _recognizerGeneration++;
+    }
+
     /// <summary>Troca o reconhecedor (por exemplo, depois de cadastrar exemplos pessoais).</summary>
     public void UseRecognizer(ExpressionRecognizer recognizer)
     {

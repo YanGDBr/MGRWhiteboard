@@ -10,6 +10,16 @@
     <Border DockPanel.Dock="Top" Padding="8,6" BorderThickness="0,0,0,1"
             BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
       <StackPanel Orientation="Horizontal" Spacing="4">
+        <Button x:Name="NewButton" Padding="6" ToolTip.Tip="{DynamicResource Action.New}">
+          <Path Classes="icon" Data="{StaticResource Icon.FileNew}" />
+        </Button>
+        <Button x:Name="OpenButton" Padding="6" ToolTip.Tip="{DynamicResource Action.Open}">
+          <Path Classes="icon" Data="{StaticResource Icon.FileOpen}" />
+        </Button>
+        <Button x:Name="SaveButton" Padding="6" ToolTip.Tip="{DynamicResource Action.Save}">
+          <Path Classes="icon" Data="{StaticResource Icon.FileSave}" />
+        </Button>
+        <Border Width="1" Margin="6,4" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
         <ToggleButton x:Name="FreePenButton" Padding="6" ToolTip.Tip="{DynamicResource Tool.FreePen}">
           <Path Classes="icon" Data="{StaticResource Icon.PenFree}" />
         </ToggleButton>
@@ -37,6 +47,13 @@
         <Button x:Name="ThemeButton" Padding="6" ToolTip.Tip="{DynamicResource Action.Theme}">
           <Path Classes="icon" Data="{StaticResource Icon.Theme}" />
         </Button>
+      </StackPanel>
+    </Border>
+    <Border x:Name="RecoveryBanner" DockPanel.Dock="Top" IsVisible="False" Padding="12,8" Background="#33E8A33D">
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <TextBlock Text="{DynamicResource Recovery.Message}" VerticalAlignment="Center" />
+        <Button x:Name="RecoverButton" Content="{DynamicResource Recovery.Recover}" Classes="accent" />
+        <Button x:Name="DiscardRecoveryButton" Content="{DynamicResource Recovery.Discard}" />
       </StackPanel>
     </Border>
     <Border DockPanel.Dock="Bottom" Padding="10,4" BorderThickness="0,1,0,0"

@@ -57,4 +57,26 @@
   <sys:String x:Key="Menu.Teach">Ensinar este símbolo…</sys:String>
   <sys:String x:Key="Menu.AcceptSuggestion">Aceitar sugestão: {0}</sys:String>
   <sys:String x:Key="Menu.KeepInk">Manter manuscrito</sys:String>
+
+  <!-- Arquivos -->
+  <sys:String x:Key="File.TypeName">Lousa do MGRWhiteboard</sys:String>
+  <sys:String x:Key="File.Untitled">Lousa sem nome</sys:String>
+  <sys:String x:Key="File.OpenTitle">Abrir lousa</sys:String>
+  <sys:String x:Key="File.SaveTitle">Salvar lousa</sys:String>
+  <sys:String x:Key="File.Opened">Lousa aberta: {0}</sys:String>
+  <sys:String x:Key="File.Saved">Lousa salva: {0}</sys:String>
+  <sys:String x:Key="File.OpenFailed">Não foi possível abrir a lousa: {0}</sys:String>
+  <sys:String x:Key="File.SaveFailed">Não foi possível salvar a lousa: {0}</sys:String>
+  <sys:String x:Key="File.AutosaveFailed">A cópia de recuperação não pôde ser gravada: {0}</sys:String>
+  <sys:String x:Key="Action.New">Nova lousa (Ctrl+N)</sys:String>
+  <sys:String x:Key="Action.Open">Abrir lousa (Ctrl+O)</sys:String>
+  <sys:String x:Key="Action.Save">Salvar lousa (Ctrl+S; Ctrl+Shift+S para salvar como)</sys:String>
+  <sys:String x:Key="Unsaved.Message">Esta lousa tem alterações que ainda não foram salvas. Deseja salvá-las?</sys:String>
+  <sys:String x:Key="Unsaved.Save">Salvar</sys:String>
+  <sys:String x:Key="Unsaved.Discard">Não salvar</sys:String>
+  <sys:String x:Key="Unsaved.Cancel">Cancelar</sys:String>
+  <sys:String x:Key="Recovery.Message">Encontramos uma lousa não salva da última sessão.</sys:String>
+  <sys:String x:Key="Recovery.Recover">Recuperar</sys:String>
+  <sys:String x:Key="Recovery.Discard">Descartar</sys:String>
+  <sys:String x:Key="Recovery.Done">Lousa recuperada. Salve-a com Ctrl+S para mantê-la.</sys:String>
 </ResourceDictionary>

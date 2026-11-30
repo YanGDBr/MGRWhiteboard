@@ -44,13 +44,33 @@ public sealed class BoardCanvas : Control
 
     public BoardTool Tool { get; set; } = BoardTool.FormulaPen;
 
+    /// <summary>Liga a lousa a um documento; ao trocar de documento, desliga-se do anterior.</summary>
     public void Attach(CommandHistory history, RecognitionCoordinator recognition)
     {
-        _history = history ?? throw new ArgumentNullException(nameof(history));
-        _recognition = recognition ?? throw new ArgumentNullException(nameof(recognition));
-        history.Document.Changed += (_, _) => InvalidateVisual();
-        recognition.SuggestionsChanged += (_, _) => InvalidateVisual();
+        ArgumentNullException.ThrowIfNull(history);
+        ArgumentNullException.ThrowIfNull(recognition);
+        if (_history is not null)
+        {
+            _history.Document.Changed -= OnDocumentChanged;
+        }
+
+        if (_recognition is not null)
+        {
+            _recognition.SuggestionsChanged -= OnDocumentChanged;
+        }
+
+        _history = history;
+        _recognition = recognition;
+        _layoutCache.Clear();
+        _erasing.Clear();
+        _currentPoints.Clear();
+        _drawing = false;
+        history.Document.Changed += OnDocumentChanged;
+        recognition.SuggestionsChanged += OnDocumentChanged;
+        InvalidateVisual();
     }
+
+    private void OnDocumentChanged(object? sender, EventArgs e) => InvalidateVisual();
 
     private BoardDocument? Document => _history?.Document;
 

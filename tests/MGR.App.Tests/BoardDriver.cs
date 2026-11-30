@@ -34,14 +34,23 @@ internal sealed class BoardDriver
         HeadlessApp.Session.Dispatch(
             async () =>
             {
-                var window = new MainWindow { Width = 900, Height = 500 };
+                string recovery = Path.Combine(Path.GetTempPath(), $"mgr-recovery-{Guid.NewGuid():N}.mgrwb");
+                var window = new MainWindow(recovery) { Width = 900, Height = 500 };
                 window.Show();
                 window.Recognition.IdleDelay = idleDelay ?? TimeSpan.FromHours(1);
                 window.UpdateLayout();
                 window.Board.Focus();
                 Dispatcher.UIThread.RunJobs();
-                await scenario(new BoardDriver(window));
-                window.Close();
+                try
+                {
+                    await scenario(new BoardDriver(window));
+                }
+                finally
+                {
+                    window.CloseWithoutPrompt();
+                    File.Delete(recovery);
+                }
+
                 return true;
             },
             TestContext.Current.CancellationToken);
