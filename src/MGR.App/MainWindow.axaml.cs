@@ -36,6 +36,7 @@ public partial class MainWindow : Window
         UseDocument(new BoardDocument(), path: null);
         SetUpFiles();
         SetUpItems();
+        SetUpPen();
 
         FreePenButton.Click += (_, _) => SelectTool(BoardTool.FreePen);
         FormulaPenButton.Click += (_, _) => SelectTool(BoardTool.FormulaPen);

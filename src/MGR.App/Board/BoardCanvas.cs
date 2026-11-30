@@ -101,6 +101,12 @@ public sealed class BoardCanvas : Control
 
     private IBrush Background => new SolidColorBrush(IsDark ? Color.FromRgb(0x1B, 0x1F, 0x2A) : Color.FromRgb(0xFB, 0xFB, 0xF8));
 
+    /// <summary>
+    /// Cor e espessura dos próximos traços e formas. A cor padrão é a "tinta", que acompanha o tema
+    /// (escura no claro, clara no escuro); as outras cores são desenhadas como foram escolhidas.
+    /// </summary>
+    public StrokeStyle PenStyle { get; set; } = StrokeStyle.Default;
+
     private IBrush InkBrush => new SolidColorBrush(IsDark ? Color.FromRgb(0xE8, 0xEB, 0xF2) : Color.FromRgb(0x1F, 0x24, 0x30));
 
     private IBrush MutedBrush => new SolidColorBrush(IsDark ? Color.FromArgb(0x99, 0xE8, 0xEB, 0xF2) : Color.FromArgb(0x88, 0x1F, 0x24, 0x30));
@@ -181,7 +187,7 @@ public sealed class BoardCanvas : Control
 
             if (_drawing && _currentPoints.Count > 0)
             {
-                DrawStroke(context, _currentPoints, StrokeStyle.Default, InkBrush);
+                DrawStroke(context, _currentPoints, PenStyle, BrushFor(PenStyle));
             }
         }
     }
@@ -348,7 +354,7 @@ public sealed class BoardCanvas : Control
                 return;
             }
 
-            Stroke stroke = Stroke.Create(drawn, CurrentKind);
+            Stroke stroke = Stroke.Create(drawn, CurrentKind, PenStyle);
             _history.Execute(DocumentCommands.AddStroke(stroke));
             if (stroke.Kind == StrokeKind.Formula)
             {
@@ -777,7 +783,7 @@ public sealed class BoardCanvas : Control
         }
 
         BoardDocument document = _history.Document;
-        StrokeStyle style = StrokeStyle.Default;
+        StrokeStyle style = PenStyle;
         if (_lastLine is { } last && document.FindItem(last.Id) is ShapeItem { Kind: ShapeKind.Line }
             && drawn[0].TimestampMs - last.EndTimeMs < 2000)
         {
@@ -801,7 +807,7 @@ public sealed class BoardCanvas : Control
         }
 
         _lastLine = null;
-        _history.Execute(DocumentCommands.AddStroke(Stroke.Create(drawn, StrokeKind.Free)));
+        _history.Execute(DocumentCommands.AddStroke(Stroke.Create(drawn, StrokeKind.Free, PenStyle)));
     }
 
     private static ShapeItem ToShapeItem(FittedShape fitted, StrokeStyle style) =>
