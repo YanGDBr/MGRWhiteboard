@@ -11,24 +11,32 @@ namespace MGR.App.Board;
 
 /// <summary>
 /// Decide quando reconhecer e aplica os resultados. A conversão acontece quando a pessoa começa a
-/// escrever longe da região pendente, depois de um tempo ocioso, ou em "Converter agora" — nunca
-/// durante pausas curtas dentro de um símbolo. A análise roda em segundo plano; o resultado só é
-/// aplicado se a região não mudou desde a fotografia (senão a região é analisada de novo).
+/// escrever longe da região pendente, depois de um tempo ocioso sem traço em andamento, ou em
+/// "Converter agora" — nunca durante pausas curtas dentro de um símbolo nem no meio de um traço.
 /// </summary>
+/// <remarks>
+/// A análise roda em segundo plano. O resultado só é aplicado se a região não mudou desde a
+/// fotografia e se o reconhecedor não foi trocado nesse meio-tempo. Resultados vencidos por
+/// edição voltam para a fila; resultados vencidos por desfazer/refazer são descartados, para
+/// que Ctrl+Z não seja anulado por uma reconversão automática.
+/// </remarks>
 public sealed class RecognitionCoordinator
 {
     private readonly CommandHistory _history;
     private readonly DispatcherTimer _idleTimer;
     private ExpressionRecognizer _recognizer;
     private Bounds _pending = Bounds.Empty;
-    private int _running;
+    private bool _gestureActive;
+    private int _recognizerGeneration;
+    private long _lastNavigationRevision = -1;
+    private int _pendingApplications;
 
     public RecognitionCoordinator(CommandHistory history, ExpressionRecognizer recognizer)
     {
         _history = history ?? throw new ArgumentNullException(nameof(history));
         _recognizer = recognizer ?? throw new ArgumentNullException(nameof(recognizer));
         _idleTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
-        _idleTimer.Tick += (_, _) => ConvertNow();
+        _idleTimer.Tick += (_, _) => OnIdle();
     }
 
     /// <summary>Leituras em dúvida, mantidas como manuscrito, para a lousa mostrar a sugestão.</summary>
@@ -42,6 +50,12 @@ public sealed class RecognitionCoordinator
     /// <summary>Análise mais recente em andamento (usada pelos testes para esperar o resultado).</summary>
     internal Task LastRecognition { get; private set; } = Task.CompletedTask;
 
+    /// <summary>Resultados já calculados que ainda não foram aplicados na thread da interface.</summary>
+    internal int PendingApplications => Volatile.Read(ref _pendingApplications);
+
+    /// <summary>Desfecho da última análise aplicada ou descartada (para testes e diagnóstico).</summary>
+    internal string LastOutcome { get; private set; } = "nenhuma";
+
     public TimeSpan IdleDelay
     {
         get => _idleTimer.Interval;
@@ -51,12 +65,17 @@ public sealed class RecognitionCoordinator
     private BoardDocument Document => _history.Document;
 
     /// <summary>Troca o reconhecedor (por exemplo, depois de cadastrar exemplos pessoais).</summary>
-    public void UseRecognizer(ExpressionRecognizer recognizer) =>
+    public void UseRecognizer(ExpressionRecognizer recognizer)
+    {
         _recognizer = recognizer ?? throw new ArgumentNullException(nameof(recognizer));
+        _recognizerGeneration++;
+    }
 
-    /// <summary>Chamado quando a pessoa encosta a caneta: escrever longe da região pendente a converte.</summary>
+    /// <summary>A pessoa encostou a caneta: escrever longe da região pendente a converte.</summary>
     public void OnStrokeStarting(double x, double y, StrokeKind kind)
     {
+        _gestureActive = true;
+        _idleTimer.Stop();
         if (_pending.IsEmpty)
         {
             return;
@@ -65,21 +84,25 @@ public sealed class RecognitionCoordinator
         double reach = Math.Max(40, 1.2 * Math.Min(_pending.Height, 120));
         if (kind == StrokeKind.Free || !_pending.Inflate(reach).Contains(x, y))
         {
-            ConvertNow();
+            Start(_pending);
         }
-        else
-        {
-            _idleTimer.Stop();
-        }
+    }
+
+    /// <summary>O traço terminou (salvo ou cancelado).</summary>
+    public void OnStrokeEnded()
+    {
+        _gestureActive = false;
+        RestartIdle();
     }
 
     public void OnFormulaStrokeAdded(Stroke stroke)
     {
         ArgumentNullException.ThrowIfNull(stroke);
+        _gestureActive = false;
         MarkPending(stroke.Bounds);
     }
 
-    /// <summary>Uma área mudou por fora da escrita (borracha, desfazer): analisa de novo depois.</summary>
+    /// <summary>Uma área mudou por uma edição (borracha, correção): analisa de novo depois.</summary>
     public void MarkPending(Bounds area)
     {
         if (area.IsEmpty)
@@ -88,20 +111,74 @@ public sealed class RecognitionCoordinator
         }
 
         _pending = _pending.Union(area);
-        _idleTimer.Stop();
-        _idleTimer.Start();
+        RestartIdle();
     }
 
+    /// <summary>
+    /// Chamado depois de desfazer ou refazer: descarta o trabalho automático pendente. Os traços
+    /// restaurados só são reconvertidos se a pessoa voltar a editar perto deles ou pedir "Converter agora".
+    /// </summary>
+    public void OnHistoryNavigated()
+    {
+        _pending = Bounds.Empty;
+        _idleTimer.Stop();
+        _lastNavigationRevision = Document.Revision;
+        RemoveStaleSuggestions();
+    }
+
+    /// <summary>
+    /// "Converter agora": analisa o que está pendente; sem nada pendente, analisa todo o manuscrito
+    /// de fórmula ainda não convertido (inclusive o restaurado por desfazer/refazer).
+    /// </summary>
     public void ConvertNow()
     {
         _idleTimer.Stop();
-        if (_pending.IsEmpty)
+        if (!_pending.IsEmpty)
         {
+            Start(_pending);
             return;
         }
 
-        Bounds area = ExpandToExpressions(_pending.Inflate(Math.Max(12, 0.3 * _pending.Height)));
+        Bounds unconverted = Bounds.Empty;
+        foreach (Stroke stroke in Document.Strokes)
+        {
+            if (stroke.Kind == StrokeKind.Formula
+                && Document.ExpressionFor(stroke.Id) is null
+                && Document.DecisionFor(stroke.Id)?.Kind != SymbolDecisionKind.KeepInk)
+            {
+                unconverted = unconverted.Union(stroke.Bounds);
+            }
+        }
+
+        if (!unconverted.IsEmpty)
+        {
+            Start(unconverted);
+        }
+    }
+
+    private void RestartIdle()
+    {
+        _idleTimer.Stop();
+        if (!_pending.IsEmpty)
+        {
+            _idleTimer.Start();
+        }
+    }
+
+    private void OnIdle()
+    {
+        _idleTimer.Stop();
+        if (!_gestureActive && !_pending.IsEmpty)
+        {
+            Start(_pending);
+        }
+    }
+
+    private void Start(Bounds seed)
+    {
+        _idleTimer.Stop();
         _pending = Bounds.Empty;
+        Bounds area = RegionExpansion.Expand(Document, seed, _recognizer.Options.ExpressionGap);
         var snapshot = RegionSnapshot.Capture(Document, area);
         if (snapshot.Strokes.IsEmpty)
         {
@@ -110,45 +187,72 @@ public sealed class RecognitionCoordinator
         }
 
         ExpressionRecognizer recognizer = _recognizer;
-        Interlocked.Increment(ref _running);
+        int generation = _recognizerGeneration;
+        Interlocked.Increment(ref _pendingApplications);
         LastRecognition = Task.Run(() => recognizer.Recognize(snapshot))
             .ContinueWith(
-                task => Dispatcher.UIThread.Post(() => Apply(snapshot, task)),
+                task => Dispatcher.UIThread.Post(() =>
+                {
+                    try
+                    {
+                        Apply(snapshot, generation, task);
+                    }
+                    finally
+                    {
+                        Interlocked.Decrement(ref _pendingApplications);
+                    }
+                }),
                 TaskScheduler.Default);
     }
 
-    private void Apply(RegionSnapshot snapshot, Task<RegionRecognition> task)
+    private void Apply(RegionSnapshot snapshot, int generation, Task<RegionRecognition> task)
     {
-        Interlocked.Decrement(ref _running);
+        LastOutcome = "recebida";
         if (task.IsFaulted)
         {
+            LastOutcome = "falha: " + task.Exception?.GetBaseException();
             StatusChanged?.Invoke(this, $"Falha no reconhecimento: {task.Exception?.GetBaseException().Message}");
             return;
         }
 
-        if (!snapshot.IsCurrent(Document))
+        bool staleByEdit = !snapshot.IsCurrent(Document) || generation != _recognizerGeneration;
+        if (staleByEdit)
         {
-            // A região mudou durante a análise: o resultado é descartado e a região volta a ficar pendente.
-            MarkPending(snapshot.Area);
+            LastOutcome = "vencida";
+            // Desfazer/refazer depois da fotografia: não reagenda (Ctrl+Z não pode ser anulado).
+            if (_lastNavigationRevision < snapshot.Revision)
+            {
+                MarkPending(snapshot.Area);
+            }
+
             return;
         }
 
         RegionRecognition result = task.Result;
-        List<ConvertedExpression> changed = [.. result.ConfidentExpressions().Where(e => !AlreadyShown(e))];
-        if (changed.Count > 0)
+        List<ConvertedExpression> confident = [.. result.ConfidentExpressions().Where(e => !AlreadyShown(e))];
+        List<RecognizedExpression> uncertain = [.. result.Expressions.Where(e => e.Status == ExpressionStatus.Uncertain)];
+
+        // Traços com leitura em dúvida voltam a aparecer como manuscrito, mesmo que antes estivessem convertidos.
+        StrokeId[] released = [.. uncertain.SelectMany(e => e.Symbols).SelectMany(s => s.StrokeIds)];
+        bool releasesSomething = released.Any(id => Document.ExpressionFor(id) is not null);
+        if (confident.Count > 0 || releasesSomething)
         {
-            _history.Execute(DocumentCommands.ApplyRecognition(Document, changed));
-            StatusChanged?.Invoke(this, "Convertido: " + string.Join("   ", changed.Select(e => MathText.Format(e.Root))));
+            _history.Execute(DocumentCommands.ApplyRecognition(Document, confident, released));
+        }
+
+        if (confident.Count > 0)
+        {
+            StatusChanged?.Invoke(this, "Convertido: " + string.Join("   ", confident.Select(e => MathText.Format(e.Root))));
         }
 
         RemoveSuggestionsIn(snapshot.Area);
-        List<RecognizedExpression> uncertain = [.. result.Expressions.Where(e => e.Status == ExpressionStatus.Uncertain)];
         if (uncertain.Count > 0)
         {
             Suggestions = [.. Suggestions, .. uncertain];
             StatusChanged?.Invoke(this, "Em dúvida, mantido como manuscrito: " + string.Join("   ", uncertain.Select(e => MathText.Format(e.Root))));
         }
 
+        LastOutcome = $"aplicada: {confident.Count} convertidas, {uncertain.Count} em dúvida";
         SuggestionsChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -161,23 +265,17 @@ public sealed class RecognitionCoordinator
             && MathText.Format(current.Root) == MathText.Format(candidate.Root);
     }
 
-    /// <summary>Inclui expressões já convertidas que tocam a área, para que um expoente novo se junte a elas.</summary>
-    private Bounds ExpandToExpressions(Bounds area)
-    {
-        foreach (ConvertedExpression expression in Document.Expressions)
-        {
-            if (expression.InkBounds.Intersects(area))
-            {
-                area = area.Union(expression.InkBounds);
-            }
-        }
-
-        return area;
-    }
-
     private void RemoveSuggestionsIn(Bounds area)
     {
         Suggestions = [.. Suggestions.Where(s => !s.InkBounds.Intersects(area))];
+        SuggestionsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Remove sugestões cujos traços mudaram (apagados ou convertidos por outro caminho).</summary>
+    private void RemoveStaleSuggestions()
+    {
+        Suggestions = [.. Suggestions.Where(s => s.Symbols.SelectMany(x => x.Strokes)
+            .All(stroke => Document.FindStroke(stroke.Id) == stroke && Document.ExpressionFor(stroke.Id) is null))];
         SuggestionsChanged?.Invoke(this, EventArgs.Empty);
     }
 }

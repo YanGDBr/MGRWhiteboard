@@ -193,6 +193,10 @@ public sealed class BoardCanvas : Control
             {
                 _recognition?.OnFormulaStrokeAdded(stroke);
             }
+            else
+            {
+                _recognition?.OnStrokeEnded();
+            }
         }
         else if (Tool == BoardTool.Eraser && _erasing.Count > 0)
         {

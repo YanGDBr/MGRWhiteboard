@@ -41,6 +41,9 @@ public partial class MainWindow : Window
         ProfileButton.Click += (_, _) => OpenHandwritingProfile();
 
         AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
+
+        // Os atalhos (Enter, Ctrl+Z, P/F/E) funcionam desde a abertura, sem precisar clicar na lousa antes.
+        Opened += (_, _) => Board.Focus();
         SelectTool(BoardTool.FormulaPen);
         UpdateCommands();
     }
@@ -95,6 +98,7 @@ public partial class MainWindow : Window
     {
         if (_history.Undo())
         {
+            _recognition.OnHistoryNavigated();
             Board.PruneLayouts();
         }
     }
@@ -103,6 +107,7 @@ public partial class MainWindow : Window
     {
         if (_history.Redo())
         {
+            _recognition.OnHistoryNavigated();
             Board.PruneLayouts();
         }
     }

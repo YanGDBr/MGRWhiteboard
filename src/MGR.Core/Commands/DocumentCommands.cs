@@ -35,8 +35,20 @@ public static class DocumentCommands
     /// Aplica o resultado do reconhecimento: adiciona as expressões e substitui as que
     /// usavam algum dos mesmos traços (por exemplo, quando um expoente é acrescentado depois).
     /// </summary>
-    public static DocumentCommand ApplyRecognition(BoardDocument document, IEnumerable<ConvertedExpression> expressions)
+    public static DocumentCommand ApplyRecognition(BoardDocument document, IEnumerable<ConvertedExpression> expressions) =>
+        ApplyRecognition(document, expressions, []);
+
+    /// <summary>
+    /// Aplica o resultado do reconhecimento e, além disso, desfaz as conversões que usavam
+    /// <paramref name="releasedStrokes"/>: traços cuja nova leitura ficou em dúvida voltam a aparecer
+    /// como manuscrito, para a dúvida ficar visível.
+    /// </summary>
+    public static DocumentCommand ApplyRecognition(
+        BoardDocument document,
+        IEnumerable<ConvertedExpression> expressions,
+        IEnumerable<StrokeId> releasedStrokes)
     {
+        ArgumentNullException.ThrowIfNull(releasedStrokes);
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(expressions);
         var added = expressions.ToList();
@@ -51,7 +63,7 @@ public static class DocumentCommands
         }
 
         var operations = new List<DocumentOperation>();
-        operations.AddRange(RemoveExpressionsTouching(document, touched));
+        operations.AddRange(RemoveExpressionsTouching(document, touched.Concat(releasedStrokes)));
         operations.AddRange(added.Select(e => new AddExpressionOperation(e)));
         return new("Converter", operations);
     }
