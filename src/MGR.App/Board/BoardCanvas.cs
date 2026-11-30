@@ -436,7 +436,7 @@ public sealed class BoardCanvas : Control
         var pen = new Pen(AccentBrush, 1.2, dashStyle: DashStyle.Dash);
         context.DrawRectangle(null, pen, new Rect(b.Left, b.Top, b.Width, b.Height), 4, 4);
 
-        FormattedText label = AvaloniaGlyphMeasurer.Format("? " + MathText.Format(suggestion.Root), 13, GlyphStyle.Upright, AccentBrush);
+        FormattedText label = AvaloniaGlyphMeasurer.Format("? " + ReadableText.Format(suggestion.Root), 13, GlyphStyle.Upright, AccentBrush);
         context.DrawText(label, new Point(b.Left, b.Top - label.Height - 2));
     }
 

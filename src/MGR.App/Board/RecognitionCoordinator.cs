@@ -269,14 +269,14 @@ public sealed class RecognitionCoordinator
 
         if (confident.Count > 0)
         {
-            StatusChanged?.Invoke(this, "Convertido: " + string.Join("   ", confident.Select(e => MathText.Format(e.Root))));
+            StatusChanged?.Invoke(this, "Convertido: " + string.Join("   ", confident.Select(e => MGR.Rendering.ReadableText.Format(e.Root))));
         }
 
         RemoveSuggestionsIn(snapshot.Area);
         if (uncertain.Count > 0)
         {
             Suggestions = [.. Suggestions, .. uncertain];
-            StatusChanged?.Invoke(this, "Em dúvida, mantido como manuscrito: " + string.Join("   ", uncertain.Select(e => MathText.Format(e.Root))));
+            StatusChanged?.Invoke(this, "Em dúvida, mantido como manuscrito: " + string.Join("   ", uncertain.Select(e => MGR.Rendering.ReadableText.Format(e.Root))));
         }
 
         LastOutcome = $"aplicada: {confident.Count} convertidas, {uncertain.Count} em dúvida";

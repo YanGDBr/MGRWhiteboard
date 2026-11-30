@@ -59,6 +59,19 @@ public sealed class MathLayoutEngineTests
         Assert.True(spaced.Width > tight.Width + spaced.Glyphs.Single(g => g.Text == "+").Metrics.Width);
     }
 
+    [Fact]
+    public void ReadableTextUsesUnicodeScriptsAndSlashFractions()
+    {
+        var root = new RowNode(
+        [
+            new ScriptNode(Symbol("x", SymbolRole.Identifier), Symbol("2", SymbolRole.Digit), null),
+            Symbol("=", SymbolRole.Relation),
+            new FractionNode(Symbol("3", SymbolRole.Digit), Symbol("4", SymbolRole.Digit), [StrokeId.New()]),
+        ]);
+
+        Assert.Equal("x² = 3/4", ReadableText.Format(root));
+    }
+
     private static SymbolNode Symbol(string value, SymbolRole role, StrokeId? stroke = null) =>
         new(value, role, [stroke ?? StrokeId.New()]);
 

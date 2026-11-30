@@ -1,0 +1,78 @@
+using System.Text;
+
+using MGR.Core.Expressions;
+
+namespace MGR.Rendering;
+
+/// <summary>
+/// Texto linear legível de uma expressão, para mensagens da interface (ex.: "x² + 2x = 3",
+/// "x = 3/4", "H₂"). Diferente de <see cref="MathText"/>, que é o formato interno de comparação.
+/// </summary>
+public static class ReadableText
+{
+    private const string Superscripts = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+    private const string Subscripts = "₀₁₂₃₄₅₆₇₈₉";
+
+    public static string Format(MathNode node)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        var text = new StringBuilder();
+        Append(text, node);
+        return text.ToString().Trim();
+    }
+
+    private static void Append(StringBuilder text, MathNode node)
+    {
+        switch (node)
+        {
+            case SymbolNode { Role: SymbolRole.Operator or SymbolRole.Relation or SymbolRole.Arrow } op:
+                text.Append(' ').Append(op.Value).Append(' ');
+                break;
+            case SymbolNode symbol:
+                text.Append(symbol.Value);
+                break;
+            case RowNode row:
+                foreach (MathNode child in row.Children)
+                {
+                    Append(text, child);
+                }
+
+                break;
+            case ScriptNode script:
+                Append(text, script.Base);
+                AppendScript(text, script.Subscript, Subscripts, "_");
+                AppendScript(text, script.Superscript, Superscripts, "^");
+                break;
+            case FractionNode fraction:
+                AppendGrouped(text, fraction.Numerator);
+                text.Append('/');
+                AppendGrouped(text, fraction.Denominator);
+                break;
+        }
+    }
+
+    private static void AppendScript(StringBuilder text, MathNode? script, string digits, string fallback)
+    {
+        if (script is null)
+        {
+            return;
+        }
+
+        string inner = Format(script).Replace(" ", string.Empty, StringComparison.Ordinal);
+        if (inner.All(char.IsAsciiDigit))
+        {
+            text.Append(string.Concat(inner.Select(c => digits[c - '0'])));
+        }
+        else
+        {
+            text.Append(fallback).Append('(').Append(inner).Append(')');
+        }
+    }
+
+    private static void AppendGrouped(StringBuilder text, MathNode node)
+    {
+        string inner = Format(node);
+        bool simple = node is SymbolNode or ScriptNode;
+        text.Append(simple ? inner : $"({inner})");
+    }
+}

@@ -156,7 +156,7 @@ public partial class MainWindow : Window
 
         if (e.Suggestion is { } suggestion)
         {
-            items.Add(Item(Format("Menu.AcceptSuggestion", MGR.Core.Expressions.MathText.Format(suggestion.Root)), () => _recognition.AcceptSuggestion(suggestion)));
+            items.Add(Item(Format("Menu.AcceptSuggestion", MGR.Rendering.ReadableText.Format(suggestion.Root)), () => _recognition.AcceptSuggestion(suggestion)));
             items.Add(Item(Text("Menu.KeepInk"), () => _recognition.KeepSuggestionAsInk(suggestion)));
         }
         else if (e.Symbol is { } symbol)
