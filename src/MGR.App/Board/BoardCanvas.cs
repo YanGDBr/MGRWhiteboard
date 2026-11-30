@@ -1,0 +1,444 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Styling;
+
+using MGR.Core.Commands;
+using MGR.Core.Documents;
+using MGR.Core.Expressions;
+using MGR.Core.Geometry;
+using MGR.Core.Ink;
+using MGR.Recognition;
+using MGR.Rendering;
+
+namespace MGR.App.Board;
+
+/// <summary>
+/// Superfície da lousa infinita: desenha traços e expressões convertidas e trata caneta,
+/// borracha, navegação (espaço + arrastar, botão do meio, roda do mouse) e atalhos.
+/// </summary>
+public sealed class BoardCanvas : Control
+{
+    private const double EraserRadius = 8;
+
+    private readonly Viewport _viewport = new();
+    private readonly MathLayoutEngine _layoutEngine = new(new AvaloniaGlyphMeasurer());
+    private readonly Dictionary<Guid, (MathLayout Layout, double FontSize)> _layoutCache = [];
+    private readonly List<InkPoint> _currentPoints = [];
+    private readonly HashSet<StrokeId> _erasing = [];
+
+    private CommandHistory? _history;
+    private RecognitionCoordinator? _recognition;
+    private bool _drawing;
+    private bool _panning;
+    private bool _spaceHeld;
+    private Point _lastPanPoint;
+
+    public BoardCanvas()
+    {
+        Focusable = true;
+        ClipToBounds = true;
+        Cursor = new Cursor(StandardCursorType.Cross);
+    }
+
+    public BoardTool Tool { get; set; } = BoardTool.FormulaPen;
+
+    public void Attach(CommandHistory history, RecognitionCoordinator recognition)
+    {
+        _history = history ?? throw new ArgumentNullException(nameof(history));
+        _recognition = recognition ?? throw new ArgumentNullException(nameof(recognition));
+        history.Document.Changed += (_, _) => InvalidateVisual();
+        recognition.SuggestionsChanged += (_, _) => InvalidateVisual();
+    }
+
+    private BoardDocument? Document => _history?.Document;
+
+    private bool IsDark => ActualThemeVariant == ThemeVariant.Dark;
+
+    private IBrush Background => new SolidColorBrush(IsDark ? Color.FromRgb(0x1B, 0x1F, 0x2A) : Color.FromRgb(0xFB, 0xFB, 0xF8));
+
+    private IBrush InkBrush => new SolidColorBrush(IsDark ? Color.FromRgb(0xE8, 0xEB, 0xF2) : Color.FromRgb(0x1F, 0x24, 0x30));
+
+    private IBrush MutedBrush => new SolidColorBrush(IsDark ? Color.FromArgb(0x99, 0xE8, 0xEB, 0xF2) : Color.FromArgb(0x88, 0x1F, 0x24, 0x30));
+
+    private static IBrush AccentBrush => new SolidColorBrush(Color.FromRgb(0xE8, 0xA3, 0x3D));
+
+    public override void Render(DrawingContext context)
+    {
+        context.FillRectangle(Background, new Rect(Bounds.Size));
+        BoardDocument? document = Document;
+        if (document is null)
+        {
+            return;
+        }
+
+        using (context.PushTransform(_viewport.Transform))
+        {
+            foreach (Stroke stroke in document.Strokes)
+            {
+                if (document.ExpressionFor(stroke.Id) is null)
+                {
+                    DrawStroke(context, stroke.Points, stroke.Style, _erasing.Contains(stroke.Id) ? MutedBrush : BrushFor(stroke.Style));
+                }
+            }
+
+            foreach (ConvertedExpression expression in document.Expressions)
+            {
+                DrawExpression(context, expression);
+            }
+
+            if (_recognition is not null)
+            {
+                foreach (RecognizedExpression suggestion in _recognition.Suggestions)
+                {
+                    DrawSuggestion(context, suggestion, document);
+                }
+            }
+
+            if (_drawing && _currentPoints.Count > 0)
+            {
+                DrawStroke(context, _currentPoints, StrokeStyle.Default, InkBrush);
+            }
+        }
+    }
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        Focus();
+        PointerPointProperties properties = e.GetCurrentPoint(this).Properties;
+        Point screen = e.GetPosition(this);
+
+        if (properties.IsMiddleButtonPressed || (_spaceHeld && properties.IsLeftButtonPressed))
+        {
+            _panning = true;
+            _lastPanPoint = screen;
+            e.Pointer.Capture(this);
+            return;
+        }
+
+        if (!properties.IsLeftButtonPressed || Document is null)
+        {
+            return;
+        }
+
+        Point board = _viewport.ToBoard(screen);
+        e.Pointer.Capture(this);
+        if (Tool == BoardTool.Eraser)
+        {
+            _erasing.Clear();
+            EraseAt(board);
+            return;
+        }
+
+        _recognition?.OnStrokeStarting(board.X, board.Y, CurrentKind);
+        _drawing = true;
+        _currentPoints.Clear();
+        _currentPoints.Add(new InkPoint(board.X, board.Y, (long)e.Timestamp));
+        InvalidateVisual();
+    }
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        Point screen = e.GetPosition(this);
+        if (_panning)
+        {
+            _viewport.PanByScreen(screen - _lastPanPoint);
+            _lastPanPoint = screen;
+            InvalidateVisual();
+            return;
+        }
+
+        Point board = _viewport.ToBoard(screen);
+        if (_drawing)
+        {
+            InkPoint last = _currentPoints[^1];
+            double minStep = 0.75 / _viewport.Scale;
+            if (Math.Abs(board.X - last.X) + Math.Abs(board.Y - last.Y) >= minStep)
+            {
+                _currentPoints.Add(new InkPoint(board.X, board.Y, (long)e.Timestamp));
+                InvalidateVisual();
+            }
+        }
+        else if (Tool == BoardTool.Eraser && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            EraseAt(board);
+        }
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        e.Pointer.Capture(null);
+        if (_panning)
+        {
+            _panning = false;
+            return;
+        }
+
+        if (_history is null)
+        {
+            return;
+        }
+
+        if (_drawing)
+        {
+            _drawing = false;
+            Stroke stroke = Stroke.Create(Smooth(_currentPoints), CurrentKind);
+            _currentPoints.Clear();
+            _history.Execute(DocumentCommands.AddStroke(stroke));
+            if (stroke.Kind == StrokeKind.Formula)
+            {
+                _recognition?.OnFormulaStrokeAdded(stroke);
+            }
+        }
+        else if (Tool == BoardTool.Eraser && _erasing.Count > 0)
+        {
+            BoardDocument document = _history.Document;
+            Bounds area = document.BoundsOf(_erasing);
+            HashSet<StrokeId> touchedExpressions = [.. _erasing.Select(document.ExpressionFor).OfType<ConvertedExpression>().SelectMany(x => x.Strokes)];
+            _history.Execute(DocumentCommands.EraseStrokes(document, _erasing));
+            _erasing.Clear();
+
+            // O que sobrou de uma expressão apagada em parte volta a ser analisado.
+            if (touchedExpressions.Count > 0)
+            {
+                _recognition?.MarkPending(area.Union(document.BoundsOf(touchedExpressions)));
+            }
+        }
+
+        InvalidateVisual();
+    }
+
+    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    {
+        base.OnPointerWheelChanged(e);
+        _viewport.ZoomAt(e.GetPosition(this), Math.Pow(1.12, e.Delta.Y));
+        InvalidateVisual();
+        e.Handled = true;
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Key == Key.Space)
+        {
+            _spaceHeld = true;
+            Cursor = new Cursor(StandardCursorType.Hand);
+            e.Handled = true;
+        }
+    }
+
+    protected override void OnKeyUp(KeyEventArgs e)
+    {
+        base.OnKeyUp(e);
+        if (e.Key == Key.Space)
+        {
+            _spaceHeld = false;
+            Cursor = new Cursor(StandardCursorType.Cross);
+            e.Handled = true;
+        }
+    }
+
+    private StrokeKind CurrentKind => Tool == BoardTool.FreePen ? StrokeKind.Free : StrokeKind.Formula;
+
+    private IBrush BrushFor(StrokeStyle style) =>
+        style.ColorArgb == StrokeStyle.Default.ColorArgb ? InkBrush : new SolidColorBrush(Color.FromUInt32(style.ColorArgb));
+
+    private void EraseAt(Point board)
+    {
+        BoardDocument? document = Document;
+        if (document is null)
+        {
+            return;
+        }
+
+        double radius = EraserRadius / _viewport.Scale;
+        var probe = new Bounds(board.X - radius, board.Y - radius, board.X + radius, board.Y + radius);
+        foreach (Stroke stroke in document.StrokesIntersecting(probe))
+        {
+            ConvertedExpression? expression = document.ExpressionFor(stroke.Id);
+            if (expression is null && IsNear(stroke, board, radius))
+            {
+                _erasing.Add(stroke.Id);
+            }
+        }
+
+        // Em expressões convertidas, a borracha apaga o símbolo desenhado sob ela.
+        foreach (ConvertedExpression expression in document.Expressions)
+        {
+            if (!_layoutCache.TryGetValue(expression.Id, out (MathLayout Layout, double FontSize) cached))
+            {
+                continue;
+            }
+
+            Point origin = LayoutOrigin(expression, cached.Layout);
+            foreach (PlacedGlyph glyph in cached.Layout.Glyphs)
+            {
+                var box = new Bounds(origin.X + glyph.X, origin.Y + glyph.Top, origin.X + glyph.X + glyph.Metrics.Width, origin.Y + glyph.Bottom);
+                if (box.Inflate(radius).Contains(board.X, board.Y))
+                {
+                    _erasing.UnionWith(glyph.SourceStrokes);
+                }
+            }
+
+            foreach (PlacedRule rule in cached.Layout.Rules)
+            {
+                var box = new Bounds(origin.X + rule.X, origin.Y + rule.Y, origin.X + rule.X + rule.Width, origin.Y + rule.Y + rule.Thickness);
+                if (box.Inflate(radius).Contains(board.X, board.Y))
+                {
+                    _erasing.UnionWith(rule.SourceStrokes);
+                }
+            }
+        }
+
+        InvalidateVisual();
+    }
+
+    private static bool IsNear(Stroke stroke, Point p, double radius)
+    {
+        if (stroke.Points.Length == 1)
+        {
+            return Math.Abs(stroke.Points[0].X - p.X) <= radius && Math.Abs(stroke.Points[0].Y - p.Y) <= radius;
+        }
+
+        for (int i = 1; i < stroke.Points.Length; i++)
+        {
+            InkPoint a = stroke.Points[i - 1];
+            InkPoint b = stroke.Points[i];
+            double dx = b.X - a.X;
+            double dy = b.Y - a.Y;
+            double length = (dx * dx) + (dy * dy);
+            double t = length <= double.Epsilon ? 0 : Math.Clamp((((p.X - a.X) * dx) + ((p.Y - a.Y) * dy)) / length, 0, 1);
+            double ex = a.X + (t * dx) - p.X;
+            double ey = a.Y + (t * dy) - p.Y;
+            if ((ex * ex) + (ey * ey) <= radius * radius)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Estabilizador leve: média móvel que reduz o tremor do mouse sem deslocar as pontas.</summary>
+    private static List<InkPoint> Smooth(List<InkPoint> points)
+    {
+        if (points.Count < 5)
+        {
+            return [.. points];
+        }
+
+        var result = new List<InkPoint>(points.Count) { points[0] };
+        for (int i = 1; i < points.Count - 1; i++)
+        {
+            int from = Math.Max(0, i - 2);
+            int to = Math.Min(points.Count - 1, i + 2);
+            double x = 0;
+            double y = 0;
+            for (int k = from; k <= to; k++)
+            {
+                x += points[k].X;
+                y += points[k].Y;
+            }
+
+            int count = to - from + 1;
+            result.Add(points[i] with { X = x / count, Y = y / count });
+        }
+
+        result.Add(points[^1]);
+        return result;
+    }
+
+    private static void DrawStroke(DrawingContext context, IReadOnlyList<InkPoint> points, StrokeStyle style, IBrush brush)
+    {
+        var pen = new Pen(brush, style.Width, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+        if (points.Count == 1)
+        {
+            context.DrawEllipse(brush, null, new Point(points[0].X, points[0].Y), style.Width / 2, style.Width / 2);
+            return;
+        }
+
+        var geometry = new StreamGeometry();
+        using (StreamGeometryContext g = geometry.Open())
+        {
+            g.BeginFigure(new Point(points[0].X, points[0].Y), false);
+            for (int i = 1; i < points.Count; i++)
+            {
+                g.LineTo(new Point(points[i].X, points[i].Y));
+            }
+
+            g.EndFigure(false);
+        }
+
+        context.DrawGeometry(null, pen, geometry);
+    }
+
+    private (MathLayout Layout, double FontSize) LayoutFor(ConvertedExpression expression)
+    {
+        if (_layoutCache.TryGetValue(expression.Id, out (MathLayout Layout, double FontSize) cached))
+        {
+            return cached;
+        }
+
+        // A notação ocupa a mesma altura que a escrita à mão.
+        MathLayout unit = _layoutEngine.Layout(expression.Root, 100);
+        double fontSize = Math.Clamp(100 * expression.InkBounds.Height / Math.Max(1, unit.Height), 10, 400);
+        cached = (_layoutEngine.Layout(expression.Root, fontSize), fontSize);
+        _layoutCache[expression.Id] = cached;
+        return cached;
+    }
+
+    private static Point LayoutOrigin(ConvertedExpression expression, MathLayout layout) =>
+        new(expression.InkBounds.Left, expression.InkBounds.Top + layout.Ascent);
+
+    private void DrawExpression(DrawingContext context, ConvertedExpression expression)
+    {
+        (MathLayout layout, _) = LayoutFor(expression);
+        Point origin = LayoutOrigin(expression, layout);
+        foreach (PlacedGlyph glyph in layout.Glyphs)
+        {
+            IBrush brush = glyph.SourceStrokes.Any(_erasing.Contains) ? MutedBrush : InkBrush;
+            FormattedText text = AvaloniaGlyphMeasurer.Format(glyph.Text, glyph.FontSize, glyph.Style, brush);
+            context.DrawText(text, new Point(origin.X + glyph.X, origin.Y + glyph.BaselineY - text.Baseline));
+        }
+
+        foreach (PlacedRule rule in layout.Rules)
+        {
+            IBrush brush = rule.SourceStrokes.Any(_erasing.Contains) ? MutedBrush : InkBrush;
+            context.FillRectangle(brush, new Rect(origin.X + rule.X, origin.Y + rule.Y, rule.Width, rule.Thickness));
+        }
+    }
+
+    private static void DrawSuggestion(DrawingContext context, RecognizedExpression suggestion, BoardDocument document)
+    {
+        if (suggestion.Symbols.SelectMany(s => s.Strokes).Any(s => document.FindStroke(s.Id) is null || document.ExpressionFor(s.Id) is not null))
+        {
+            return;
+        }
+
+        Bounds b = suggestion.InkBounds.Inflate(6);
+        var pen = new Pen(AccentBrush, 1.2, dashStyle: DashStyle.Dash);
+        context.DrawRectangle(null, pen, new Rect(b.Left, b.Top, b.Width, b.Height), 4, 4);
+
+        FormattedText label = AvaloniaGlyphMeasurer.Format("? " + MathText.Format(suggestion.Root), 13, GlyphStyle.Upright, AccentBrush);
+        context.DrawText(label, new Point(b.Left, b.Top - label.Height - 2));
+    }
+
+    /// <summary>Remove do cache os layouts de expressões que saíram do documento.</summary>
+    public void PruneLayouts()
+    {
+        BoardDocument? document = Document;
+        if (document is null)
+        {
+            return;
+        }
+
+        foreach (Guid id in _layoutCache.Keys.Where(id => document.FindExpression(id) is null).ToList())
+        {
+            _layoutCache.Remove(id);
+        }
+    }
+}

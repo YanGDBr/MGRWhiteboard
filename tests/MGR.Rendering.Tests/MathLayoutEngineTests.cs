@@ -1,0 +1,70 @@
+using System.Collections.Immutable;
+
+using MGR.Core.Expressions;
+using MGR.Core.Ink;
+
+namespace MGR.Rendering.Tests;
+
+public sealed class MathLayoutEngineTests
+{
+    private readonly MathLayoutEngine _engine = new(new FixedMeasurer());
+
+    [Fact]
+    public void ExponentIsSmallerAndRaisedAndKeepsItsStrokes()
+    {
+        StrokeId exponentStroke = StrokeId.New();
+        var root = new ScriptNode(Symbol("x", SymbolRole.Identifier), Symbol("2", SymbolRole.Digit, exponentStroke), null);
+
+        MathLayout layout = _engine.Layout(root, 40);
+
+        PlacedGlyph x = layout.Glyphs.Single(g => g.Text == "x");
+        PlacedGlyph two = layout.Glyphs.Single(g => g.Text == "2");
+        Assert.True(two.FontSize < x.FontSize);
+        Assert.True(two.BaselineY < x.BaselineY);
+        Assert.True(two.X >= x.X + x.Metrics.Width);
+        Assert.Equal([exponentStroke], two.SourceStrokes);
+    }
+
+    [Fact]
+    public void FractionPutsNumeratorAboveAndDenominatorBelowTheRule()
+    {
+        var root = new FractionNode(Symbol("1", SymbolRole.Digit), Symbol("2", SymbolRole.Digit), [StrokeId.New()]);
+
+        MathLayout layout = _engine.Layout(root, 40);
+
+        PlacedRule rule = Assert.Single(layout.Rules);
+        Assert.True(layout.Glyphs.Single(g => g.Text == "1").Bottom <= rule.Y);
+        Assert.True(layout.Glyphs.Single(g => g.Text == "2").Top >= rule.Y + rule.Thickness);
+    }
+
+    [Fact]
+    public void VariablesAreItalicByStyleWithoutChangingTheSymbol()
+    {
+        MathLayout layout = _engine.Layout(
+            new RowNode([Symbol("2", SymbolRole.Digit), Symbol("x", SymbolRole.Identifier)]), 40);
+
+        Assert.Equal(GlyphStyle.Upright, layout.Glyphs.Single(g => g.Text == "2").Style);
+        Assert.Equal(GlyphStyle.Italic, layout.Glyphs.Single(g => g.Text == "x").Style);
+    }
+
+    [Fact]
+    public void OperatorsGetSpaceAroundThem()
+    {
+        MathLayout tight = _engine.Layout(new RowNode([Symbol("2", SymbolRole.Digit), Symbol("3", SymbolRole.Digit)]), 40);
+        MathLayout spaced = _engine.Layout(
+            new RowNode([Symbol("2", SymbolRole.Digit), Symbol("+", SymbolRole.Operator), Symbol("3", SymbolRole.Digit)]), 40);
+
+        double gap = spaced.Glyphs.Single(g => g.Text == "+").X - spaced.Glyphs.Single(g => g.Text == "2").Metrics.Width;
+        Assert.True(gap > 0);
+        Assert.True(spaced.Width > tight.Width + spaced.Glyphs.Single(g => g.Text == "+").Metrics.Width);
+    }
+
+    private static SymbolNode Symbol(string value, SymbolRole role, StrokeId? stroke = null) =>
+        new(value, role, [stroke ?? StrokeId.New()]);
+
+    private sealed class FixedMeasurer : IGlyphMeasurer
+    {
+        public GlyphExtent Measure(string text, double fontSize, GlyphStyle style) =>
+            new(0.55 * fontSize * text.Length, 0.7 * fontSize, 0.2 * fontSize);
+    }
+}

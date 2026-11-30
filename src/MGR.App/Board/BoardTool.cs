@@ -1,0 +1,14 @@
+namespace MGR.App.Board;
+
+/// <summary>Ferramenta ativa na lousa.</summary>
+public enum BoardTool
+{
+    /// <summary>Caneta livre: desenha sem nunca converter.</summary>
+    FreePen,
+
+    /// <summary>Caneta de fórmula: o que é escrito passa pelo reconhecimento.</summary>
+    FormulaPen,
+
+    /// <summary>Borracha: apaga traços inteiros (ou o símbolo convertido) tocados.</summary>
+    Eraser,
+}

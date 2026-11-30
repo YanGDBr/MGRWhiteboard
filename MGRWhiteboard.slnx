@@ -6,6 +6,7 @@
     <Project Path="src/MGR.Rendering/MGR.Rendering.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/MGR.App.Tests/MGR.App.Tests.csproj" />
     <Project Path="tests/MGR.Core.Tests/MGR.Core.Tests.csproj" />
     <Project Path="tests/MGR.Recognition.Tests/MGR.Recognition.Tests.csproj" />
     <Project Path="tests/MGR.Rendering.Tests/MGR.Rendering.Tests.csproj" />

@@ -1,8 +1,118 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Styling;
+
+using MGR.App.Board;
+using MGR.Core.Commands;
+using MGR.Core.Documents;
+using MGR.Recognition;
+using MGR.Recognition.Shapes;
 
 namespace MGR.App;
 
 public partial class MainWindow : Window
 {
-    public MainWindow() => InitializeComponent();
+    private readonly CommandHistory _history;
+    private readonly RecognitionCoordinator _recognition;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+
+        _history = new CommandHistory(new BoardDocument());
+        _recognition = new RecognitionCoordinator(_history, new ExpressionRecognizer(new ShapeRecognizer(DefaultTemplates.Create())));
+        Board.Attach(_history, _recognition);
+
+        _recognition.StatusChanged += (_, message) => StatusText.Text = message;
+        _history.Changed += (_, _) => UpdateCommands();
+
+        FreePenButton.Click += (_, _) => SelectTool(BoardTool.FreePen);
+        FormulaPenButton.Click += (_, _) => SelectTool(BoardTool.FormulaPen);
+        EraserButton.Click += (_, _) => SelectTool(BoardTool.Eraser);
+        UndoButton.Click += (_, _) => Undo();
+        RedoButton.Click += (_, _) => Redo();
+        ConvertButton.Click += (_, _) => _recognition.ConvertNow();
+        ThemeButton.Click += (_, _) => ToggleTheme();
+
+        AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
+        SelectTool(BoardTool.FormulaPen);
+        UpdateCommands();
+    }
+
+    /// <summary>Histórico do documento aberto (exposto para os testes de interface).</summary>
+    internal CommandHistory History => _history;
+
+    internal RecognitionCoordinator Recognition => _recognition;
+
+    private void OnShortcut(object? sender, KeyEventArgs e)
+    {
+        bool ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        bool shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        switch (e.Key)
+        {
+            case Key.Z when ctrl && shift:
+            case Key.Y when ctrl:
+                Redo();
+                break;
+            case Key.Z when ctrl:
+                Undo();
+                break;
+            case Key.P when !ctrl:
+                SelectTool(BoardTool.FreePen);
+                break;
+            case Key.F when !ctrl:
+                SelectTool(BoardTool.FormulaPen);
+                break;
+            case Key.E when !ctrl:
+                SelectTool(BoardTool.Eraser);
+                break;
+            case Key.Enter:
+                _recognition.ConvertNow();
+                break;
+            default:
+                return;
+        }
+
+        e.Handled = true;
+    }
+
+    private void SelectTool(BoardTool tool)
+    {
+        Board.Tool = tool;
+        FreePenButton.IsChecked = tool == BoardTool.FreePen;
+        FormulaPenButton.IsChecked = tool == BoardTool.FormulaPen;
+        EraserButton.IsChecked = tool == BoardTool.Eraser;
+        Board.Focus();
+    }
+
+    private void Undo()
+    {
+        if (_history.Undo())
+        {
+            Board.PruneLayouts();
+        }
+    }
+
+    private void Redo()
+    {
+        if (_history.Redo())
+        {
+            Board.PruneLayouts();
+        }
+    }
+
+    private void UpdateCommands()
+    {
+        UndoButton.IsEnabled = _history.CanUndo;
+        RedoButton.IsEnabled = _history.CanRedo;
+    }
+
+    private void ToggleTheme()
+    {
+        Application app = Application.Current!;
+        app.RequestedThemeVariant = ActualThemeVariant == ThemeVariant.Dark ? ThemeVariant.Light : ThemeVariant.Dark;
+        Board.InvalidateVisual();
+    }
 }

@@ -1,12 +1,31 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:board="using:MGR.App.Board"
         x:Class="MGR.App.MainWindow"
         Title="MGRWhiteboard"
         Icon="avares://MGRWhiteboard/Assets/mgrwhiteboard.ico"
         Width="1280" Height="800"
         WindowStartupLocation="CenterScreen">
-  <TextBlock Text="MGRWhiteboard"
-             HorizontalAlignment="Center"
-             VerticalAlignment="Center"
-             FontSize="24" />
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Padding="8,6" BorderThickness="0,0,0,1"
+            BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+      <StackPanel Orientation="Horizontal" Spacing="4">
+        <ToggleButton x:Name="FreePenButton" Content="Livre" ToolTip.Tip="{DynamicResource Tool.FreePen}" />
+        <ToggleButton x:Name="FormulaPenButton" Content="Fórmula" ToolTip.Tip="{DynamicResource Tool.FormulaPen}" />
+        <ToggleButton x:Name="EraserButton" Content="Borracha" ToolTip.Tip="{DynamicResource Tool.Eraser}" />
+        <Separator Width="12" />
+        <Button x:Name="UndoButton" Content="Desfazer" ToolTip.Tip="{DynamicResource Action.Undo}" />
+        <Button x:Name="RedoButton" Content="Refazer" ToolTip.Tip="{DynamicResource Action.Redo}" />
+        <Separator Width="12" />
+        <Button x:Name="ConvertButton" Content="Converter agora" ToolTip.Tip="{DynamicResource Action.ConvertNow}" />
+        <Separator Width="12" />
+        <Button x:Name="ThemeButton" Content="Tema" ToolTip.Tip="{DynamicResource Action.Theme}" />
+      </StackPanel>
+    </Border>
+    <Border DockPanel.Dock="Bottom" Padding="10,4" BorderThickness="0,1,0,0"
+            BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+      <TextBlock x:Name="StatusText" Text="{DynamicResource Status.Ready}" FontSize="12" Opacity="0.8" />
+    </Border>
+    <board:BoardCanvas x:Name="Board" />
+  </DockPanel>
 </Window>

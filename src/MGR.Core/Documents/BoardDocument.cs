@@ -163,7 +163,8 @@ public sealed class BoardDocument
             ? stroke
             : throw new InvalidOperationException($"O traço {id} não está no documento.");
 
-    internal Bounds BoundsOf(IEnumerable<StrokeId> ids)
+    /// <summary>Área ocupada pelos traços indicados que ainda estão no documento.</summary>
+    public Bounds BoundsOf(IEnumerable<StrokeId> ids)
     {
         Bounds area = Bounds.Empty;
         foreach (StrokeId id in ids)
