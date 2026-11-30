@@ -84,7 +84,7 @@ public sealed class ItemUiTests
             CommandHistory history = board.Window.History;
             history.Execute(DocumentCommands.AddItem(new TextItem(ItemId.New(), "Parábola: y = x²", new Bounds(80, 40, 300, 66), 20, StrokeStyle.Default.ColorArgb)));
             history.Execute(DocumentCommands.AddItem(new ShapeItem(ItemId.New(), ShapeKind.Arrow, [(420, 160), (560, 160)], new StrokeStyle(0xFFE8A33D, 3))));
-            history.Execute(DocumentCommands.AddItem(new ShapeItem(ItemId.New(), ShapeKind.Ellipse, [(600, 120), (700, 200)], StrokeStyle.Default)));
+            history.Execute(DocumentCommands.AddItem(new ShapeItem(ItemId.New(), ShapeKind.Ellipse, [(650, 160), (700, 160), (650, 200)], StrokeStyle.Default)));
             history.Execute(DocumentCommands.AddItem(new ShapeItem(ItemId.New(), ShapeKind.Triangle, [(420, 330), (520, 230), (560, 330)], StrokeStyle.Default)));
             board.Window.AddImage(SamplePng(), ".png");
             _output.WriteLine(board.Snapshot("board-items.png"));

@@ -41,6 +41,7 @@ public partial class MainWindow : Window
         FormulaPenButton.Click += (_, _) => SelectTool(BoardTool.FormulaPen);
         EraserButton.Click += (_, _) => SelectTool(BoardTool.Eraser);
         LassoButton.Click += (_, _) => SelectTool(BoardTool.Lasso);
+        ShapesButton.Click += (_, _) => SelectTool(BoardTool.Shapes);
         UndoButton.Click += (_, _) => Undo();
         RedoButton.Click += (_, _) => Redo();
         ConvertButton.Click += (_, _) => _recognition.ConvertNow();
@@ -112,6 +113,9 @@ public partial class MainWindow : Window
             case Key.L when !ctrl:
                 SelectTool(BoardTool.Lasso);
                 break;
+            case Key.G when !ctrl:
+                SelectTool(BoardTool.Shapes);
+                break;
             case Key.Enter:
                 _recognition.ConvertNow();
                 break;
@@ -129,6 +133,7 @@ public partial class MainWindow : Window
         FormulaPenButton.IsChecked = tool == BoardTool.FormulaPen;
         EraserButton.IsChecked = tool == BoardTool.Eraser;
         LassoButton.IsChecked = tool == BoardTool.Lasso;
+        ShapesButton.IsChecked = tool == BoardTool.Shapes;
         TextButton.IsChecked = tool == BoardTool.Text;
         CommitTextEditing();
         if (tool != BoardTool.Lasso)

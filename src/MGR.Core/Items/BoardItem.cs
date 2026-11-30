@@ -113,8 +113,8 @@ public enum ShapeKind
 
 /// <summary>
 /// Forma geométrica regular produzida pela ferramenta Formas. Pontos de controle:
-/// reta e seta, início e fim (a ponta da seta no fim); elipse, cantos opostos da caixa;
-/// retângulo e triângulo, os vértices em ordem.
+/// reta e seta, início e fim (a ponta da seta no fim); elipse, o centro e as extremidades dos
+/// dois semieixos (permite elipse inclinada); retângulo e triângulo, os vértices em ordem.
 /// </summary>
 public sealed class ShapeItem : BoardItem
 {
@@ -124,7 +124,7 @@ public sealed class ShapeItem : BoardItem
         int expected = kind switch
         {
             ShapeKind.Rectangle => 4,
-            ShapeKind.Triangle => 3,
+            ShapeKind.Triangle or ShapeKind.Ellipse => 3,
             _ => 2,
         };
         if (points.IsDefault || points.Length != expected)
@@ -135,7 +135,8 @@ public sealed class ShapeItem : BoardItem
         Kind = kind;
         Points = points;
         Style = style;
-        Bounds = points.Aggregate(Bounds.Empty, (b, p) => b.Include(p.X, p.Y)).Inflate(style.Width / 2);
+        Bounds = (kind == ShapeKind.Ellipse ? EllipseBounds(points) : points.Aggregate(Bounds.Empty, (b, p) => b.Include(p.X, p.Y)))
+            .Inflate(style.Width / 2);
     }
 
     public ShapeKind Kind { get; }
@@ -148,4 +149,15 @@ public sealed class ShapeItem : BoardItem
 
     public override BoardItem Transform(Transform2D transform) =>
         new ShapeItem(Id, Kind, [.. Points.Select(p => transform.Apply(p.X, p.Y))], Style, Version + 1);
+
+    /// <summary>Caixa exata da elipse c + a·cos t + b·sin t.</summary>
+    private static Bounds EllipseBounds(ImmutableArray<(double X, double Y)> points)
+    {
+        (double cx, double cy) = points[0];
+        double ax = points[1].X - cx, ay = points[1].Y - cy;
+        double bx = points[2].X - cx, by = points[2].Y - cy;
+        double hx = Math.Sqrt((ax * ax) + (bx * bx));
+        double hy = Math.Sqrt((ay * ay) + (by * by));
+        return new Bounds(cx - hx, cy - hy, cx + hx, cy + hy);
+    }
 }

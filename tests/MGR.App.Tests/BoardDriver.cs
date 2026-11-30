@@ -95,9 +95,15 @@ internal sealed class BoardDriver
     {
         Point origin = Window.Board.TranslatePoint(new Point(0, 0), Window) ?? throw new InvalidOperationException("Lousa fora da janela.");
         Window.MouseDown(origin + path[0], MouseButton.Left);
-        foreach (Point p in path.Skip(1))
+        for (int i = 1; i < path.Length; i++)
         {
-            Window.MouseMove(origin + p, RawInputModifiers.LeftMouseButton);
+            // Pontos intermediários a cada ~4 px, como o mouse entrega.
+            Vector step = path[i] - path[i - 1];
+            int count = Math.Max(1, (int)(Math.Sqrt((step.X * step.X) + (step.Y * step.Y)) / 4));
+            for (int k = 1; k <= count; k++)
+            {
+                Window.MouseMove(origin + path[i - 1] + (step * (k / (double)count)), RawInputModifiers.LeftMouseButton);
+            }
         }
 
         Window.MouseUp(origin + path[^1], MouseButton.Left);

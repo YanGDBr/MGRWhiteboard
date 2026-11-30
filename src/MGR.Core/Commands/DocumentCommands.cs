@@ -95,6 +95,15 @@ public static class DocumentCommands
         return new(description, [new AddItemOperation(item, imageContent)]);
     }
 
+    /// <summary>Troca um item por outro num único passo (ex.: a reta que ganhou ponta e virou seta).</summary>
+    public static DocumentCommand ReplaceItem(BoardDocument document, ItemId oldId, BoardItem replacement, string description)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(replacement);
+        document.RequireItem(oldId);
+        return new(description, [new RemoveItemOperation(oldId), new AddItemOperation(replacement, null)]);
+    }
+
     /// <summary>Apaga uma seleção de traços e itens num único passo.</summary>
     public static DocumentCommand EraseSelection(BoardDocument document, IEnumerable<StrokeId> strokeIds, IEnumerable<ItemId> itemIds)
     {

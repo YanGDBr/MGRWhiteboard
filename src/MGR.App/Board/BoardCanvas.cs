@@ -11,6 +11,7 @@ using MGR.Core.Geometry;
 using MGR.Core.Ink;
 using MGR.Core.Items;
 using MGR.Recognition;
+using MGR.Recognition.Geometry;
 using MGR.Rendering;
 
 namespace MGR.App.Board;
@@ -37,6 +38,8 @@ public sealed class BoardCanvas : Control
     private Point _resizeAnchor;
     private double _resizeScale = 1;
     private Point _lastPointerBoard;
+    private (ItemId Id, List<InkPoint> Points, long EndTimeMs)? _lastLine;
+    private const double MinShapeConfidence = 0.5;
     private readonly List<Point> _lasso = [];
     private bool _lassoing;
     private bool _dragging;
@@ -336,8 +339,16 @@ public sealed class BoardCanvas : Control
         if (_drawing)
         {
             _drawing = false;
-            Stroke stroke = Stroke.Create(Smooth(_currentPoints), CurrentKind);
+            List<InkPoint> drawn = Smooth(_currentPoints);
             _currentPoints.Clear();
+            if (Tool == BoardTool.Shapes)
+            {
+                AddShapeOrInk(drawn);
+                InvalidateVisual();
+                return;
+            }
+
+            Stroke stroke = Stroke.Create(drawn, CurrentKind);
             _history.Execute(DocumentCommands.AddStroke(stroke));
             if (stroke.Kind == StrokeKind.Formula)
             {
@@ -686,8 +697,30 @@ public sealed class BoardCanvas : Control
 
                 break;
             case ShapeKind.Ellipse:
-                var center = new Point((points[0].X + points[1].X) / 2, (points[0].Y + points[1].Y) / 2);
-                context.DrawEllipse(null, pen, center, Math.Abs(points[1].X - points[0].X) / 2, Math.Abs(points[1].Y - points[0].Y) / 2);
+                Vector a = points[1] - points[0];
+                Vector b = points[2] - points[0];
+                var ellipse = new StreamGeometry();
+                using (StreamGeometryContext g = ellipse.Open())
+                {
+                    const int Segments = 72;
+                    for (int i = 0; i <= Segments; i++)
+                    {
+                        double t = 2 * Math.PI * i / Segments;
+                        Point p = points[0] + (a * Math.Cos(t)) + (b * Math.Sin(t));
+                        if (i == 0)
+                        {
+                            g.BeginFigure(p, false);
+                        }
+                        else
+                        {
+                            g.LineTo(p);
+                        }
+                    }
+
+                    g.EndFigure(true);
+                }
+
+                context.DrawGeometry(null, pen, ellipse);
                 break;
             default:
                 var geometry = new StreamGeometry();
@@ -732,7 +765,56 @@ public sealed class BoardCanvas : Control
         }
     }
 
-    private StrokeKind CurrentKind => Tool == BoardTool.FreePen ? StrokeKind.Free : StrokeKind.Formula;
+    /// <summary>
+    /// Ferramenta Formas: ajusta o esboço a uma forma regular. Uma ponta desenhada logo depois de uma
+    /// reta, perto da sua ponta, transforma a reta em seta. Sem ajuste confiável, o esboço fica livre.
+    /// </summary>
+    private void AddShapeOrInk(List<InkPoint> drawn)
+    {
+        if (_history is null)
+        {
+            return;
+        }
+
+        BoardDocument document = _history.Document;
+        StrokeStyle style = StrokeStyle.Default;
+        if (_lastLine is { } last && document.FindItem(last.Id) is ShapeItem { Kind: ShapeKind.Line }
+            && drawn[0].TimestampMs - last.EndTimeMs < 2000)
+        {
+            FittedShape? combined = ShapeFitter.Fit([last.Points, drawn]);
+            if (combined is { Kind: GeometricShapeKind.Arrow, Confidence: >= MinShapeConfidence })
+            {
+                ShapeItem arrow = ToShapeItem(combined, style);
+                _history.Execute(DocumentCommands.ReplaceItem(document, last.Id, arrow, "Adicionar forma"));
+                _lastLine = null;
+                return;
+            }
+        }
+
+        FittedShape? fitted = ShapeFitter.Fit([drawn]);
+        if (fitted is { Confidence: >= MinShapeConfidence })
+        {
+            ShapeItem shape = ToShapeItem(fitted, style);
+            _history.Execute(DocumentCommands.AddItem(shape));
+            _lastLine = fitted.Kind == GeometricShapeKind.Line ? (shape.Id, drawn, drawn[^1].TimestampMs) : null;
+            return;
+        }
+
+        _lastLine = null;
+        _history.Execute(DocumentCommands.AddStroke(Stroke.Create(drawn, StrokeKind.Free)));
+    }
+
+    private static ShapeItem ToShapeItem(FittedShape fitted, StrokeStyle style) =>
+        new(ItemId.New(), fitted.Kind switch
+        {
+            GeometricShapeKind.Line => ShapeKind.Line,
+            GeometricShapeKind.Arrow => ShapeKind.Arrow,
+            GeometricShapeKind.Ellipse => ShapeKind.Ellipse,
+            GeometricShapeKind.Rectangle => ShapeKind.Rectangle,
+            _ => ShapeKind.Triangle,
+        }, fitted.ControlPoints, style);
+
+    private StrokeKind CurrentKind => Tool == BoardTool.FormulaPen ? StrokeKind.Formula : StrokeKind.Free;
 
     private IBrush BrushFor(StrokeStyle style) =>
         style.ColorArgb == StrokeStyle.Default.ColorArgb ? InkBrush : new SolidColorBrush(Color.FromUInt32(style.ColorArgb));
@@ -806,7 +888,9 @@ public sealed class BoardCanvas : Control
     /// <summary>Estabilizador leve: média móvel que reduz o tremor do mouse sem deslocar as pontas.</summary>
     private static List<InkPoint> Smooth(List<InkPoint> points)
     {
-        if (points.Count < 5)
+        // Traços com poucos pontos (uma ponta de seta rápida, um ponto) não têm tremor para remover;
+        // a média só achataria os cantos.
+        if (points.Count < 12)
         {
             return [.. points];
         }

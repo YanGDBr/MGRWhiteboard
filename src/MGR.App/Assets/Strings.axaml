@@ -9,6 +9,7 @@
   <sys:String x:Key="Action.PasteImage">Colar imagem (Ctrl+V)</sys:String>
   <sys:String x:Key="Paste.Nothing">Não há imagem na área de transferência.</sys:String>
   <sys:String x:Key="Paste.Invalid">A imagem copiada não pôde ser lida.</sys:String>
+  <sys:String x:Key="Tool.Shapes">Formas: desenhe uma reta, seta, círculo, retângulo ou triângulo e ele fica regular (G)</sys:String>
   <sys:String x:Key="Tool.Lasso">Laço: selecionar, mover (arrastar) e apagar (Delete) (L)</sys:String>
   <sys:String x:Key="Action.Undo">Desfazer (Ctrl+Z)</sys:String>
   <sys:String x:Key="Action.Redo">Refazer (Ctrl+Y)</sys:String>

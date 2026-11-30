@@ -15,6 +15,9 @@ public enum BoardTool
     /// <summary>Laço: seleciona traços e expressões para mover ou apagar.</summary>
     Lasso,
 
+    /// <summary>Formas: o esboço vira reta, seta, elipse, retângulo ou triângulo regular (na dúvida, fica livre).</summary>
+    Shapes,
+
     /// <summary>Texto digitado: clicar cria uma caixa de texto; clicar num texto o edita.</summary>
     Text,
 }

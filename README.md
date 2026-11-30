@@ -24,7 +24,10 @@ dotnet run --project src/MGR.App
 | Caneta de fórmula (reconhece) | botão ou `F` |
 | Caneta livre (nunca converte) | botão ou `P` |
 | Borracha (traço inteiro ou símbolo convertido) | botão ou `E` |
-| Laço: selecionar, mover arrastando, apagar | botão ou `L`; `Delete` apaga, `Esc` cancela |
+| Laço: selecionar, mover arrastando, apagar | botão ou `L`; `Delete` apaga, `Esc` cancela; a alça no canto redimensiona |
+| Formas: reta, seta, círculo/elipse, retângulo, triângulo | botão ou `G`; desenhe à mão e a forma fica regular (seta: a ponta pode vir num segundo traço) |
+| Texto digitado | botão ou `T`; clique para escrever, clique num texto para editar |
+| Colar imagem | `Ctrl+V` (imagem copiada ou arquivo de imagem copiado no Explorer) |
 | Converter agora | `Enter` (também converte sozinho após 1,5 s parado, ou ao começar a escrever em outro lugar) |
 | Desfazer / refazer | `Ctrl+Z` / `Ctrl+Y` |
 | Mover a lousa / zoom | espaço + arrastar (ou botão do meio) / roda do mouse |
@@ -34,7 +37,7 @@ dotnet run --project src/MGR.App
 | Nova / abrir / salvar lousa (`.mgrwb`) | `Ctrl+N` / `Ctrl+O` / `Ctrl+S` (`Ctrl+Shift+S` salva como) |
 | Recuperação | o app grava uma cópia a cada 20 s; se fechar sem salvar, oferece recuperar ao abrir |
 
-Repertório da etapa 1: `x`/`×`, algarismos, `+`, `−`, `=`, frações empilhadas, expoentes e índices, setas `→ ←` e `⇌` (duas meias-setas empilhadas). Letras e química completa chegam na etapa 3.
+Repertório da etapa 1: `x`/`×`, `·` (multiplicação), algarismos, `+`, `−`, `=`, frações empilhadas, expoentes e índices, setas `→ ←` e `⇌` (duas meias-setas empilhadas). Letras e química completa chegam na etapa 3.
 
 O perfil de caligrafia fica em `%AppData%\MGRWhiteboard\handwriting-profile.json`.
 
