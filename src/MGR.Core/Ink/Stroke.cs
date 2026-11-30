@@ -50,6 +50,9 @@ public sealed class Stroke
     public Stroke Translate(double dx, double dy) =>
         new(Id, [.. Points.Select(p => p with { X = p.X + dx, Y = p.Y + dy })], Style, Kind, Version + 1);
 
+    public Stroke Transform(Transform2D transform) =>
+        new(Id, [.. Points.Select(transform.Apply)], Style, Kind, Version + 1);
+
     public Stroke WithStyle(StrokeStyle style) => new(Id, Points, style, Kind, Version + 1);
 
     public override string ToString() => $"Stroke {Id} v{Version} ({Points.Length} pts, {Kind})";

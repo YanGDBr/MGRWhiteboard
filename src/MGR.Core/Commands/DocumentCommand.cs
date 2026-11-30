@@ -33,6 +33,8 @@ public sealed class DocumentCommand : IDocumentCommand
     /// <summary>Verdadeiro quando o comando não muda nada (por exemplo, apagar uma seleção vazia).</summary>
     public bool IsEmpty => _operations.Count == 0;
 
+    internal IReadOnlyList<DocumentOperation> Operations => _operations;
+
     public void Apply(BoardDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);

@@ -8,6 +8,7 @@ using MGR.Core.Documents;
 using MGR.Core.Expressions;
 using MGR.Core.Geometry;
 using MGR.Core.Ink;
+using MGR.Core.Items;
 
 namespace MGR.Core.Persistence;
 
@@ -28,6 +29,7 @@ public static class BoardFile
     private const string ManifestEntry = "manifest.json";
     private const string BoardEntry = "board.json";
     private const string FormatName = "mgrwb";
+    private const string ImagesFolder = "images/";
 
     public static void Save(BoardDocument document, string path)
     {
@@ -65,8 +67,17 @@ public static class BoardFile
             ["strokes"] = new JsonArray([.. document.Strokes.Select(StrokeToJson)]),
             ["decisions"] = new JsonArray([.. document.Decisions.Select(DecisionToJson)]),
             ["expressions"] = new JsonArray([.. document.Expressions.Select(ExpressionToJson)]),
+            ["items"] = new JsonArray([.. document.Items.Select(ItemToJson)]),
         };
         WriteEntry(zip, BoardEntry, board);
+
+        // Só as imagens ainda usadas: o documento guarda as removidas para o desfazer.
+        foreach (string key in document.Items.OfType<ImageItem>().Select(i => i.ImageKey).Distinct())
+        {
+            ZipArchiveEntry entry = zip.CreateEntry(ImagesFolder + key, CompressionLevel.NoCompression);
+            using Stream image = entry.Open();
+            image.Write(document.Images[key]);
+        }
     }
 
     public static BoardDocument Load(string path)
@@ -110,6 +121,22 @@ public static class BoardFile
             foreach (JsonNode? node in Array(board, "expressions"))
             {
                 document.AddExpression(ExpressionFromJson(Required(node)));
+            }
+
+            foreach (ZipArchiveEntry entry in zip.Entries.Where(e => e.FullName.StartsWith(ImagesFolder, StringComparison.Ordinal) && e.Name.Length > 0))
+            {
+                using Stream image = entry.Open();
+                using var content = new MemoryStream();
+                image.CopyTo(content);
+                document.AddImage(entry.Name, content.ToArray());
+            }
+
+            if (board["items"] is JsonArray items)
+            {
+                foreach (JsonNode? node in items)
+                {
+                    document.InsertItem(ItemFromJson(Required(node)), document.Items.Count);
+                }
             }
 
             return document;
@@ -177,6 +204,63 @@ public static class BoardFile
             (Guid)json["id"]!,
             NodeFromJson(Required(json["root"])),
             new Bounds((double)b[0]!, (double)b[1]!, (double)b[2]!, (double)b[3]!));
+    }
+
+    private static JsonObject ItemToJson(BoardItem item)
+    {
+        var json = new JsonObject { ["id"] = item.Id.Value, ["version"] = item.Version };
+        switch (item)
+        {
+            case ImageItem image:
+                json["type"] = "image";
+                json["image"] = image.ImageKey;
+                json["placement"] = BoundsToJson(image.Placement);
+                break;
+            case TextItem text:
+                json["type"] = "text";
+                json["text"] = text.Text;
+                json["placement"] = BoundsToJson(text.Placement);
+                json["fontSize"] = text.FontSize;
+                json["color"] = text.ColorArgb;
+                break;
+            case ShapeItem shape:
+                json["type"] = "shape";
+                json["kind"] = shape.Kind.ToString();
+                json["points"] = new JsonArray([.. shape.Points.Select(p => (JsonNode)new JsonArray(p.X, p.Y))]);
+                json["color"] = shape.Style.ColorArgb;
+                json["width"] = shape.Style.Width;
+                break;
+            default:
+                throw new NotSupportedException($"Item desconhecido: {item.GetType().Name}");
+        }
+
+        return json;
+    }
+
+    private static BoardItem ItemFromJson(JsonObject json)
+    {
+        var id = new ItemId((Guid)json["id"]!);
+        int version = (int)json["version"]!;
+        return (string?)json["type"] switch
+        {
+            "image" => new ImageItem(id, (string)json["image"]!, BoundsFromJson(json["placement"]), version),
+            "text" => new TextItem(id, (string)json["text"]!, BoundsFromJson(json["placement"]), (double)json["fontSize"]!, (uint)json["color"]!, version),
+            "shape" => new ShapeItem(
+                id,
+                Enum.Parse<ShapeKind>((string)json["kind"]!),
+                [.. Array(json, "points").Select(p => Required<JsonArray>(p)).Select(p => ((double)p[0]!, (double)p[1]!))],
+                new StrokeStyle((uint)json["color"]!, (double)json["width"]!),
+                version),
+            var other => throw new InvalidDataException($"Item desconhecido no arquivo: {other}"),
+        };
+    }
+
+    private static JsonArray BoundsToJson(Bounds b) => new(b.Left, b.Top, b.Right, b.Bottom);
+
+    private static Bounds BoundsFromJson(JsonNode? node)
+    {
+        JsonArray b = Required<JsonArray>(node);
+        return new Bounds((double)b[0]!, (double)b[1]!, (double)b[2]!, (double)b[3]!);
     }
 
     private static JsonObject NodeToJson(MathNode node) => node switch

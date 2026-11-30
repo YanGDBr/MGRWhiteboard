@@ -1,6 +1,8 @@
 using MGR.Core.Documents;
 using MGR.Core.Expressions;
+using MGR.Core.Geometry;
 using MGR.Core.Ink;
+using MGR.Core.Items;
 
 namespace MGR.Core.Commands;
 
@@ -31,18 +33,30 @@ public static class DocumentCommands
         return new("Apagar", operations);
     }
 
+    /// <summary>Move traços (atalho para <see cref="TransformSelection"/> com deslocamento).</summary>
+    public static DocumentCommand TranslateStrokes(BoardDocument document, IEnumerable<StrokeId> strokeIds, double dx, double dy) =>
+        TransformSelection(document, strokeIds, [], Transform2D.Translation(dx, dy), "Mover");
+
     /// <summary>
-    /// Move traços. Uma expressão convertida movida por inteiro continua convertida, no novo lugar;
-    /// uma expressão movida só em parte é desfeita (os traços voltam a ser manuscrito, para nova análise).
+    /// Move ou redimensiona uma seleção de traços e itens. Uma expressão convertida transformada por
+    /// inteiro continua convertida, no novo lugar e tamanho; transformada só em parte, é desfeita
+    /// (os traços voltam a ser manuscrito, para nova análise).
     /// </summary>
-    public static DocumentCommand TranslateStrokes(BoardDocument document, IEnumerable<StrokeId> strokeIds, double dx, double dy)
+    public static DocumentCommand TransformSelection(
+        BoardDocument document,
+        IEnumerable<StrokeId> strokeIds,
+        IEnumerable<ItemId> itemIds,
+        Transform2D transform,
+        string description = "Transformar")
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(strokeIds);
+        ArgumentNullException.ThrowIfNull(itemIds);
         var ids = strokeIds.Where(id => document.FindStroke(id) is not null).ToHashSet();
-        if (ids.Count == 0 || (dx == 0 && dy == 0))
+        var items = itemIds.Select(document.FindItem).OfType<BoardItem>().DistinctBy(i => i.Id).ToList();
+        if ((ids.Count == 0 && items.Count == 0) || transform.IsIdentity)
         {
-            return new("Mover", []);
+            return new(description, []);
         }
 
         var operations = new List<DocumentOperation>();
@@ -51,15 +65,59 @@ public static class DocumentCommands
         foreach (StrokeId id in ids)
         {
             Stroke before = document.RequireStroke(id);
-            operations.Add(new ReplaceStrokeOperation(before, before.Translate(dx, dy)));
+            operations.Add(new ReplaceStrokeOperation(before, before.Transform(transform)));
         }
 
         foreach (ConvertedExpression expression in expressions.Where(e => e.Strokes.IsSubsetOf(ids)))
         {
-            operations.Add(new AddExpressionOperation(new ConvertedExpression(expression.Root, expression.InkBounds.Translate(dx, dy))));
+            operations.Add(new AddExpressionOperation(new ConvertedExpression(expression.Root, transform.Apply(expression.InkBounds))));
         }
 
-        return new("Mover", operations);
+        operations.AddRange(items.Select(i => new ReplaceItemOperation(i, i.Transform(transform))));
+        return new(description, operations);
+    }
+
+    /// <summary>Adiciona um item; para imagens, informe o conteúdo, guardado no documento pela chave.</summary>
+    public static DocumentCommand AddItem(BoardItem item, byte[]? imageContent = null)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (item is ImageItem && imageContent is null)
+        {
+            throw new ArgumentException("Uma imagem precisa do conteúdo.", nameof(imageContent));
+        }
+
+        string description = item switch
+        {
+            ImageItem => "Colar imagem",
+            TextItem => "Adicionar texto",
+            _ => "Adicionar forma",
+        };
+        return new(description, [new AddItemOperation(item, imageContent)]);
+    }
+
+    /// <summary>Apaga uma seleção de traços e itens num único passo.</summary>
+    public static DocumentCommand EraseSelection(BoardDocument document, IEnumerable<StrokeId> strokeIds, IEnumerable<ItemId> itemIds)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(itemIds);
+        DocumentCommand strokes = EraseStrokes(document, strokeIds);
+        var operations = new List<DocumentOperation>(strokes.Operations);
+        operations.AddRange(itemIds.Where(id => document.FindItem(id) is not null).Distinct().Select(id => new RemoveItemOperation(id)));
+        return new("Apagar", operations);
+    }
+
+    /// <summary>Troca o texto de um item de texto (a área nova vem da medição da interface).</summary>
+    public static DocumentCommand EditText(BoardDocument document, ItemId id, string text, Bounds placement)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        if (document.FindItem(id) is not TextItem current)
+        {
+            throw new InvalidOperationException($"O item {id} não é um texto.");
+        }
+
+        return current.Text == text && current.Placement == placement
+            ? new("Editar texto", [])
+            : new("Editar texto", [new ReplaceItemOperation(current, current.WithText(text, placement))]);
     }
 
     /// <summary>

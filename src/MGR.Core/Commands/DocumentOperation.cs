@@ -1,6 +1,7 @@
 using MGR.Core.Documents;
 using MGR.Core.Expressions;
 using MGR.Core.Ink;
+using MGR.Core.Items;
 
 namespace MGR.Core.Commands;
 
@@ -40,6 +41,44 @@ internal sealed class ReplaceStrokeOperation(Stroke before, Stroke after) : Docu
     public override void Apply(BoardDocument document) => document.ReplaceStroke(after);
 
     public override void Revert(BoardDocument document) => document.ReplaceStroke(before);
+}
+
+internal sealed class AddItemOperation(BoardItem item, byte[]? imageContent) : DocumentOperation
+{
+    public override void Apply(BoardDocument document)
+    {
+        if (item is ImageItem image && imageContent is not null)
+        {
+            document.AddImage(image.ImageKey, imageContent);
+        }
+
+        document.InsertItem(item, document.Items.Count);
+    }
+
+    public override void Revert(BoardDocument document) => document.RemoveItem(item.Id);
+}
+
+internal sealed class RemoveItemOperation(ItemId id) : DocumentOperation
+{
+    private BoardItem? _removed;
+    private int _index;
+
+    public override void Apply(BoardDocument document)
+    {
+        _removed = document.RequireItem(id);
+        _index = document.IndexOf(id);
+        document.RemoveItem(id);
+    }
+
+    public override void Revert(BoardDocument document) =>
+        document.InsertItem(_removed ?? throw new InvalidOperationException("Operação não aplicada."), _index);
+}
+
+internal sealed class ReplaceItemOperation(BoardItem before, BoardItem after) : DocumentOperation
+{
+    public override void Apply(BoardDocument document) => document.ReplaceItem(after);
+
+    public override void Revert(BoardDocument document) => document.ReplaceItem(before);
 }
 
 internal sealed class AddDecisionOperation(SymbolDecision decision) : DocumentOperation

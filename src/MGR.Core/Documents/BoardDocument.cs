@@ -1,6 +1,7 @@
 using MGR.Core.Expressions;
 using MGR.Core.Geometry;
 using MGR.Core.Ink;
+using MGR.Core.Items;
 
 namespace MGR.Core.Documents;
 
@@ -24,6 +25,9 @@ public sealed class BoardDocument
     private readonly Dictionary<StrokeId, SymbolDecision> _decisionByStroke = [];
     private readonly Dictionary<Guid, ConvertedExpression> _expressions = [];
     private readonly Dictionary<StrokeId, ConvertedExpression> _expressionByStroke = [];
+    private readonly List<BoardItem> _items = [];
+    private readonly Dictionary<ItemId, BoardItem> _itemsById = [];
+    private readonly Dictionary<string, byte[]> _images = new(StringComparer.Ordinal);
 
     // Registro de mudanças (revisão e área), para saber se uma região mudou desde uma fotografia,
     // mesmo que a mudança tenha sido desfeita depois.
@@ -44,6 +48,16 @@ public sealed class BoardDocument
     public IReadOnlyCollection<ConvertedExpression> Expressions => _expressions.Values;
 
     public Stroke? FindStroke(StrokeId id) => _strokesById.GetValueOrDefault(id);
+
+    /// <summary>Imagens, textos e formas, na ordem de pintura (desenhados antes da escrita à mão).</summary>
+    public IReadOnlyList<BoardItem> Items => _items;
+
+    public BoardItem? FindItem(ItemId id) => _itemsById.GetValueOrDefault(id);
+
+    public IEnumerable<BoardItem> ItemsIntersecting(Bounds area) => _items.Where(i => i.Bounds.Intersects(area));
+
+    /// <summary>Conteúdo das imagens por chave. Imagens ficam guardadas enquanto o documento existir (para desfazer).</summary>
+    public IReadOnlyDictionary<string, byte[]> Images => _images;
 
     /// <summary>
     /// Verdadeiro se alguma mudança depois de <paramref name="revision"/> tocou a área, inclusive
@@ -69,6 +83,55 @@ public sealed class BoardDocument
         _strokes.Where(s => (kind is null || s.Kind == kind) && s.Bounds.Intersects(area));
 
     internal int IndexOf(StrokeId id) => _strokes.FindIndex(s => s.Id == id);
+
+    internal int IndexOf(ItemId id) => _items.FindIndex(i => i.Id == id);
+
+    internal void AddImage(string key, byte[] content)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(key);
+        ArgumentNullException.ThrowIfNull(content);
+        _images.TryAdd(key, content);
+    }
+
+    internal void InsertItem(BoardItem item, int index)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (_itemsById.ContainsKey(item.Id))
+        {
+            throw new InvalidOperationException($"O item {item.Id} já está no documento.");
+        }
+
+        if (item is ImageItem image && !_images.ContainsKey(image.ImageKey))
+        {
+            throw new InvalidOperationException($"A imagem {image.ImageKey} não está no documento.");
+        }
+
+        _items.Insert(Math.Clamp(index, 0, _items.Count), item);
+        _itemsById[item.Id] = item;
+        RaiseChanged(item.Bounds);
+    }
+
+    internal void RemoveItem(ItemId id)
+    {
+        BoardItem item = RequireItem(id);
+        _items.RemoveAt(IndexOf(id));
+        _itemsById.Remove(id);
+        RaiseChanged(item.Bounds);
+    }
+
+    internal void ReplaceItem(BoardItem updated)
+    {
+        ArgumentNullException.ThrowIfNull(updated);
+        BoardItem current = RequireItem(updated.Id);
+        _items[IndexOf(updated.Id)] = updated;
+        _itemsById[updated.Id] = updated;
+        RaiseChanged(current.Bounds.Union(updated.Bounds));
+    }
+
+    internal BoardItem RequireItem(ItemId id) =>
+        _itemsById.TryGetValue(id, out BoardItem? item)
+            ? item
+            : throw new InvalidOperationException($"O item {id} não está no documento.");
 
     internal void InsertStroke(Stroke stroke, int index)
     {

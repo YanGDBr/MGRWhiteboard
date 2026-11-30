@@ -1,0 +1,151 @@
+using System.Collections.Immutable;
+
+using MGR.Core.Geometry;
+using MGR.Core.Ink;
+
+namespace MGR.Core.Items;
+
+/// <summary>Identificador estável de um item da lousa (imagem, texto ou forma).</summary>
+public readonly record struct ItemId(Guid Value)
+{
+    public static ItemId New() => new(Guid.NewGuid());
+
+    public override string ToString() => Value.ToString("N")[..8];
+}
+
+/// <summary>
+/// Elemento da lousa que não é escrita à mão. Imutável, como os traços: mover, redimensionar ou
+/// editar gera uma nova instância com o mesmo <see cref="Id"/> e <see cref="Version"/> maior.
+/// </summary>
+public abstract class BoardItem
+{
+    protected BoardItem(ItemId id, int version)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(version, 1);
+        Id = id;
+        Version = version;
+    }
+
+    public ItemId Id { get; }
+
+    public int Version { get; }
+
+    public abstract Bounds Bounds { get; }
+
+    public abstract BoardItem Transform(Transform2D transform);
+}
+
+/// <summary>Imagem colada na lousa. Os bytes ficam no documento, identificados por <see cref="ImageKey"/>.</summary>
+public sealed class ImageItem : BoardItem
+{
+    public ImageItem(ItemId id, string imageKey, Bounds placement, int version = 1)
+        : base(id, version)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(imageKey);
+        if (placement.IsEmpty || placement.Width <= 0 || placement.Height <= 0)
+        {
+            throw new ArgumentException("A imagem precisa de uma área com largura e altura.", nameof(placement));
+        }
+
+        ImageKey = imageKey;
+        Placement = placement;
+    }
+
+    /// <summary>Chave estável para um conteúdo de imagem: hash SHA-256 (32 dígitos) + extensão.</summary>
+    public static string KeyFor(byte[] content, string extension)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        string ext = extension.TrimStart('.').ToLowerInvariant();
+        string hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(content))[..32];
+        return $"{hash}.{ext}";
+    }
+
+    /// <summary>Chave do conteúdo (hash + extensão), também usada como nome do arquivo dentro do .mgrwb.</summary>
+    public string ImageKey { get; }
+
+    public Bounds Placement { get; }
+
+    public override Bounds Bounds => Placement;
+
+    public override BoardItem Transform(Transform2D transform) => new ImageItem(Id, ImageKey, transform.Apply(Placement), Version + 1);
+}
+
+/// <summary>Texto digitado. A área é medida pela interface ao criar ou editar.</summary>
+public sealed class TextItem : BoardItem
+{
+    public TextItem(ItemId id, string text, Bounds placement, double fontSize, uint colorArgb, int version = 1)
+        : base(id, version)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(fontSize);
+        Text = text;
+        Placement = placement;
+        FontSize = fontSize;
+        ColorArgb = colorArgb;
+    }
+
+    public string Text { get; }
+
+    public Bounds Placement { get; }
+
+    public double FontSize { get; }
+
+    public uint ColorArgb { get; }
+
+    public override Bounds Bounds => Placement;
+
+    /// <summary>Redimensionar escala o tamanho da fonte pela escala vertical.</summary>
+    public override BoardItem Transform(Transform2D transform) =>
+        new TextItem(Id, Text, transform.Apply(Placement), FontSize * Math.Abs(transform.ScaleY), ColorArgb, Version + 1);
+
+    public TextItem WithText(string text, Bounds placement) => new(Id, text, placement, FontSize, ColorArgb, Version + 1);
+}
+
+/// <summary>Tipos de forma geométrica editável.</summary>
+public enum ShapeKind
+{
+    Line,
+    Arrow,
+    Ellipse,
+    Rectangle,
+    Triangle,
+}
+
+/// <summary>
+/// Forma geométrica regular produzida pela ferramenta Formas. Pontos de controle:
+/// reta e seta, início e fim (a ponta da seta no fim); elipse, cantos opostos da caixa;
+/// retângulo e triângulo, os vértices em ordem.
+/// </summary>
+public sealed class ShapeItem : BoardItem
+{
+    public ShapeItem(ItemId id, ShapeKind kind, ImmutableArray<(double X, double Y)> points, StrokeStyle style, int version = 1)
+        : base(id, version)
+    {
+        int expected = kind switch
+        {
+            ShapeKind.Rectangle => 4,
+            ShapeKind.Triangle => 3,
+            _ => 2,
+        };
+        if (points.IsDefault || points.Length != expected)
+        {
+            throw new ArgumentException($"A forma {kind} precisa de {expected} pontos.", nameof(points));
+        }
+
+        Kind = kind;
+        Points = points;
+        Style = style;
+        Bounds = points.Aggregate(Bounds.Empty, (b, p) => b.Include(p.X, p.Y)).Inflate(style.Width / 2);
+    }
+
+    public ShapeKind Kind { get; }
+
+    public ImmutableArray<(double X, double Y)> Points { get; }
+
+    public StrokeStyle Style { get; }
+
+    public override Bounds Bounds { get; }
+
+    public override BoardItem Transform(Transform2D transform) =>
+        new ShapeItem(Id, Kind, [.. Points.Select(p => transform.Apply(p.X, p.Y))], Style, Version + 1);
+}
