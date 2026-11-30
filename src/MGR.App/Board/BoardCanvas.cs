@@ -273,6 +273,36 @@ public sealed class BoardCanvas : Control
         InvalidateVisual();
     }
 
+    /// <summary>
+    /// Acrescenta ao traço os pontos intermediários que o sistema juntou neste evento: com o mouse
+    /// rápido, um evento pode trazer vários pontos, e só o último deixaria o traço anguloso. Os
+    /// horários são distribuídos entre o ponto anterior e o deste evento.
+    /// </summary>
+    private void AddDrawnPoints(PointerEventArgs e)
+    {
+        IReadOnlyList<PointerPoint> points = e.GetIntermediatePoints(this);
+        double minStep = 0.75 / _viewport.Scale;
+        long previousTime = _currentPoints[^1].TimestampMs;
+        long time = Math.Max(previousTime, (long)e.Timestamp);
+        bool added = false;
+        for (int i = 0; i < points.Count; i++)
+        {
+            Point at = _viewport.ToBoard(points[i].Position);
+            InkPoint last = _currentPoints[^1];
+            if (Math.Abs(at.X - last.X) + Math.Abs(at.Y - last.Y) >= minStep)
+            {
+                long stamp = previousTime + ((time - previousTime) * (i + 1) / points.Count);
+                _currentPoints.Add(new InkPoint(at.X, at.Y, stamp));
+                added = true;
+            }
+        }
+
+        if (added)
+        {
+            InvalidateVisual();
+        }
+    }
+
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
@@ -313,13 +343,7 @@ public sealed class BoardCanvas : Control
 
         if (_drawing)
         {
-            InkPoint last = _currentPoints[^1];
-            double minStep = 0.75 / _viewport.Scale;
-            if (Math.Abs(board.X - last.X) + Math.Abs(board.Y - last.Y) >= minStep)
-            {
-                _currentPoints.Add(new InkPoint(board.X, board.Y, (long)e.Timestamp));
-                InvalidateVisual();
-            }
+            AddDrawnPoints(e);
         }
         else if (Tool == BoardTool.Eraser && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
         {

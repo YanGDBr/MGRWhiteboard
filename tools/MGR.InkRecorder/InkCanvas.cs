@@ -168,7 +168,13 @@ public sealed class InkCanvas : Control
         base.OnPointerMoved(e);
         if (_pointer == e.Pointer && _current is not null)
         {
-            _current.Add(CapturePoint(e.GetPosition(this), _clock.ElapsedMilliseconds));
+            // Mesma captura da lousa: todos os pontos intermediários do evento.
+            long time = _clock.ElapsedMilliseconds;
+            foreach (PointerPoint point in e.GetIntermediatePoints(this))
+            {
+                _current.Add(CapturePoint(point.Position, time));
+            }
+
             InvalidateVisual();
             e.Handled = true;
         }
