@@ -118,6 +118,13 @@ public sealed class BoardCanvas : Control
             return;
         }
 
+        if (properties.IsRightButtonPressed && Document is not null)
+        {
+            RequestSymbolContext(_viewport.ToBoard(screen));
+            e.Handled = true;
+            return;
+        }
+
         if (!properties.IsLeftButtonPressed || Document is null)
         {
             return;
@@ -246,6 +253,23 @@ public sealed class BoardCanvas : Control
         }
     }
 
+    private void RequestSymbolContext(Point board)
+    {
+        double radius = EraserRadius / _viewport.Scale;
+        SymbolTarget? target = SymbolTargets(board, radius).MinBy(t => t.Distance);
+        if (target is not null)
+        {
+            SymbolContextRequested?.Invoke(this, new SymbolContextEventArgs(target, null));
+            return;
+        }
+
+        RecognizedExpression? suggestion = _recognition?.Suggestions.FirstOrDefault(s => s.InkBounds.Inflate(6).Contains(board.X, board.Y));
+        if (suggestion is not null)
+        {
+            SymbolContextRequested?.Invoke(this, new SymbolContextEventArgs(null, suggestion));
+        }
+    }
+
     private StrokeKind CurrentKind => Tool == BoardTool.FreePen ? StrokeKind.Free : StrokeKind.Formula;
 
     private IBrush BrushFor(StrokeStyle style) =>
@@ -272,43 +296,15 @@ public sealed class BoardCanvas : Control
 
         // Em expressões convertidas, a borracha apaga só o símbolo atingido diretamente; a margem do
         // raio serve apenas para desempatar pelo símbolo mais próximo (mirar no expoente não apaga a base).
-        var direct = new List<IReadOnlyList<StrokeId>>();
-        (double Distance, IReadOnlyList<StrokeId>? Strokes) nearest = (double.PositiveInfinity, null);
-        foreach (ConvertedExpression expression in document.Expressions)
-        {
-            if (!_layoutCache.TryGetValue(expression.Id, out (MathLayout Layout, double FontSize) cached))
-            {
-                continue;
-            }
-
-            Point origin = LayoutOrigin(expression, cached.Layout);
-            IEnumerable<(Bounds Box, IReadOnlyList<StrokeId> Strokes)> targets =
-                cached.Layout.Glyphs.Select(g => (new Bounds(origin.X + g.X, origin.Y + g.Top, origin.X + g.X + g.Metrics.Width, origin.Y + g.Bottom), (IReadOnlyList<StrokeId>)g.SourceStrokes))
-                    .Concat(cached.Layout.Rules.Select(r => (new Bounds(origin.X + r.X, origin.Y + r.Y, origin.X + r.X + r.Width, origin.Y + r.Y + r.Thickness), (IReadOnlyList<StrokeId>)r.SourceStrokes)));
-            foreach ((Bounds box, IReadOnlyList<StrokeId> strokes) in targets)
-            {
-                if (box.Contains(board.X, board.Y))
-                {
-                    direct.Add(strokes);
-                    continue;
-                }
-
-                var probePoint = new Bounds(board.X, board.Y, board.X, board.Y);
-                double distance = box.DistanceTo(probePoint);
-                if (distance <= radius && distance < nearest.Distance)
-                {
-                    nearest = (distance, strokes);
-                }
-            }
-        }
-
+        List<SymbolTarget> hits = [.. SymbolTargets(board, radius)];
+        List<SymbolTarget> direct = [.. hits.Where(h => h.Distance == 0)];
         if (direct.Count > 0)
         {
-            direct.ForEach(_erasing.UnionWith);
+            direct.ForEach(h => _erasing.UnionWith(h.Strokes));
         }
-        else if (nearest.Strokes is not null)
+        else if (hits.Count > 0)
         {
-            _erasing.UnionWith(nearest.Strokes);
+            _erasing.UnionWith(hits.MinBy(h => h.Distance)!.Strokes);
         }
 
         InvalidateVisual();
@@ -444,6 +440,43 @@ public sealed class BoardCanvas : Control
         context.DrawText(label, new Point(b.Left, b.Top - label.Height - 2));
     }
 
+    /// <summary>Símbolo desenhado de uma expressão convertida (glifo ou barra de fração) perto de um ponto.</summary>
+    internal sealed record SymbolTarget(
+        ConvertedExpression Expression,
+        string Text,
+        IReadOnlyList<StrokeId> Strokes,
+        IReadOnlyList<StrokeId>? NextStrokes,
+        double Distance);
+
+    /// <summary>Símbolos de expressões convertidas a até <paramref name="radius"/> do ponto (distância 0 = em cima).</summary>
+    internal IEnumerable<SymbolTarget> SymbolTargets(Point board, double radius)
+    {
+        var probe = new Bounds(board.X, board.Y, board.X, board.Y);
+        foreach (ConvertedExpression expression in Document?.Expressions ?? [])
+        {
+            (MathLayout layout, _) = LayoutFor(expression);
+            Point origin = LayoutOrigin(expression, layout);
+            List<(Bounds Box, string Text, IReadOnlyList<StrokeId> Strokes)> parts =
+            [
+                .. layout.Glyphs.Select(g => (new Bounds(origin.X + g.X, origin.Y + g.Top, origin.X + g.X + g.Metrics.Width, origin.Y + g.Bottom), g.Text, (IReadOnlyList<StrokeId>)g.SourceStrokes)),
+                .. layout.Rules.Select(r => (new Bounds(origin.X + r.X, origin.Y + r.Y, origin.X + r.X + r.Width, origin.Y + r.Y + r.Thickness), "—", (IReadOnlyList<StrokeId>)r.SourceStrokes)),
+            ];
+            parts.Sort((a, b) => a.Box.Left.CompareTo(b.Box.Left));
+            for (int i = 0; i < parts.Count; i++)
+            {
+                double distance = parts[i].Box.Contains(board.X, board.Y) ? 0 : parts[i].Box.DistanceTo(probe);
+                if (distance <= radius)
+                {
+                    IReadOnlyList<StrokeId>? next = i + 1 < parts.Count ? parts[i + 1].Strokes : null;
+                    yield return new SymbolTarget(expression, parts[i].Text, parts[i].Strokes, next, distance);
+                }
+            }
+        }
+    }
+
+    /// <summary>Clique direito sobre um símbolo convertido ou uma sugestão em dúvida.</summary>
+    public event EventHandler<SymbolContextEventArgs>? SymbolContextRequested;
+
     /// <summary>Centro de cada glifo desenhado, em coordenadas da tela da lousa (para testes).</summary>
     internal IEnumerable<(string Text, Point Center)> GlyphCenters()
     {
@@ -473,4 +506,18 @@ public sealed class BoardCanvas : Control
             _layoutCache.Remove(id);
         }
     }
+}
+
+/// <summary>Alvo de um clique direito: um símbolo convertido ou uma sugestão em dúvida.</summary>
+public sealed class SymbolContextEventArgs : EventArgs
+{
+    internal SymbolContextEventArgs(BoardCanvas.SymbolTarget? symbol, RecognizedExpression? suggestion)
+    {
+        Symbol = symbol;
+        Suggestion = suggestion;
+    }
+
+    internal BoardCanvas.SymbolTarget? Symbol { get; }
+
+    public RecognizedExpression? Suggestion { get; }
 }

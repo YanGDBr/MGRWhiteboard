@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 
+using MGR.App.Board;
 using MGR.Core.Expressions;
 using MGR.Recognition.Shapes;
 
@@ -79,6 +80,23 @@ internal sealed class BoardDriver
         Window.MouseDown(origin + boardScreenPoint, MouseButton.Left);
         Window.MouseUp(origin + boardScreenPoint, MouseButton.Left);
     }
+
+    /// <summary>Clique direito num ponto da lousa; devolve os itens do menu que abriria.</summary>
+    public List<Avalonia.Controls.MenuItem> RightClickMenu(Point boardScreenPoint)
+    {
+        SymbolContextEventArgs? captured = null;
+        void Capture(object? sender, SymbolContextEventArgs e) => captured = e;
+        Window.Board.SymbolContextRequested += Capture;
+        Point origin = Window.Board.TranslatePoint(new Point(0, 0), Window) ?? throw new InvalidOperationException("Lousa fora da janela.");
+        Window.MouseDown(origin + boardScreenPoint, MouseButton.Right);
+        Window.MouseUp(origin + boardScreenPoint, MouseButton.Right);
+        Window.Board.SymbolContextRequested -= Capture;
+        return captured is null ? [] : Window.BuildSymbolMenu(captured);
+    }
+
+    public static void Choose(List<Avalonia.Controls.MenuItem> menu, string headerStart) =>
+        menu.First(i => ((string)i.Header!).StartsWith(headerStart, StringComparison.Ordinal))
+            .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.MenuItem.ClickEvent));
 
     public void Key(Key key, RawInputModifiers modifiers = RawInputModifiers.None) =>
         Window.KeyPress(key, modifiers, PhysicalOf(key), null);

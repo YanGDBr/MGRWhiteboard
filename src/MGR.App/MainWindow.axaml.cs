@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Styling;
 
@@ -19,13 +20,15 @@ public partial class MainWindow : Window
     private readonly RecognitionCoordinator _recognition;
     private readonly IReadOnlyList<ShapeTemplate> _defaultTemplates = DefaultTemplates.Create();
     private HandwritingProfile _profile = LoadProfile();
+    private ShapeRecognizer _shapes;
 
     public MainWindow()
     {
         InitializeComponent();
 
         _history = new CommandHistory(new BoardDocument());
-        _recognition = new RecognitionCoordinator(_history, new ExpressionRecognizer(_profile.CreateRecognizer(_defaultTemplates)));
+        _shapes = _profile.CreateRecognizer(_defaultTemplates);
+        _recognition = new RecognitionCoordinator(_history, new ExpressionRecognizer(_shapes));
         Board.Attach(_history, _recognition);
 
         _recognition.StatusChanged += (_, message) => StatusText.Text = message;
@@ -39,6 +42,7 @@ public partial class MainWindow : Window
         ConvertButton.Click += (_, _) => _recognition.ConvertNow();
         ThemeButton.Click += (_, _) => ToggleTheme();
         ProfileButton.Click += (_, _) => OpenHandwritingProfile();
+        Board.SymbolContextRequested += (_, e) => ShowSymbolMenu(e);
 
         AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
 
@@ -125,10 +129,88 @@ public partial class MainWindow : Window
         window.ProfileChanged += (_, profile) =>
         {
             _profile = profile;
-            _recognition.UseRecognizer(new ExpressionRecognizer(profile.CreateRecognizer(_defaultTemplates)));
+            _shapes = profile.CreateRecognizer(_defaultTemplates);
+            _recognition.UseRecognizer(new ExpressionRecognizer(_shapes));
         };
         window.Show(this);
     }
+
+    private void ShowSymbolMenu(SymbolContextEventArgs e)
+    {
+        List<MenuItem> items = BuildSymbolMenu(e);
+        if (items.Count == 0)
+        {
+            return;
+        }
+
+        var menu = new ContextMenu { ItemsSource = items, Placement = PlacementMode.Pointer };
+        menu.Open(Board);
+    }
+
+    /// <summary>Itens do clique direito: corrigir leitura, agrupamento, restaurar ou ensinar.</summary>
+    internal List<MenuItem> BuildSymbolMenu(SymbolContextEventArgs e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        var items = new List<MenuItem>();
+        BoardDocument document = _history.Document;
+
+        if (e.Suggestion is { } suggestion)
+        {
+            items.Add(Item(Format("Menu.AcceptSuggestion", MGR.Core.Expressions.MathText.Format(suggestion.Root)), () => _recognition.AcceptSuggestion(suggestion)));
+            items.Add(Item(Text("Menu.KeepInk"), () => _recognition.KeepSuggestionAsInk(suggestion)));
+        }
+        else if (e.Symbol is { } symbol)
+        {
+            MGR.Core.Geometry.Bounds area = symbol.Expression.InkBounds;
+            IReadOnlyList<IReadOnlyList<MGR.Core.Geometry.InkPoint>> ink =
+                [.. symbol.Strokes.Select(document.FindStroke).OfType<MGR.Core.Ink.Stroke>().Select(s => (IReadOnlyList<MGR.Core.Geometry.InkPoint>)s.Points)];
+
+            IEnumerable<string> readings = ink.Count == 0 ? [] : _shapes.Classify(ink)
+                .SelectMany(c => ShapeMeanings.For(c.ShapeClass))
+                .Prepend(symbol.Text == "x" ? "×" : symbol.Text == "×" ? "x" : symbol.Text)
+                .Where(m => m != symbol.Text && m != "—")
+                .Distinct()
+                .Take(5);
+            foreach (string reading in readings)
+            {
+                items.Add(Item(Format("Menu.ReadAs", reading), () => Correct(DocumentCommands.ChooseReading(document, symbol.Strokes, reading), area)));
+            }
+
+            if (symbol.Strokes.Count >= 2)
+            {
+                items.Add(Item(Text("Menu.SplitStrokes"), () => Correct(DocumentCommands.Regroup(document, symbol.Strokes.Select(id => new[] { id })), area)));
+            }
+
+            if (symbol.NextStrokes is { } next)
+            {
+                items.Add(Item(Text("Menu.MergeNext"), () => Correct(DocumentCommands.MergeStrokes(document, [.. symbol.Strokes, .. next]), area)));
+            }
+
+            items.Add(Item(Text("Menu.RestoreInk"), () => _history.Execute(DocumentCommands.RestoreInk(document, symbol.Expression.Id))));
+            items.Add(Item(Text("Menu.Teach"), () => OpenHandwritingProfile(ShapeMeanings.ShapeOf(symbol.Text), ink)));
+        }
+
+        return items;
+    }
+
+    private void Correct(DocumentCommand command, MGR.Core.Geometry.Bounds area)
+    {
+        _history.Execute(command);
+        Board.PruneLayouts();
+        _recognition.Reanalyze(area);
+    }
+
+    private static MenuItem Item(string header, Action action)
+    {
+        var item = new MenuItem { Header = header };
+        item.Click += (_, _) => action();
+        return item;
+    }
+
+    private static string Text(string key) => Application.Current?.FindResource(key) as string ?? key;
+
+    private static string Format(string key, params object[] args) =>
+        string.Format(System.Globalization.CultureInfo.CurrentCulture, Text(key), args);
 
     private static HandwritingProfile LoadProfile()
     {

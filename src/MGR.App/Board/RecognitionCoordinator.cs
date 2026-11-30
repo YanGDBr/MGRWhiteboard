@@ -156,6 +156,33 @@ public sealed class RecognitionCoordinator
         }
     }
 
+    /// <summary>A pessoa aceitou a leitura sugerida: converte mesmo sem a confiança automática.</summary>
+    public void AcceptSuggestion(RecognizedExpression suggestion)
+    {
+        ArgumentNullException.ThrowIfNull(suggestion);
+        _history.Execute(DocumentCommands.ApplyRecognition(Document, [suggestion.ToConverted()]));
+        Suggestions = [.. Suggestions.Where(s => s != suggestion)];
+        SuggestionsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>A pessoa prefere o manuscrito: os traços da sugestão ficam como estão.</summary>
+    public void KeepSuggestionAsInk(RecognizedExpression suggestion)
+    {
+        ArgumentNullException.ThrowIfNull(suggestion);
+        StrokeId[] strokes = [.. suggestion.Symbols.SelectMany(s => s.StrokeIds)];
+        _history.Execute(DocumentCommands.Decide(
+            Document, [new SymbolDecision(strokes, SymbolDecisionKind.KeepInk)], "Manter manuscrito"));
+        Suggestions = [.. Suggestions.Where(s => s != suggestion)];
+        SuggestionsChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Depois de uma correção manual, reanalisa a área imediatamente.</summary>
+    public void Reanalyze(Bounds area)
+    {
+        _pending = _pending.Union(area);
+        Start(_pending);
+    }
+
     private void RestartIdle()
     {
         _idleTimer.Stop();

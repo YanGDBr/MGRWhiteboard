@@ -48,4 +48,13 @@
   <sys:String x:Key="Shape.7">7</sys:String>
   <sys:String x:Key="Shape.8">8</sys:String>
   <sys:String x:Key="Shape.9">9</sys:String>
+
+  <!-- Correção por símbolo (clique direito) -->
+  <sys:String x:Key="Menu.ReadAs">Ler como {0}</sys:String>
+  <sys:String x:Key="Menu.RestoreInk">Restaurar manuscrito</sys:String>
+  <sys:String x:Key="Menu.SplitStrokes">Separar traços deste símbolo</sys:String>
+  <sys:String x:Key="Menu.MergeNext">Unir com o próximo símbolo</sys:String>
+  <sys:String x:Key="Menu.Teach">Ensinar este símbolo…</sys:String>
+  <sys:String x:Key="Menu.AcceptSuggestion">Aceitar sugestão: {0}</sys:String>
+  <sys:String x:Key="Menu.KeepInk">Manter manuscrito</sys:String>
 </ResourceDictionary>
