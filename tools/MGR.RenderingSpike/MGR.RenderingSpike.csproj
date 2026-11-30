@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsUiProject>true</IsUiProject>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+    <SpikeBackend Condition="'$(SpikeBackend)' == ''">Avalonia</SpikeBackend>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="[12.2.0]" />
+    <PackageReference Include="Avalonia.Desktop" Version="[12.2.0]" />
+    <PackageReference Include="Avalonia.Headless" Version="[12.2.0]" />
+    <PackageReference Include="Avalonia.Skia" Version="[12.2.0]" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(SpikeBackend)' == 'Avalonia'">
+    <PackageReference Include="CSharpMath.Avalonia" Version="[1.0.0-pre.2]" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(SpikeBackend)' == 'Skia'">
+    <PackageReference Include="CSharpMath.SkiaSharp" Version="[1.0.0-pre.2]" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(SpikeBackend)' == 'Own'">
+    <ProjectReference Include="../../src/MGR.Rendering/MGR.Rendering.csproj" />
+    <Compile Include="../../src/MGR.App/Board/AvaloniaGlyphMeasurer.cs" Link="AvaloniaGlyphMeasurer.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="Cases/**/*.cs" />
+    <Compile Include="Cases/$(SpikeBackend)Case.cs" />
+    <Compile Include="Cases/CSharpMathCase.cs" Condition="'$(SpikeBackend)' != 'Own'" />
+  </ItemGroup>
+
+  <Target Name="ValidateSpikeBackend" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(SpikeBackend)' != 'Avalonia' And '$(SpikeBackend)' != 'Skia' And '$(SpikeBackend)' != 'Own'"
+           Text="Use SpikeBackend=Avalonia, Skia ou Own." />
+  </Target>
+</Project>
