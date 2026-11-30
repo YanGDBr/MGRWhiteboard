@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
+using System.Numerics;
 
 using MGR.Core.Geometry;
 using MGR.Core.Ink;
@@ -11,11 +12,14 @@ namespace MGR.Recognition.Layout;
 /// Decide quais traços formam cada símbolo. Gera grupos candidatos de até
 /// <see cref="RecognitionOptions.MaxStrokesPerSymbol"/> traços próximos (não precisam ser
 /// consecutivos no tempo: o segundo risco do "=" pode vir depois) e escolhe a partição
-/// de menor custo. Decisões manuais de agrupamento são respeitadas como estão.
+/// de menor custo em cada componente de proximidade. Decisões manuais de agrupamento são
+/// respeitadas como estão.
 /// </summary>
 public sealed class StrokeGrouper
 {
     private const int MaxStrokesPerSearch = 60;
+    private const int MaxCandidateGroups = 128;
+    private const int MaxPartitionSteps = 8192;
 
     private readonly ShapeRecognizer _recognizer;
     private readonly RecognitionOptions _options;
@@ -49,15 +53,26 @@ public sealed class StrokeGrouper
             result.Add(new SymbolHypothesis(members, Classify(members), decision.Kind == SymbolDecisionKind.Label ? decision.Label : null));
         }
 
-        Stroke[] free = [.. strokes.Where(s => !fixedStrokes.Contains(s.Id))];
-        if (free.Length > MaxStrokesPerSearch)
+        Stroke[] free = [.. strokes.Where(s => !fixedStrokes.Contains(s.Id)).OrderBy(s => s.StartTimeMs)];
+        HashSet<int>[] neighbors = BuildProximityGraph(free);
+        var automatic = new List<SymbolHypothesis>();
+        foreach (int[] component in ConnectedComponents(neighbors))
         {
-            // Região grande demais para a busca exata: cada traço vira um símbolo.
-            result.AddRange(free.Select(s => new SymbolHypothesis([s], Classify([s]))));
-            return result;
+            List<SymbolHypothesis>? partition = component.Length <= MaxStrokesPerSearch
+                ? BestPartition(free, component, neighbors)
+                : null;
+            if (partition is null)
+            {
+                // Sem uma partição confiável, a hipótese sem candidatos mantém o componente manuscrito.
+                automatic.Add(new SymbolHypothesis([.. component.Select(i => free[i])], []));
+            }
+            else
+            {
+                automatic.AddRange(partition);
+            }
         }
 
-        result.AddRange(BestPartition(free));
+        result.AddRange(automatic.OrderBy(h => h.Strokes[0].StartTimeMs));
         return result;
     }
 
@@ -71,34 +86,48 @@ public sealed class StrokeGrouper
         });
     }
 
-    private List<SymbolHypothesis> BestPartition(Stroke[] strokes)
+    private List<SymbolHypothesis>? BestPartition(Stroke[] strokes, int[] component, HashSet<int>[] neighbors)
     {
-        if (strokes.Length == 0)
+        if (component.Length == 1)
         {
-            return [];
+            Stroke stroke = strokes[component[0]];
+            return [new SymbolHypothesis([stroke], Classify([stroke]))];
         }
 
-        Array.Sort(strokes, (a, b) => a.StartTimeMs.CompareTo(b.StartTimeMs));
-        List<int[]>[] groupsStartingAt = CandidateGroups(strokes);
-        var hypotheses = new Dictionary<string, SymbolHypothesis>();
-
-        SymbolHypothesis Hypothesis(int[] group)
+        // Limita tanto os grupos a classificar quanto as transições da busca combinatória.
+        ulong[] groups = [.. CandidateGroups(component, neighbors).Take(MaxCandidateGroups + 1)];
+        if (groups.Length > MaxCandidateGroups)
         {
-            string key = string.Join(',', group);
-            if (!hypotheses.TryGetValue(key, out SymbolHypothesis? h))
+            return null;
+        }
+
+        ILookup<int, ulong> groupsStartingAt = groups.ToLookup(mask => BitOperations.TrailingZeroCount(mask));
+        var hypotheses = new Dictionary<ulong, (SymbolHypothesis Hypothesis, double Cost)>();
+
+        double CostOfGroup(ulong group)
+        {
+            if (!hypotheses.TryGetValue(group, out var entry))
             {
-                ImmutableArray<Stroke> members = [.. group.Select(i => strokes[i])];
-                h = new SymbolHypothesis(members, Classify(members));
-                hypotheses[key] = h;
+                var members = ImmutableArray.CreateBuilder<Stroke>(BitOperations.PopCount(group));
+                for (ulong rest = group; rest != 0; rest &= rest - 1)
+                {
+                    members.Add(strokes[component[BitOperations.TrailingZeroCount(rest)]]);
+                }
+
+                ImmutableArray<Stroke> ink = members.MoveToImmutable();
+                var hypothesis = new SymbolHypothesis(ink, Classify(ink));
+                entry = (hypothesis, GroupCost(hypothesis));
+                hypotheses.Add(group, entry);
             }
 
-            return h;
+            return entry.Cost;
         }
 
         // Programação dinâmica sobre o conjunto de traços já cobertos: sempre cobre o primeiro
         // traço ainda livre com um dos grupos que o contêm.
-        var memo = new Dictionary<ulong, (double Cost, int[]? Group)>();
-        ulong all = strokes.Length == 64 ? ulong.MaxValue : (1UL << strokes.Length) - 1;
+        var memo = new Dictionary<ulong, (double Cost, ulong Group)>();
+        ulong all = (1UL << component.Length) - 1;
+        int remainingSteps = MaxPartitionSteps;
 
         double Solve(ulong covered)
         {
@@ -107,23 +136,33 @@ public sealed class StrokeGrouper
                 return 0;
             }
 
-            if (memo.TryGetValue(covered, out (double Cost, int[]? Group) cached))
+            if (memo.TryGetValue(covered, out var cached))
             {
                 return cached.Cost;
             }
 
-            int first = System.Numerics.BitOperations.TrailingZeroCount(~covered);
+            int first = BitOperations.TrailingZeroCount(~covered);
             double bestCost = double.PositiveInfinity;
-            int[]? bestGroup = null;
-            foreach (int[] group in groupsStartingAt[first])
+            ulong bestGroup = 0;
+            foreach (ulong group in groupsStartingAt[first])
             {
-                ulong mask = group.Aggregate(0UL, (m, i) => m | (1UL << i));
-                if ((mask & covered) != 0)
+                if (--remainingSteps < 0)
+                {
+                    return double.PositiveInfinity;
+                }
+
+                if ((group & covered) != 0)
                 {
                     continue;
                 }
 
-                double cost = GroupCost(Hypothesis(group)) + Solve(covered | mask);
+                double remainder = Solve(covered | group);
+                if (remainingSteps < 0)
+                {
+                    return double.PositiveInfinity;
+                }
+
+                double cost = CostOfGroup(group) + remainder;
                 if (cost < bestCost)
                 {
                     bestCost = cost;
@@ -135,23 +174,40 @@ public sealed class StrokeGrouper
             return bestCost;
         }
 
-        Solve(0);
+        if (double.IsPositiveInfinity(Solve(0)))
+        {
+            return null;
+        }
 
         var result = new List<SymbolHypothesis>();
         ulong state = 0;
         while (state != all)
         {
-            int[] group = memo[state].Group!;
-            result.Add(Hypothesis(group));
-            state |= group.Aggregate(0UL, (m, i) => m | (1UL << i));
+            ulong group = memo[state].Group;
+            result.Add(hypotheses[group].Hypothesis);
+            state |= group;
         }
 
         return result;
     }
 
-    /// <summary>Menor distância entre os dois traços (pontos de um contra segmentos do outro), com saída antecipada.</summary>
+    /// <summary>Distância entre polilinhas, com saída antecipada ao atingir a tolerância.</summary>
     internal static double PolylineDistance(Stroke a, Stroke b, double goodEnough)
     {
+        if (a.Bounds.Intersects(b.Bounds))
+        {
+            for (int i = 1; i < a.Points.Length; i++)
+            {
+                for (int j = 1; j < b.Points.Length; j++)
+                {
+                    if (SegmentsIntersect(a.Points[i - 1], a.Points[i], b.Points[j - 1], b.Points[j]))
+                    {
+                        return 0;
+                    }
+                }
+            }
+        }
+
         double best = double.PositiveInfinity;
         foreach ((Stroke from, Stroke to) in new[] { (a, b), (b, a) })
         {
@@ -176,6 +232,20 @@ public sealed class StrokeGrouper
         return best;
     }
 
+    private static bool SegmentsIntersect(InkPoint a, InkPoint b, InkPoint c, InkPoint d)
+    {
+        // A sobreposição das projeções também distingue segmentos colineares separados.
+        return Math.Max(a.X, b.X) >= Math.Min(c.X, d.X) && Math.Max(c.X, d.X) >= Math.Min(a.X, b.X)
+            && Math.Max(a.Y, b.Y) >= Math.Min(c.Y, d.Y) && Math.Max(c.Y, d.Y) >= Math.Min(a.Y, b.Y)
+            && OppositeOrZero(Cross(a, b, c), Cross(a, b, d))
+            && OppositeOrZero(Cross(c, d, a), Cross(c, d, b));
+    }
+
+    private static bool OppositeOrZero(double a, double b) => (a <= 0 && b >= 0) || (a >= 0 && b <= 0);
+
+    private static double Cross(InkPoint a, InkPoint b, InkPoint c) =>
+        ((b.X - a.X) * (c.Y - a.Y)) - ((b.Y - a.Y) * (c.X - a.X));
+
     private static double PointToSegment(InkPoint p, InkPoint a, InkPoint b)
     {
         double dx = b.X - a.X;
@@ -195,17 +265,17 @@ public sealed class StrokeGrouper
         return distance + _options.SymbolPenalty;
     }
 
-    /// <summary>
-    /// Para cada traço i, os grupos cujo menor índice é i, formados por traços próximos entre si.
-    /// O grupo de um traço só sempre existe.
-    /// </summary>
-    private List<int[]>[] CandidateGroups(Stroke[] strokes)
+    private HashSet<int>[] BuildProximityGraph(Stroke[] strokes)
     {
-        int n = strokes.Length;
-        var near = new bool[n, n];
-        for (int a = 0; a < n; a++)
+        HashSet<int>[] neighbors = [.. strokes.Select(_ => new HashSet<int>())];
+        if (_options.MaxStrokesPerSymbol < 2)
         {
-            for (int b = a + 1; b < n; b++)
+            return neighbors;
+        }
+
+        for (int a = 0; a < strokes.Length; a++)
+        {
+            for (int b = a + 1; b < strokes.Length; b++)
             {
                 // Traços do mesmo símbolo se tocam ou se cruzam (x, +, 4, setas). Símbolos formados
                 // por traços separados, como "=" e "⇌", são combinados depois pelo analisador espacial.
@@ -213,55 +283,100 @@ public sealed class StrokeGrouper
                 Bounds bb = strokes[b].Bounds;
                 double size = Math.Max(Math.Max(ba.Width, ba.Height), Math.Max(bb.Width, bb.Height));
                 double tolerance = _options.GroupingTolerance * size;
-                near[a, b] = near[b, a] = ba.DistanceTo(bb) <= tolerance
-                    && PolylineDistance(strokes[a], strokes[b], tolerance) <= tolerance;
+                if (ba.DistanceTo(bb) <= tolerance && PolylineDistance(strokes[a], strokes[b], tolerance) <= tolerance)
+                {
+                    neighbors[a].Add(b);
+                    neighbors[b].Add(a);
+                }
             }
         }
 
-        var groups = new List<int[]>[n];
-        for (int i = 0; i < n; i++)
+        return neighbors;
+    }
+
+    private static IEnumerable<int[]> ConnectedComponents(HashSet<int>[] neighbors)
+    {
+        var visited = new bool[neighbors.Length];
+        for (int i = 0; i < neighbors.Length; i++)
         {
-            groups[i] = [[i]];
-            if (_options.MaxStrokesPerSymbol < 2)
+            if (visited[i])
             {
                 continue;
             }
 
-            for (int j = i + 1; j < n; j++)
+            var component = new List<int> { i };
+            visited[i] = true;
+            for (int head = 0; head < component.Count; head++)
             {
-                if (!near[i, j])
+                foreach (int neighbor in neighbors[component[head]])
+                {
+                    if (!visited[neighbor])
+                    {
+                        visited[neighbor] = true;
+                        component.Add(neighbor);
+                    }
+                }
+            }
+
+            component.Sort();
+            yield return [.. component];
+        }
+    }
+
+    /// <summary>Gera grupos conectados de até três traços, em máscaras locais ao componente.</summary>
+    private IEnumerable<ulong> CandidateGroups(int[] component, HashSet<int>[] neighbors)
+    {
+        for (int i = 0; i < component.Length; i++)
+        {
+            ulong first = 1UL << i;
+            yield return first;
+            HashSet<int> nearFirst = neighbors[component[i]];
+            for (int j = i + 1; j < component.Length; j++)
+            {
+                if (!nearFirst.Contains(component[j]))
                 {
                     continue;
                 }
 
-                groups[i].Add([i, j]);
+                ulong pair = first | (1UL << j);
+                yield return pair;
                 if (_options.MaxStrokesPerSymbol < 3)
                 {
                     continue;
                 }
 
-                for (int k = j + 1; k < n; k++)
+                HashSet<int> nearSecond = neighbors[component[j]];
+                for (int k = j + 1; k < component.Length; k++)
                 {
-                    if (near[i, k] || near[j, k])
+                    if (nearFirst.Contains(component[k]) || nearSecond.Contains(component[k]))
                     {
-                        groups[i].Add([i, j, k]);
+                        yield return pair | (1UL << k);
                     }
                 }
             }
 
-            // Trios em que i só é vizinho do terceiro traço (ex.: i–k–j ligados por k).
-            for (int j = i + 1; j < n; j++)
+            if (_options.MaxStrokesPerSymbol < 3)
             {
-                for (int k = j + 1; k < n; k++)
+                continue;
+            }
+
+            // Trios em que i só é vizinho do terceiro traço (ex.: i–k–j ligados por k).
+            for (int j = i + 1; j < component.Length; j++)
+            {
+                if (nearFirst.Contains(component[j]))
                 {
-                    if (!near[i, j] && near[i, k] && near[j, k] && _options.MaxStrokesPerSymbol >= 3)
+                    continue;
+                }
+
+                HashSet<int> nearSecond = neighbors[component[j]];
+                for (int k = j + 1; k < component.Length; k++)
+                {
+                    if (nearFirst.Contains(component[k]) && nearSecond.Contains(component[k]))
                     {
-                        groups[i].Add([i, j, k]);
+                        yield return first | (1UL << j) | (1UL << k);
                     }
                 }
             }
         }
-
-        return groups;
     }
 }

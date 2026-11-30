@@ -61,7 +61,7 @@ public sealed class ShapeRecognizer
 
             // Só interessa se melhorar a própria classe e couber entre os N melhores.
             double limit = Math.Min(classBest, CutOff(best, template.ShapeClass, maxCandidates));
-            double distance = CloudMatcher.Distance(cloud, template.Cloud, limit / weight) * weight;
+            double distance = CloudMatcher.Distance(cloud, template.Cloud, limit, weight);
             if (distance < limit)
             {
                 best[template.ShapeClass] = new ShapeCandidate(

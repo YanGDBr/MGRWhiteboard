@@ -1,0 +1,84 @@
+using MGR.Core.Geometry;
+using MGR.Core.Ink;
+using MGR.Recognition.Layout;
+using MGR.Recognition.Shapes;
+
+namespace MGR.Recognition.Tests;
+
+public sealed class StrokeGrouperTests
+{
+    [Fact]
+    public void GroupsCrossingSegmentsSampledOnlyAtTheirEndpoints()
+    {
+        Stroke first = Line(0, 0, 20, 20, 0);
+        Stroke second = Line(20, 0, 0, 20, 10);
+        var grouper = new StrokeGrouper(RecognizerForCross(first, second));
+
+        Assert.Equal(0, StrokeGrouper.PolylineDistance(first, second, goodEnough: 2));
+        SymbolHypothesis cross = Assert.Single(grouper.Group([first, second], []));
+        Assert.Equal(ShapeClasses.X, cross.BestShape);
+        Assert.Equal<StrokeId>([first.Id, second.Id], cross.StrokeIds);
+    }
+
+    [Theory]
+    [InlineData(10, 20, 0)]
+    [InlineData(20, 30, 0)]
+    [InlineData(25, 35, 5)]
+    public void MeasuresCollinearSegments(double start, double end, double distance)
+    {
+        Stroke first = Line(0, 0, 20, 0, 0);
+        Stroke second = Line(start, 0, end, 0, 10);
+
+        Assert.Equal(distance, StrokeGrouper.PolylineDistance(first, second, goodEnough: 0));
+    }
+
+    [Fact]
+    public void DistantSixtyFirstStrokeDoesNotSplitACross()
+    {
+        Stroke first = Stroke.Create([new InkPoint(0, 0, 0), new InkPoint(10, 10, 1), new InkPoint(20, 20, 2)], StrokeKind.Formula);
+        Stroke second = Line(20, 0, 0, 20, 10);
+        var grouper = new StrokeGrouper(RecognizerForCross(first, second));
+        Stroke[] distant = [.. Enumerable.Range(1, 59).Select(i => Line(i * 100, 0, (i * 100) + 20, 20, (i + 1) * 10))];
+        Stroke[] sixty = [first, .. distant.Take(58), second];
+
+        IReadOnlyList<SymbolHypothesis> initial = grouper.Group(sixty, []);
+        IReadOnlyList<SymbolHypothesis> expanded = grouper.Group([.. sixty, distant[^1]], []);
+
+        Assert.Equal(59, initial.Count);
+        Assert.Equal(60, expanded.Count);
+        Assert.Equal<StrokeId>([first.Id, second.Id], Assert.Single(initial, h => h.BestShape == ShapeClasses.X).StrokeIds);
+        Assert.Equal<StrokeId>([first.Id, second.Id], Assert.Single(expanded, h => h.BestShape == ShapeClasses.X).StrokeIds);
+    }
+
+    [Theory]
+    [InlineData(12, 3)] // Excede o orçamento de grupos candidatos.
+    [InlineData(14, 2)] // Excede o orçamento de transições da busca.
+    [InlineData(61, 3)] // Excede o limite de traços por componente.
+    public void LeavesOnlyTheOverBudgetComponentUncertain(int strokeCount, int maxStrokesPerSymbol)
+    {
+        Stroke first = Line(0, 0, 20, 20, 0);
+        Stroke second = Line(20, 0, 0, 20, 10);
+        RecognitionOptions options = RecognitionOptions.Default with { MaxStrokesPerSymbol = maxStrokesPerSymbol };
+        var grouper = new StrokeGrouper(RecognizerForCross(first, second), options);
+        Stroke[] dense = [.. Enumerable.Range(0, strokeCount).Select(i => Line(100, 0, 120, 20, (i + 2) * 10))];
+
+        IReadOnlyList<SymbolHypothesis> result = grouper.Group([first, .. dense, second], []);
+
+        Assert.Equal(2, result.Count);
+        SymbolHypothesis cross = Assert.Single(result, h => h.IsConfident(options));
+        Assert.Equal(ShapeClasses.X, cross.BestShape);
+        Assert.Equal<StrokeId>([first.Id, second.Id], cross.StrokeIds);
+        SymbolHypothesis uncertain = Assert.Single(result, h => !h.IsConfident(options));
+        Assert.Empty(uncertain.Candidates);
+        Assert.Equal(dense.Select(s => s.Id), uncertain.StrokeIds);
+    }
+
+    private static Stroke Line(double x1, double y1, double x2, double y2, long time) =>
+        Stroke.Create([new InkPoint(x1, y1, time), new InkPoint(x2, y2, time + 1)], StrokeKind.Formula);
+
+    private static ShapeRecognizer RecognizerForCross(Stroke first, Stroke second) =>
+        new([
+            new ShapeTemplate(ShapeClasses.X, [first.Points, second.Points], TemplateSource.Default),
+            new ShapeTemplate(ShapeClasses.Digit(1), [first.Points], TemplateSource.Default),
+        ]);
+}

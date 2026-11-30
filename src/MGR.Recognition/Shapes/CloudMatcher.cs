@@ -3,7 +3,7 @@ namespace MGR.Recognition.Shapes;
 /// <summary>
 /// Casamento entre duas nuvens normalizadas, conforme o pseudocódigo do $Q:
 /// casamento guloso a partir de vários pontos iniciais, nas duas direções, com abandono
-/// antecipado e limites inferiores calculados pela tabela de vizinhos.
+/// antecipado e limites inferiores calculados pela tabela de distâncias por célula.
 /// </summary>
 internal static class CloudMatcher
 {
@@ -12,18 +12,29 @@ internal static class CloudMatcher
 
     /// <summary>
     /// Distância normalizada entre as nuvens (média ponderada do quadrado da distância
-    /// entre pontos casados). Retorna um valor maior ou igual a <paramref name="limit"/>
-    /// quando a nuvem não pode ficar abaixo dele.
+    /// entre pontos casados), multiplicada por <paramref name="weight"/>. Retorna um valor
+    /// maior ou igual a <paramref name="limit"/> quando a nuvem não pode ficar abaixo dele.
     /// </summary>
-    public static double Distance(PointCloud candidate, PointCloud template, double limit = double.PositiveInfinity)
+    public static double Distance(PointCloud candidate, PointCloud template, double limit = double.PositiveInfinity, double weight = 1)
     {
+        if (limit <= 0)
+        {
+            return double.PositiveInfinity;
+        }
+
         int n = candidate.Points.Length;
         double totalWeight = n * (n + 1) / 2.0;
-        double minSoFar = limit * totalWeight;
+        // Desfaz a ponderação e a normalização arredondando para cima em cada etapa.
+        // Assim, o corte na soma bruta nunca exclui uma distância ponderada menor que o limite.
+        double cutoff = Math.BitIncrement(Math.BitIncrement(limit / weight) * totalWeight);
+        double minSoFar = cutoff;
         int step = Math.Max(1, (int)Math.Floor(Math.Pow(n, 1 - Epsilon)));
+        int starts = ((n - 1) / step) + 1;
 
-        double[] lowerBound1 = LowerBounds(candidate, template, step);
-        double[] lowerBound2 = LowerBounds(template, candidate, step);
+        Span<double> lowerBound1 = stackalloc double[starts];
+        Span<double> lowerBound2 = stackalloc double[starts];
+        LowerBounds(candidate, template, step, lowerBound1);
+        LowerBounds(template, candidate, step, lowerBound2);
 
         for (int i = 0, j = 0; i < n; i += step, j++)
         {
@@ -38,13 +49,14 @@ internal static class CloudMatcher
             }
         }
 
-        return minSoFar / totalWeight;
+        return minSoFar == cutoff ? double.PositiveInfinity : minSoFar / totalWeight * weight;
     }
 
     private static double CloudDistance(PointCloud from, PointCloud to, int start, double minSoFar)
     {
         int n = from.Points.Length;
         Span<bool> matched = stackalloc bool[n];
+        matched.Clear();
         CloudPoint[] targets = to.Points;
         int i = start;
         int weight = n;
@@ -79,32 +91,38 @@ internal static class CloudMatcher
             }
 
             weight--;
-            i = (i + 1) % n;
+            i = i + 1 == n ? 0 : i + 1;
         }
         while (i != start);
 
         return sum;
     }
 
-    private static double[] LowerBounds(PointCloud from, PointCloud to, int step)
+    private static void LowerBounds(PointCloud from, PointCloud to, int step, Span<double> bounds)
     {
         int n = from.Points.Length;
-        double[] bounds = new double[(n / step) + 1];
-        double[] summed = new double[n];
-
+        Span<double> distances = stackalloc double[n];
         for (int i = 0; i < n; i++)
         {
-            CloudPoint p = from.Points[i];
-            double d = PointCloud.SquaredDistance(p, to.Points[to.NearestIndex(p)]);
-            summed[i] = i == 0 ? d : summed[i - 1] + d;
-            bounds[0] += (n - i) * d;
+            distances[i] = to.LowerBoundSquared(from.Points[i]);
         }
 
-        for (int i = step, j = 1; i < n; i += step, j++)
+        // Soma os termos na mesma ordem da comparação, sem subtração de somas parciais.
+        for (int start = 0, j = 0; start < n; start += step, j++)
         {
-            bounds[j] = bounds[0] + (i * summed[n - 1]) - (n * summed[i - 1]);
-        }
+            double sum = 0;
+            int weight = n;
+            for (int i = start; i < n; i++)
+            {
+                sum += weight-- * distances[i];
+            }
 
-        return bounds;
+            for (int i = 0; i < start; i++)
+            {
+                sum += weight-- * distances[i];
+            }
+
+            bounds[j] = sum;
+        }
     }
 }
