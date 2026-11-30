@@ -5,6 +5,7 @@
   <sys:String x:Key="Tool.FreePen">Caneta livre (P)</sys:String>
   <sys:String x:Key="Tool.FormulaPen">Caneta de fórmula (F)</sys:String>
   <sys:String x:Key="Tool.Eraser">Borracha (E)</sys:String>
+  <sys:String x:Key="Tool.Lasso">Laço: selecionar, mover (arrastar) e apagar (Delete) (L)</sys:String>
   <sys:String x:Key="Action.Undo">Desfazer (Ctrl+Z)</sys:String>
   <sys:String x:Key="Action.Redo">Refazer (Ctrl+Y)</sys:String>
   <sys:String x:Key="Action.ConvertNow">Converter agora (Enter)</sys:String>

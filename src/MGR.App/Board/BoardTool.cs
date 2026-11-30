@@ -11,4 +11,7 @@ public enum BoardTool
 
     /// <summary>Borracha: apaga traços inteiros (ou o símbolo convertido) tocados.</summary>
     Eraser,
+
+    /// <summary>Laço: seleciona traços e expressões para mover ou apagar.</summary>
+    Lasso,
 }

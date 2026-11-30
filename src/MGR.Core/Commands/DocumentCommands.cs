@@ -32,6 +32,37 @@ public static class DocumentCommands
     }
 
     /// <summary>
+    /// Move traços. Uma expressão convertida movida por inteiro continua convertida, no novo lugar;
+    /// uma expressão movida só em parte é desfeita (os traços voltam a ser manuscrito, para nova análise).
+    /// </summary>
+    public static DocumentCommand TranslateStrokes(BoardDocument document, IEnumerable<StrokeId> strokeIds, double dx, double dy)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(strokeIds);
+        var ids = strokeIds.Where(id => document.FindStroke(id) is not null).ToHashSet();
+        if (ids.Count == 0 || (dx == 0 && dy == 0))
+        {
+            return new("Mover", []);
+        }
+
+        var operations = new List<DocumentOperation>();
+        var expressions = ids.Select(document.ExpressionFor).OfType<ConvertedExpression>().DistinctBy(e => e.Id).ToList();
+        operations.AddRange(expressions.Select(e => new RemoveExpressionOperation(e)));
+        foreach (StrokeId id in ids)
+        {
+            Stroke before = document.RequireStroke(id);
+            operations.Add(new ReplaceStrokeOperation(before, before.Translate(dx, dy)));
+        }
+
+        foreach (ConvertedExpression expression in expressions.Where(e => e.Strokes.IsSubsetOf(ids)))
+        {
+            operations.Add(new AddExpressionOperation(new ConvertedExpression(expression.Root, expression.InkBounds.Translate(dx, dy))));
+        }
+
+        return new("Mover", operations);
+    }
+
+    /// <summary>
     /// Aplica o resultado do reconhecimento: adiciona as expressões e substitui as que
     /// usavam algum dos mesmos traços (por exemplo, quando um expoente é acrescentado depois).
     /// </summary>

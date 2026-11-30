@@ -90,6 +90,19 @@ internal sealed class BoardDriver
         Window.MouseUp(origin + boardScreenPoint, MouseButton.Left);
     }
 
+    /// <summary>Arrasta com o botão esquerdo por uma sequência de pontos (coordenadas da tela da lousa).</summary>
+    public void DragOnBoard(params Point[] path)
+    {
+        Point origin = Window.Board.TranslatePoint(new Point(0, 0), Window) ?? throw new InvalidOperationException("Lousa fora da janela.");
+        Window.MouseDown(origin + path[0], MouseButton.Left);
+        foreach (Point p in path.Skip(1))
+        {
+            Window.MouseMove(origin + p, RawInputModifiers.LeftMouseButton);
+        }
+
+        Window.MouseUp(origin + path[^1], MouseButton.Left);
+    }
+
     /// <summary>Clique direito num ponto da lousa; devolve os itens do menu que abriria.</summary>
     public List<Avalonia.Controls.MenuItem> RightClickMenu(Point boardScreenPoint)
     {

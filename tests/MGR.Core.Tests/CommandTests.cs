@@ -1,5 +1,6 @@
 using MGR.Core.Commands;
 using MGR.Core.Documents;
+using MGR.Core.Expressions;
 using MGR.Core.Ink;
 
 using static MGR.Core.Tests.TestInk;
@@ -162,6 +163,41 @@ public sealed class CommandTests
         Assert.Equal("Desenhar", _history.UndoDescription);
         Assert.True(_history.Undo());
         Assert.Empty(_document.Strokes);
+    }
+
+    [Fact]
+    public void MovingAWholeExpressionKeepsItConvertedAndUndoPutsItBack()
+    {
+        Stroke a = Line(0, 0, 10, 10);
+        Stroke b = Line(0, 10, 10, 0);
+        _history.Execute(DocumentCommands.AddStroke(a));
+        _history.Execute(DocumentCommands.AddStroke(b));
+        _history.Execute(DocumentCommands.ApplyRecognition(_document, [Expression("x", a, b)]));
+
+        _history.Execute(DocumentCommands.TranslateStrokes(_document, [a.Id, b.Id], 100, 50));
+
+        ConvertedExpression moved = Assert.Single(_document.Expressions);
+        Assert.Equal(100, moved.InkBounds.Left);
+        Assert.Equal(2, _document.FindStroke(a.Id)!.Version);
+
+        _history.Undo();
+
+        Assert.Equal(0, Assert.Single(_document.Expressions).InkBounds.Left);
+        Assert.Same(a, _document.FindStroke(a.Id));
+    }
+
+    [Fact]
+    public void MovingPartOfAnExpressionReleasesItAsInk()
+    {
+        Stroke a = Line(0, 0, 10, 10);
+        Stroke b = Line(0, 10, 10, 0);
+        _history.Execute(DocumentCommands.AddStroke(a));
+        _history.Execute(DocumentCommands.AddStroke(b));
+        _history.Execute(DocumentCommands.ApplyRecognition(_document, [Expression("x", a, b)]));
+
+        _history.Execute(DocumentCommands.TranslateStrokes(_document, [a.Id], 100, 0));
+
+        Assert.Empty(_document.Expressions);
     }
 
     [Fact]

@@ -27,6 +27,12 @@ public sealed class BoardCanvas : Control
     private readonly Dictionary<Guid, (MathLayout Layout, double FontSize)> _layoutCache = [];
     private readonly List<InkPoint> _currentPoints = [];
     private readonly HashSet<StrokeId> _erasing = [];
+    private readonly HashSet<StrokeId> _selection = [];
+    private readonly List<Point> _lasso = [];
+    private bool _lassoing;
+    private bool _dragging;
+    private Point _dragStart;
+    private Vector _dragOffset;
 
     private CommandHistory? _history;
     private RecognitionCoordinator? _recognition;
@@ -63,6 +69,7 @@ public sealed class BoardCanvas : Control
         _recognition = recognition;
         _layoutCache.Clear();
         _erasing.Clear();
+        _selection.Clear();
         _currentPoints.Clear();
         _drawing = false;
         history.Document.Changed += OnDocumentChanged;
@@ -97,7 +104,19 @@ public sealed class BoardCanvas : Control
         {
             foreach (Stroke stroke in document.Strokes)
             {
-                if (document.ExpressionFor(stroke.Id) is null)
+                if (document.ExpressionFor(stroke.Id) is not null)
+                {
+                    continue;
+                }
+
+                if (_selection.Contains(stroke.Id))
+                {
+                    using (context.PushTransform(Matrix.CreateTranslation(_dragOffset)))
+                    {
+                        DrawStroke(context, stroke.Points, stroke.Style, AccentBrush);
+                    }
+                }
+                else
                 {
                     DrawStroke(context, stroke.Points, stroke.Style, _erasing.Contains(stroke.Id) ? MutedBrush : BrushFor(stroke.Style));
                 }
@@ -105,8 +124,20 @@ public sealed class BoardCanvas : Control
 
             foreach (ConvertedExpression expression in document.Expressions)
             {
-                DrawExpression(context, expression);
+                if (expression.Strokes.Overlaps(_selection))
+                {
+                    using (context.PushTransform(Matrix.CreateTranslation(_dragOffset)))
+                    {
+                        DrawExpression(context, expression, AccentBrush);
+                    }
+                }
+                else
+                {
+                    DrawExpression(context, expression);
+                }
             }
+
+            DrawSelectionChrome(context);
 
             if (_recognition is not null)
             {
@@ -152,6 +183,27 @@ public sealed class BoardCanvas : Control
 
         Point board = _viewport.ToBoard(screen);
         e.Pointer.Capture(this);
+        if (Tool == BoardTool.Lasso)
+        {
+            Bounds selected = SelectionBounds();
+            if (_selection.Count > 0 && selected.Inflate(6 / _viewport.Scale).Contains(board.X, board.Y))
+            {
+                _dragging = true;
+                _dragStart = board;
+                _dragOffset = default;
+            }
+            else
+            {
+                _selection.Clear();
+                _lasso.Clear();
+                _lasso.Add(board);
+                _lassoing = true;
+            }
+
+            InvalidateVisual();
+            return;
+        }
+
         if (Tool == BoardTool.Eraser)
         {
             _erasing.Clear();
@@ -179,6 +231,20 @@ public sealed class BoardCanvas : Control
         }
 
         Point board = _viewport.ToBoard(screen);
+        if (_lassoing)
+        {
+            _lasso.Add(board);
+            InvalidateVisual();
+            return;
+        }
+
+        if (_dragging)
+        {
+            _dragOffset = board - _dragStart;
+            InvalidateVisual();
+            return;
+        }
+
         if (_drawing)
         {
             InkPoint last = _currentPoints[^1];
@@ -225,6 +291,19 @@ public sealed class BoardCanvas : Control
                 _recognition?.OnStrokeEnded();
             }
         }
+        else if (_lassoing)
+        {
+            _lassoing = false;
+            SelectInsideLasso(_history.Document);
+            _lasso.Clear();
+        }
+        else if (_dragging)
+        {
+            _dragging = false;
+            Vector offset = _dragOffset;
+            _dragOffset = default;
+            _history.Execute(DocumentCommands.TranslateStrokes(_history.Document, _selection, offset.X, offset.Y));
+        }
         else if (Tool == BoardTool.Eraser && _erasing.Count > 0)
         {
             BoardDocument document = _history.Document;
@@ -254,6 +333,22 @@ public sealed class BoardCanvas : Control
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
+        if (_selection.Count > 0 && _history is not null && e.Key is Key.Delete or Key.Back)
+        {
+            _history.Execute(DocumentCommands.EraseStrokes(_history.Document, _selection));
+            _selection.Clear();
+            InvalidateVisual();
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.Escape && _selection.Count > 0)
+        {
+            ClearSelection();
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key == Key.Space)
         {
             _spaceHeld = true;
@@ -287,6 +382,113 @@ public sealed class BoardCanvas : Control
         if (suggestion is not null)
         {
             SymbolContextRequested?.Invoke(this, new SymbolContextEventArgs(null, suggestion));
+        }
+    }
+
+    /// <summary>Traços selecionados pelo laço (expressões convertidas entram inteiras).</summary>
+    internal IReadOnlyCollection<StrokeId> Selection => _selection;
+
+    public void ClearSelection()
+    {
+        _selection.Clear();
+        _lasso.Clear();
+        _lassoing = false;
+        _dragging = false;
+        _dragOffset = default;
+        InvalidateVisual();
+    }
+
+    private Bounds SelectionBounds()
+    {
+        BoardDocument? document = Document;
+        if (document is null || _selection.Count == 0)
+        {
+            return MGR.Core.Geometry.Bounds.Empty;
+        }
+
+        Bounds area = document.BoundsOf(_selection);
+        foreach (ConvertedExpression expression in document.Expressions.Where(x => x.Strokes.Overlaps(_selection)))
+        {
+            (MathLayout layout, _) = LayoutFor(expression);
+            Point origin = LayoutOrigin(expression, layout);
+            area = area.Union(new Bounds(origin.X, origin.Y - layout.Ascent, origin.X + layout.Width, origin.Y + layout.Descent));
+        }
+
+        return area;
+    }
+
+    /// <summary>Seleciona traços com a maior parte dos pontos dentro do laço; expressões entram inteiras.</summary>
+    private void SelectInsideLasso(BoardDocument document)
+    {
+        _selection.Clear();
+        if (_lasso.Count < 3)
+        {
+            return;
+        }
+
+        foreach (Stroke stroke in document.Strokes)
+        {
+            int inside = stroke.Points.Count(p => IsInsidePolygon(_lasso, p.X, p.Y));
+            if (inside >= Math.Max(1, 0.6 * stroke.Points.Length))
+            {
+                _selection.Add(stroke.Id);
+            }
+        }
+
+        foreach (ConvertedExpression expression in document.Expressions)
+        {
+            (MathLayout layout, _) = LayoutFor(expression);
+            Point origin = LayoutOrigin(expression, layout);
+            bool glyphInside = layout.Glyphs.Any(g =>
+                IsInsidePolygon(_lasso, origin.X + g.X + (g.Metrics.Width / 2), origin.Y + ((g.Top + g.Bottom) / 2)));
+            if (glyphInside || expression.Strokes.Overlaps(_selection))
+            {
+                _selection.UnionWith(expression.Strokes);
+            }
+        }
+    }
+
+    private static bool IsInsidePolygon(List<Point> polygon, double x, double y)
+    {
+        bool inside = false;
+        for (int i = 0, j = polygon.Count - 1; i < polygon.Count; j = i++)
+        {
+            Point a = polygon[i];
+            Point b = polygon[j];
+            if ((a.Y > y) != (b.Y > y) && x < ((b.X - a.X) * (y - a.Y) / (b.Y - a.Y)) + a.X)
+            {
+                inside = !inside;
+            }
+        }
+
+        return inside;
+    }
+
+    private void DrawSelectionChrome(DrawingContext context)
+    {
+        var pen = new Pen(AccentBrush, 1.2 / _viewport.Scale, dashStyle: DashStyle.Dash);
+        if (_lassoing && _lasso.Count > 1)
+        {
+            var geometry = new StreamGeometry();
+            using (StreamGeometryContext g = geometry.Open())
+            {
+                g.BeginFigure(_lasso[0], false);
+                foreach (Point p in _lasso.Skip(1))
+                {
+                    g.LineTo(p);
+                }
+
+                g.EndFigure(false);
+            }
+
+            context.DrawGeometry(null, pen, geometry);
+        }
+
+        Bounds selected = SelectionBounds();
+        if (!selected.IsEmpty)
+        {
+            Bounds b = selected.Inflate(6 / _viewport.Scale).Translate(_dragOffset.X, _dragOffset.Y);
+            context.DrawRectangle(null, pen, new Rect(b.Left, b.Top, b.Width, b.Height), 4, 4);
         }
     }
 
@@ -427,20 +629,20 @@ public sealed class BoardCanvas : Control
     private static Point LayoutOrigin(ConvertedExpression expression, MathLayout layout) =>
         new(expression.InkBounds.Left, expression.InkBounds.Top + layout.Ascent);
 
-    private void DrawExpression(DrawingContext context, ConvertedExpression expression)
+    private void DrawExpression(DrawingContext context, ConvertedExpression expression, IBrush? color = null)
     {
         (MathLayout layout, _) = LayoutFor(expression);
         Point origin = LayoutOrigin(expression, layout);
         foreach (PlacedGlyph glyph in layout.Glyphs)
         {
-            IBrush brush = glyph.SourceStrokes.Any(_erasing.Contains) ? MutedBrush : InkBrush;
+            IBrush brush = glyph.SourceStrokes.Any(_erasing.Contains) ? MutedBrush : color ?? InkBrush;
             FormattedText text = AvaloniaGlyphMeasurer.Format(glyph.Text, glyph.FontSize, glyph.Style, brush);
             context.DrawText(text, new Point(origin.X + glyph.X, origin.Y + glyph.BaselineY - text.Baseline));
         }
 
         foreach (PlacedRule rule in layout.Rules)
         {
-            IBrush brush = rule.SourceStrokes.Any(_erasing.Contains) ? MutedBrush : InkBrush;
+            IBrush brush = rule.SourceStrokes.Any(_erasing.Contains) ? MutedBrush : color ?? InkBrush;
             context.FillRectangle(brush, new Rect(origin.X + rule.X, origin.Y + rule.Y, rule.Width, rule.Thickness));
         }
     }
