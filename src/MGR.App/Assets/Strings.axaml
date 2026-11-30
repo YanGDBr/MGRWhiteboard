@@ -72,6 +72,8 @@
   <sys:String x:Key="Menu.RestoreInk">Restaurar manuscrito</sys:String>
   <sys:String x:Key="Menu.SplitStrokes">Separar traços deste símbolo</sys:String>
   <sys:String x:Key="Menu.MergeNext">Unir com o próximo símbolo</sys:String>
+  <sys:String x:Key="Menu.MoveStrokeToNext">Passar um traço para o próximo símbolo</sys:String>
+  <sys:String x:Key="Menu.MoveStrokeToPrevious">Passar um traço para o símbolo anterior</sys:String>
   <sys:String x:Key="Menu.Teach">Ensinar este símbolo…</sys:String>
   <sys:String x:Key="Menu.AcceptSuggestion">Aceitar sugestão: {0}</sys:String>
   <sys:String x:Key="Menu.KeepInk">Manter manuscrito</sys:String>

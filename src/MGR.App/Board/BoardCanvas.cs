@@ -1035,7 +1035,8 @@ public sealed class BoardCanvas : Control
         string Text,
         IReadOnlyList<StrokeId> Strokes,
         IReadOnlyList<StrokeId>? NextStrokes,
-        double Distance);
+        double Distance,
+        IReadOnlyList<StrokeId>? PreviousStrokes = null);
 
     /// <summary>Símbolos de expressões convertidas a até <paramref name="radius"/> do ponto (distância 0 = em cima).</summary>
     internal IEnumerable<SymbolTarget> SymbolTargets(Point board, double radius)
@@ -1057,7 +1058,8 @@ public sealed class BoardCanvas : Control
                 if (distance <= radius)
                 {
                     IReadOnlyList<StrokeId>? next = i + 1 < parts.Count ? parts[i + 1].Strokes : null;
-                    yield return new SymbolTarget(expression, parts[i].Text, parts[i].Strokes, next, distance);
+                    IReadOnlyList<StrokeId>? previous = i > 0 ? parts[i - 1].Strokes : null;
+                    yield return new SymbolTarget(expression, parts[i].Text, parts[i].Strokes, next, distance, previous);
                 }
             }
         }

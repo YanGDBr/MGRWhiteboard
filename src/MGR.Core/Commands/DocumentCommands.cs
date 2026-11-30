@@ -195,6 +195,31 @@ public static class DocumentCommands
             "Corrigir agrupamento");
     }
 
+    /// <summary>
+    /// Passa para o símbolo vizinho o traço de <paramref name="from"/> mais próximo dele (ex.: o traço
+    /// vertical do "+" que foi agrupado com o "2" ao lado). Os dois grupos viram símbolos com leitura automática.
+    /// </summary>
+    public static DocumentCommand MoveStrokeToNeighbor(BoardDocument document, IReadOnlyList<StrokeId> from, IReadOnlyList<StrokeId> to)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(from);
+        ArgumentNullException.ThrowIfNull(to);
+        if (from.Count < 2 || to.Count == 0)
+        {
+            throw new ArgumentException("O símbolo precisa de ao menos dois traços e o vizinho de ao menos um.", nameof(from));
+        }
+
+        Bounds neighbor = to.Select(document.FindStroke).OfType<Stroke>().Aggregate(Bounds.Empty, (b, s) => b.Union(s.Bounds));
+        StrokeId moved = from.MinBy(id => document.FindStroke(id)?.Bounds.DistanceTo(neighbor) ?? double.PositiveInfinity);
+        return Decide(
+            document,
+            [
+                new SymbolDecision(from.Where(id => id != moved), SymbolDecisionKind.Group),
+                new SymbolDecision([.. to, moved], SymbolDecisionKind.Group),
+            ],
+            "Passar traço ao vizinho");
+    }
+
     /// <summary>Fixa a leitura escolhida pela pessoa para os traços de um símbolo.</summary>
     public static DocumentCommand ChooseReading(BoardDocument document, IEnumerable<StrokeId> strokeIds, string label) =>
         Decide(document, [new SymbolDecision(strokeIds, SymbolDecisionKind.Label, label)], "Escolher leitura");
