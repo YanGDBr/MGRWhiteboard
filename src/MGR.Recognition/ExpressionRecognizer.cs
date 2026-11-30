@@ -51,7 +51,7 @@ public sealed class ExpressionRecognizer
 {
     private readonly StrokeGrouper _grouper;
 
-    public ExpressionRecognizer(ShapeRecognizer shapes, RecognitionOptions? options = null)
+    public ExpressionRecognizer(ISymbolClassifier shapes, RecognitionOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(shapes);
         Options = options ?? RecognitionOptions.Default;

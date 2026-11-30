@@ -3,6 +3,11 @@
   <!-- $Q com lista de candidatos, agrupamento, analisador espacial, perfil de caligrafia. Sem dependência de interface. -->
 
   <ItemGroup>
+    <!-- Executa o classificador neural de símbolos (modelo ONNX), offline e em CPU. Licença MIT. -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\MGR.Core\MGR.Core.csproj" />
   </ItemGroup>
 

@@ -1,0 +1,44 @@
+"""Mapa dos rótulos do HWRT (LaTeX) para o significado usado pelo app (MathText)."""
+
+# Significados do app para os comandos LaTeX que importam; o resto mantém o próprio LaTeX como rótulo.
+APP_LABELS = {
+    "-": "−",
+    "\\times": "×",
+    "\\cdot": "·",
+    "\\rightarrow": "→",
+    "\\leftarrow": "←",
+    "\\rightharpoonup": "⇀",
+    "\\leftharpoondown": "↽",
+    "\\rightleftharpoons": "⇌",
+    "\\Delta": "Δ",
+    "\\delta": "δ",
+    "\\pi": "π",
+    "\\alpha": "α",
+    "\\beta": "β",
+    "\\theta": "θ",
+    "\\lambda": "λ",
+    "\\mu": "μ",
+    "\\omega": "ω",
+    "\\sigma": "σ",
+    "\\rho": "ρ",
+    "\\pm": "±",
+    "\\neq": "≠",
+    "\\leq": "≤",
+    "\\geq": "≥",
+    "\\div": "÷",
+    "\\infty": "∞",
+    "\\sum": "Σ",
+    "\\int": "∫",
+    "\\Rightarrow": "⇒",
+}
+
+# Classes criadas por transformação de outra (não existem no HWRT): rótulo → (origem, transformação).
+SYNTHETIC_CLASSES = {
+    "\\leftharpoondown": ("\\rightharpoonup", "rotate180"),
+}
+
+JUNK = "<junk>"
+
+
+def app_label(latex: str) -> str:
+    return APP_LABELS.get(latex, latex)

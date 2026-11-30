@@ -486,6 +486,13 @@ $RECYCLE.BIN/
 # O modelo acima ignora *.app (pacotes do macOS); no Windows isso pega a pasta MGR.App.
 !src/MGR.App/
 
+# Treino do reconhecedor: ambiente Python, dados baixados e execuções
+training/.venv/
+training/runs/
+data/external/
+__pycache__/
+training/*.log
+
 # Material local de planejamento, anotações e ferramentas de desenvolvimento
 /docs/
 /PLAN.md

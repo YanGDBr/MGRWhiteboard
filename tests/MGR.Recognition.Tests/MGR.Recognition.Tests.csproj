@@ -17,4 +17,8 @@
     <ProjectReference Include="..\..\src\MGR.Recognition\MGR.Recognition.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="Neural\preprocess-golden.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

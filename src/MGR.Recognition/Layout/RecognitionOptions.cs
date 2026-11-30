@@ -43,6 +43,15 @@ public sealed record RecognitionOptions
     /// </summary>
     public double DotSizeRatio { get; init; } = 0.2;
 
+    /// <summary>Com o modelo neural: probabilidade mínima da leitura para converter sem perguntar.</summary>
+    public double MinProbability { get; init; } = 0.9;
+
+    /// <summary>Com o modelo neural: diferença mínima de probabilidade entre a primeira e a segunda leitura.</summary>
+    public double MinProbabilityMargin { get; init; } = 0.3;
+
+    /// <summary>Com o modelo neural: custo fixo por símbolo na escolha do agrupamento (soma de −log p).</summary>
+    public double NeuralSymbolPenalty { get; init; } = 0.1;
+
     /// <summary>
     /// Razão mínima entre a distância do segundo candidato e a do primeiro. Abaixo dela, as duas
     /// leituras são parecidas demais e o símbolo fica em dúvida.

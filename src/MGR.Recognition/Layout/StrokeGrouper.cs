@@ -21,13 +21,13 @@ public sealed class StrokeGrouper
     private const int MaxCandidateGroups = 128;
     private const int MaxPartitionSteps = 8192;
 
-    private readonly ShapeRecognizer _recognizer;
+    private readonly ISymbolClassifier _classifier;
     private readonly RecognitionOptions _options;
     private readonly ConcurrentDictionary<string, ImmutableArray<ShapeCandidate>> _cache = new();
 
-    public StrokeGrouper(ShapeRecognizer recognizer, RecognitionOptions? options = null)
+    public StrokeGrouper(ISymbolClassifier classifier, RecognitionOptions? options = null)
     {
-        _recognizer = recognizer ?? throw new ArgumentNullException(nameof(recognizer));
+        _classifier = classifier ?? throw new ArgumentNullException(nameof(classifier));
         _options = options ?? RecognitionOptions.Default;
     }
 
@@ -99,13 +99,38 @@ public sealed class StrokeGrouper
 
     internal ImmutableArray<ShapeCandidate> Classify(ImmutableArray<Stroke> strokes)
     {
-        string key = string.Join('|', strokes.Select(s => $"{s.Id.Value:N}:{s.Version}").Order(StringComparer.Ordinal));
-        return _cache.GetOrAdd(key, _ =>
-        {
-            IReadOnlyList<IReadOnlyList<InkPoint>> ink = [.. strokes.OrderBy(s => s.StartTimeMs).Select(s => (IReadOnlyList<InkPoint>)s.Points)];
-            return _recognizer.Classify(PointCloud.FromStrokes(ink));
-        });
+        ClassifyMany([strokes]);
+        return _cache[CacheKey(strokes)];
     }
+
+    /// <summary>Classifica num único lote os grupos ainda fora do cache (o modelo neural é muito mais rápido em lote).</summary>
+    internal void ClassifyMany(IEnumerable<ImmutableArray<Stroke>> groups)
+    {
+        var pending = new List<(string Key, IReadOnlyList<IReadOnlyList<InkPoint>> Ink)>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (ImmutableArray<Stroke> strokes in groups)
+        {
+            string key = CacheKey(strokes);
+            if (!_cache.ContainsKey(key) && seen.Add(key))
+            {
+                pending.Add((key, [.. strokes.OrderBy(s => s.StartTimeMs).Select(s => (IReadOnlyList<InkPoint>)s.Points)]));
+            }
+        }
+
+        if (pending.Count == 0)
+        {
+            return;
+        }
+
+        IReadOnlyList<ImmutableArray<ShapeCandidate>> results = _classifier.ClassifyBatch([.. pending.Select(p => p.Ink)]);
+        for (int i = 0; i < pending.Count; i++)
+        {
+            _cache[pending[i].Key] = results[i];
+        }
+    }
+
+    private static string CacheKey(ImmutableArray<Stroke> strokes) =>
+        string.Join('|', strokes.Select(s => $"{s.Id.Value:N}:{s.Version}").Order(StringComparer.Ordinal));
 
     private List<SymbolHypothesis>? BestPartition(Stroke[] strokes, int[] component, HashSet<int>[] neighbors)
     {
@@ -123,6 +148,19 @@ public sealed class StrokeGrouper
         }
 
         ILookup<int, ulong> groupsStartingAt = groups.ToLookup(mask => BitOperations.TrailingZeroCount(mask));
+        ClassifyMany(groups.Select(Members));
+
+        ImmutableArray<Stroke> Members(ulong group)
+        {
+            var members = ImmutableArray.CreateBuilder<Stroke>(BitOperations.PopCount(group));
+            for (ulong rest = group; rest != 0; rest &= rest - 1)
+            {
+                members.Add(strokes[component[BitOperations.TrailingZeroCount(rest)]]);
+            }
+
+            return members.MoveToImmutable();
+        }
+
         var hypotheses = new Dictionary<ulong, (SymbolHypothesis Hypothesis, double Cost)>();
 
         double CostOfGroup(ulong group)
@@ -303,6 +341,14 @@ public sealed class StrokeGrouper
 
     private double GroupCost(SymbolHypothesis hypothesis)
     {
+        if (!hypothesis.Candidates.IsEmpty && hypothesis.Candidates[0].HasProbability)
+        {
+            // Modelo neural: −log da melhor leitura que não é lixo. Um grupo que junta símbolos diferentes
+            // tende a ser lido como lixo e fica caro.
+            double best = hypothesis.Candidates.Where(c => !c.IsJunk).Select(c => c.Probability).DefaultIfEmpty(0).Max();
+            return -Math.Log(Math.Max(best, 1e-6)) + _options.NeuralSymbolPenalty;
+        }
+
         // Leituras muito ruins custam o mesmo que o limite, para não decidirem o agrupamento sozinhas.
         double distance = Math.Min(hypothesis.BestDistance, _options.AcceptDistance * 3);
         double cost = distance + _options.SymbolPenalty;

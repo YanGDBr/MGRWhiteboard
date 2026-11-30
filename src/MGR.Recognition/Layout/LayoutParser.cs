@@ -210,6 +210,8 @@ public static class LayoutParser
             ShapeClasses.Dot => ("·", SymbolRole.Operator),
             Equilibrium => (Equilibrium, SymbolRole.Arrow),
             { } digit when ShapeClasses.IsDigit(digit) => (digit, SymbolRole.Digit),
+            // Modelo neural: o rótulo já é o significado (letras, Δ, ≤...).
+            { } meaning => (meaning, RoleOf(meaning)),
             _ => ("?", SymbolRole.Other),
         };
 
@@ -430,14 +432,22 @@ public static class LayoutParser
 
                 bool flat = Bounds.Height < 0.25 * Bounds.Width;
                 double best = Candidates.IsEmpty ? double.PositiveInfinity : Candidates[0].Distance;
-                bool alternative = Candidates.Any(c => c.ShapeClass == ShapeClasses.HorizontalLine
+                bool alternative = Candidates.Any(c => ShapeOf(c.ShapeClass) == ShapeClasses.HorizontalLine
                     && c.Distance <= Math.Max(best, 1e-9) * AlternativeRatio);
                 return flat && alternative;
             }
         }
 
+        /// <summary>
+        /// O modelo neural dá significados ("−", "+", "→"); o $Q dá classes de forma ("hline", "plus").
+        /// As regras de estrutura usam classes de forma, então significados conhecidos são convertidos.
+        /// O "×" desenhado vira a forma "x" (a variável): a multiplicação é o ponto.
+        /// </summary>
         public static Unit FromSymbol(SymbolHypothesis symbol) =>
-            new(symbol.Bounds, symbol.BestShape, symbol.ForcedLabel, symbol.StrokeIds, null, symbol.Candidates);
+            new(symbol.Bounds, ShapeOf(symbol.BestShape), symbol.ForcedLabel, symbol.StrokeIds, null, symbol.Candidates);
+
+        private static string? ShapeOf(string? label) =>
+            label is null ? null : ShapeMeanings.ShapeOf(label) ?? label;
 
         public static Unit FromFraction(FractionNode node, Bounds bounds) =>
             new(bounds, null, null, [.. node.SourceStrokes()], node, []);

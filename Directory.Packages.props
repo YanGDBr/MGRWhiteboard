@@ -7,6 +7,9 @@
     <PackageVersion Include="Avalonia.Headless" Version="12.2.0" />
     <PackageVersion Include="Avalonia.Skia" Version="12.2.0" />
   </ItemGroup>
+  <ItemGroup Label="Reconhecimento">
+    <PackageVersion Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
+  </ItemGroup>
   <ItemGroup Label="Testes">
     <PackageVersion Include="xunit.v3" Version="4.0.3" />
   </ItemGroup>

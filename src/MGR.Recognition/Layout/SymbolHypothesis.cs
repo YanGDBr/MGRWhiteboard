@@ -31,7 +31,8 @@ public sealed class SymbolHypothesis
 
     public Bounds Bounds { get; }
 
-    public string? BestShape => Candidates.IsEmpty ? null : Candidates[0].ShapeClass;
+    /// <summary>Melhor leitura que não seja lixo (o lixo só pesa na confiança, nunca vira símbolo).</summary>
+    public string? BestShape => Candidates.FirstOrDefault(c => !c.IsJunk).ShapeClass;
 
     public double BestDistance => Candidates.IsEmpty ? double.PositiveInfinity : Candidates[0].Distance;
 
@@ -48,8 +49,21 @@ public sealed class SymbolHypothesis
     public bool IsConfident(RecognitionOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        return ForcedLabel is not null
-            || (BestDistance <= options.AcceptDistance && Margin >= options.MinMargin);
+        if (ForcedLabel is not null)
+        {
+            return true;
+        }
+
+        if (!Candidates.IsEmpty && Candidates[0].HasProbability)
+        {
+            // Modelo neural: probabilidade calibrada alta, folga sobre a segunda leitura e não ser lixo.
+            double second = Candidates.Length > 1 ? Candidates[1].Probability : 0;
+            return !Candidates[0].IsJunk
+                && Candidates[0].Probability >= options.MinProbability
+                && Candidates[0].Probability - second >= options.MinProbabilityMargin;
+        }
+
+        return BestDistance <= options.AcceptDistance && Margin >= options.MinMargin;
     }
 
     public override string ToString() => $"{ForcedLabel ?? BestShape ?? "?"} ({Strokes.Length} traços, d={BestDistance:F4})";

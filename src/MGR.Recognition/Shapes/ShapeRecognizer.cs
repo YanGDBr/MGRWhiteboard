@@ -8,7 +8,19 @@ namespace MGR.Recognition.Shapes;
 /// <param name="ShapeClass">Classe de forma (ex.: "x", "2", "hline").</param>
 /// <param name="Distance">Distância normalizada do $Q; menor é mais parecido.</param>
 /// <param name="FromPersonalTemplate">Se o melhor exemplo da classe veio do perfil pessoal.</param>
-public readonly record struct ShapeCandidate(string ShapeClass, double Distance, bool FromPersonalTemplate);
+/// <param name="Probability">
+/// Probabilidade calibrada, quando o classificador é o modelo neural (NaN para o $Q, que só dá distância).
+/// Com o modelo neural, <paramref name="ShapeClass"/> é o significado (ex.: "x", "−", "·").
+/// </param>
+public readonly record struct ShapeCandidate(string ShapeClass, double Distance, bool FromPersonalTemplate, double Probability = double.NaN)
+{
+    /// <summary>Rótulo da classe de lixo do modelo neural (rabisco ou grupo de traços errado).</summary>
+    public const string Junk = "<junk>";
+
+    public bool HasProbability => !double.IsNaN(Probability);
+
+    public bool IsJunk => ShapeClass == Junk;
+}
 
 /// <summary>
 /// Classificador de formas baseado no $Q, com lista de candidatos por classe distinta.
@@ -20,7 +32,7 @@ public readonly record struct ShapeCandidate(string ShapeClass, double Distance,
 /// <see cref="PersonalWeight"/> (menor que 1), o que lhes dá preferência sem eliminar os padrão.
 /// Thread-safe para leitura; alterações de exemplos devem gerar um novo reconhecedor.
 /// </remarks>
-public sealed class ShapeRecognizer
+public sealed class ShapeRecognizer : ISymbolClassifier
 {
     private readonly ImmutableArray<ShapeTemplate> _templates;
 
@@ -37,6 +49,12 @@ public sealed class ShapeRecognizer
     public ImmutableArray<ShapeTemplate> Templates => _templates;
 
     public IEnumerable<string> ShapeClasses => _templates.Select(t => t.ShapeClass).Distinct();
+
+    public IReadOnlyList<ImmutableArray<ShapeCandidate>> ClassifyBatch(IReadOnlyList<IReadOnlyList<IReadOnlyList<InkPoint>>> drawings)
+    {
+        ArgumentNullException.ThrowIfNull(drawings);
+        return [.. drawings.Select(d => Classify(PointCloud.FromStrokes(d)))];
+    }
 
     public ShapeRecognizer WithTemplates(IEnumerable<ShapeTemplate> templates) => new(templates, PersonalWeight);
 
