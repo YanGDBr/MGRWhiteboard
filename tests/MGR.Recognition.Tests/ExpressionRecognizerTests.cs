@@ -94,6 +94,29 @@ public sealed class ExpressionRecognizerTests
     }
 
     [Fact]
+    public void SmallIsolatedDotBetweenNumbersIsMultiplication()
+    {
+        Handwriting ink = new Handwriting()
+            .Write(ShapeClasses.Digit(2), 0, 0, 30)
+            .Write(ShapeClasses.Digit(3), 44, 0, 30);
+        var dot = Stroke.Create([new InkPoint(34, 15, 0), new InkPoint(36, 16, 8), new InkPoint(35, 17, 16)], StrokeKind.Formula);
+
+        Assert.Equal("2·3", MathText.Format(Single(DocumentWith([.. ink.Strokes, dot])).Root));
+    }
+
+    [Fact]
+    public void CrossingStrokesFormAPlusEvenWhenEachAloneLooksLikeOneAndMinus()
+    {
+        // O "+" de uma escrita real: cada risco sozinho é um "1" e um "−" quase perfeitos.
+        var vertical = Stroke.Create([new InkPoint(235, 66, 0), new InkPoint(236, 82, 8), new InkPoint(237, 98, 16)], StrokeKind.Formula);
+        var horizontal = Stroke.Create([new InkPoint(226, 76, 30), new InkPoint(242, 75, 38), new InkPoint(258, 75, 46)], StrokeKind.Formula);
+
+        RecognizedExpression result = Single(DocumentWith([vertical, horizontal]));
+
+        Assert.Equal("+", MathText.Format(result.Root));
+    }
+
+    [Fact]
     public void SeparateLinesBecomeSeparateExpressions()
     {
         Handwriting ink = new Handwriting()

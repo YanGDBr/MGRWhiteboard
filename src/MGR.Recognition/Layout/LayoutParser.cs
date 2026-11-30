@@ -147,18 +147,26 @@ public static class LayoutParser
         Bounds u = unit.Bounds;
         Bounds b = baseUnit.Bounds;
         bool toTheRight = u.CenterX > b.CenterX && (!checkHorizontal || u.Left - b.Right <= 0.6 * b.Height);
-        bool smallerOrThin = u.Height < 1.1 * b.Height;
-        if (!toTheRight || !smallerOrThin)
+        if (!toTheRight)
         {
             return null;
         }
 
-        if (u.CenterY < b.Top + (0.3 * b.Height) && u.Bottom < b.CenterY + (0.15 * b.Height))
+        // Expoentes e índices são escritos menores que a base. Uma letra minúscula ao lado de um
+        // algarismo (o "x" de "2x", ~80% da altura) não é índice; o "2" de "H₂" (~60%) é.
+        bool thin = unit.IsOperatorShape;
+
+        if ((thin || u.Height <= 0.85 * b.Height)
+            && u.CenterY < b.Top + (0.3 * b.Height) && u.Bottom < b.CenterY + (0.15 * b.Height))
         {
             return true;
         }
 
-        if (u.CenterY > b.Bottom - (0.3 * b.Height) && u.Top > b.CenterY - (0.15 * b.Height))
+        // Índice desce abaixo da linha de base; uma letra minúscula ao lado de um algarismo
+        // (o "x" de "2x") é mais baixa, mas fica apoiada na mesma linha.
+        if ((thin || u.Height <= 0.75 * b.Height)
+            && u.CenterY > b.Bottom - (0.3 * b.Height) && u.Top > b.CenterY - (0.15 * b.Height)
+            && u.Bottom > b.Bottom + (0.15 * b.Height))
         {
             return false;
         }
@@ -199,6 +207,7 @@ public static class LayoutParser
             ShapeClasses.ArrowLeft => ("←", SymbolRole.Arrow),
             ShapeClasses.HarpoonRight => ("⇀", SymbolRole.Arrow),
             ShapeClasses.HarpoonLeft => ("↽", SymbolRole.Arrow),
+            ShapeClasses.Dot => ("·", SymbolRole.Operator),
             Equilibrium => (Equilibrium, SymbolRole.Arrow),
             { } digit when ShapeClasses.IsDigit(digit) => (digit, SymbolRole.Digit),
             _ => ("?", SymbolRole.Other),
@@ -318,7 +327,7 @@ public static class LayoutParser
         double width = Math.Max(a.Width, b.Width);
         bool stacked = a.HorizontalOverlapRatio(b) >= 0.6
             && Math.Min(a.Width, b.Width) >= 0.6 * width
-            && b.CenterY - a.CenterY <= 0.8 * width;
+            && b.CenterY - a.CenterY <= 1.5 * width;
         if (!stacked)
         {
             return null;
@@ -333,7 +342,7 @@ public static class LayoutParser
         }
 
         bool equals = top.Shape == ShapeClasses.HorizontalLine && bottom.Shape == ShapeClasses.HorizontalLine
-            && b.CenterY - a.CenterY <= 0.6 * width
+            && b.CenterY - a.CenterY <= 1.5 * width
             && !all.Any(u => u != top && u != bottom && u.Bounds.CenterY > a.CenterY && u.Bounds.CenterY < b.CenterY
                 && u.Bounds.HorizontalOverlapRatio(a) > 0);
         return equals ? EqualsCombined : null;
@@ -362,6 +371,7 @@ public static class LayoutParser
         [
             ShapeClasses.HorizontalLine, ShapeClasses.EqualsSign, ShapeClasses.Plus, ShapeClasses.ArrowRight,
             ShapeClasses.ArrowLeft, ShapeClasses.HarpoonRight, ShapeClasses.HarpoonLeft, Equilibrium, EqualsCombined,
+            ShapeClasses.Dot,
         ];
 
         private Unit(

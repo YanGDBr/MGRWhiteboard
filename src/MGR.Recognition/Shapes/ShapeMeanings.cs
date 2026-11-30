@@ -13,6 +13,7 @@ public static class ShapeMeanings
         ShapeClasses.ArrowLeft => ["←"],
         ShapeClasses.HarpoonRight => ["⇀"],
         ShapeClasses.HarpoonLeft => ["↽"],
+        ShapeClasses.Dot => ["·"],
         _ when ShapeClasses.IsDigit(shapeClass) => [shapeClass],
         _ => [],
     };
@@ -28,6 +29,7 @@ public static class ShapeMeanings
         "←" => ShapeClasses.ArrowLeft,
         "⇀" => ShapeClasses.HarpoonRight,
         "↽" => ShapeClasses.HarpoonLeft,
+        "·" => ShapeClasses.Dot,
         { Length: 1 } d when ShapeClasses.IsDigit(d) => d,
         _ => null,
     };

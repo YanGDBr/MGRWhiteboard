@@ -20,12 +20,28 @@ public sealed record RecognitionOptions
     /// <summary>
     /// Custo fixo de cada símbolo na escolha do agrupamento. Favorece unir traços quando
     /// a forma unida se parece com um símbolo conhecido (os dois riscos do "x" viram um símbolo,
-    /// não dois "1"). Leituras boas do $Q ficam entre 0,0001 e 0,005.
+    /// não dois "1"). Leituras boas do $Q ficam entre 0,0001 e 0,02.
     /// </summary>
     public double SymbolPenalty { get; init; } = 0.004;
 
-    /// <summary>Distância máxima do $Q para aceitar a leitura de um símbolo sem dúvida.</summary>
-    public double AcceptDistance { get; init; } = 0.01;
+    /// <summary>
+    /// Desconto no custo de um grupo cujos traços se cruzam (o "+", o "x", o "4"): traços que se
+    /// cruzam quase sempre são o mesmo símbolo, mesmo quando cada um sozinho lembra "1" e "−".
+    /// Traços que só se encostam (o "2" e o "x" de "2x") não ganham o desconto.
+    /// </summary>
+    public double CrossingBonus { get; init; } = 0.012;
+
+    /// <summary>
+    /// Distância máxima do $Q para aceitar a leitura de um símbolo sem dúvida. Calibrada com as
+    /// primeiras escritas reais de mouse; a decisão fina fica com a margem entre os candidatos.
+    /// </summary>
+    public double AcceptDistance { get; init; } = 0.03;
+
+    /// <summary>
+    /// Traço cujo maior lado é menor que esta fração do tamanho típico dos traços vira ponto
+    /// (multiplicação "·").
+    /// </summary>
+    public double DotSizeRatio { get; init; } = 0.2;
 
     /// <summary>
     /// Razão mínima entre a distância do segundo candidato e a do primeiro. Abaixo dela, as duas

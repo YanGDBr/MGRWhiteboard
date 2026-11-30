@@ -79,6 +79,22 @@ public sealed class LayoutParserTests
         ])));
     }
 
+    [Fact]
+    public void LowercaseXNextToADigitIsNotASubscript() =>
+        // Geometria de uma escrita real de mouse: o "x" é ~80% da altura do "2" e fica um pouco mais baixo.
+        Assert.Equal("2x", Parse(
+            Sym(ShapeClasses.Digit(2), 278, 58, 306, 86),
+            Sym(ShapeClasses.X, 313, 70, 329, 93)));
+
+    [Fact]
+    public void WideGapEqualsFromMouseWritingIsStillEquals() =>
+        // Riscos de 18 e 22 de largura, 23 de distância (escrita real de mouse).
+        Assert.Equal("x=3", Parse(
+            Sym(ShapeClasses.X, 135, 63, 167, 116),
+            Sym(ShapeClasses.HorizontalLine, 205, 52, 226, 53),
+            Sym(ShapeClasses.HorizontalLine, 199, 75, 218, 77),
+            Sym(ShapeClasses.Digit(3), 250, 40, 275, 100)));
+
     private static string Parse(params SymbolHypothesis[] symbols) => MathText.Format(LayoutParser.Parse(symbols));
 
     private static SymbolHypothesis Sym(string shape, double left, double top, double right, double bottom) =>

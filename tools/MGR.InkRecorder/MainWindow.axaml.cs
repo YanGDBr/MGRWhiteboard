@@ -16,7 +16,20 @@ public sealed partial class MainWindow : Window
 {
     private static readonly CultureInfo Portuguese = CultureInfo.GetCultureInfo("pt-BR");
     private readonly string _samplesDirectory = RecorderFiles.FindSamplesDirectory();
-    private readonly ShapeRecognizer _shapes = HandwritingProfile.Empty.CreateRecognizer(DefaultTemplates.Create());
+    // A pré-anotação usa a caligrafia cadastrada em "Minha caligrafia", como a lousa.
+    private readonly ShapeRecognizer _shapes = LoadProfile().CreateRecognizer(DefaultTemplates.Create());
+
+    private static HandwritingProfile LoadProfile()
+    {
+        try
+        {
+            return HandwritingProfileStore.Load(HandwritingProfileStore.DefaultPath);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or System.Text.Json.JsonException or UnauthorizedAccessException)
+        {
+            return HandwritingProfile.Empty;
+        }
+    }
     private readonly HashSet<int> _selected = [];
     private readonly CompositeFormat _progressFormat;
     private readonly CompositeFormat _savedFormat;

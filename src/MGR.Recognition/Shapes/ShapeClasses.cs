@@ -16,6 +16,9 @@ public static class ShapeClasses
     public const string HarpoonRight = "harpoon-right";
     public const string HarpoonLeft = "harpoon-left";
 
+    /// <summary>Ponto pequeno, decidido pelo tamanho (não pelo $Q): multiplicação "·".</summary>
+    public const string Dot = "dot";
+
     public static string Digit(int value) =>
         value is >= 0 and <= 9 ? value.ToString(System.Globalization.CultureInfo.InvariantCulture) : throw new ArgumentOutOfRangeException(nameof(value));
 

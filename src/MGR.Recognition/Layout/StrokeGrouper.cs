@@ -53,7 +53,28 @@ public sealed class StrokeGrouper
             result.Add(new SymbolHypothesis(members, Classify(members), decision.Kind == SymbolDecisionKind.Label ? decision.Label : null));
         }
 
-        Stroke[] free = [.. strokes.Where(s => !fixedStrokes.Contains(s.Id)).OrderBy(s => s.StartTimeMs)];
+        Stroke[] candidates = [.. strokes.Where(s => !fixedStrokes.Contains(s.Id)).OrderBy(s => s.StartTimeMs)];
+        double[] sizes = [.. candidates.Select(s => Math.Max(s.Bounds.Width, s.Bounds.Height)).Order()];
+        double typical = sizes.Length == 0 ? 0 : sizes[sizes.Length / 2];
+        // Ponto de multiplicação: pequeno e isolado. Pequeno mas encostado em outro traço é parte de
+        // um símbolo (a farpa curta de uma meia-seta, o pingo de um "i").
+        bool IsDot(Stroke s)
+        {
+            double size = Math.Max(s.Bounds.Width, s.Bounds.Height);
+            if (sizes.Length < 2 || size >= _options.DotSizeRatio * typical)
+            {
+                return false;
+            }
+
+            double clearance = Math.Max(size, 0.1 * typical);
+            return candidates.All(o => ReferenceEquals(o, s) || PolylineDistance(s, o, clearance) > clearance);
+        }
+        foreach (Stroke dot in candidates.Where(IsDot))
+        {
+            result.Add(new SymbolHypothesis([dot], [new ShapeCandidate(ShapeClasses.Dot, 0, false)]));
+        }
+
+        Stroke[] free = [.. candidates.Where(s => !IsDot(s))];
         HashSet<int>[] neighbors = BuildProximityGraph(free);
         var automatic = new List<SymbolHypothesis>();
         foreach (int[] component in ConnectedComponents(neighbors))
@@ -191,6 +212,28 @@ public sealed class StrokeGrouper
         return result;
     }
 
+    /// <summary>Verdadeiro se algum segmento de um traço cruza algum segmento do outro.</summary>
+    internal static bool Cross(Stroke a, Stroke b)
+    {
+        if (!a.Bounds.Intersects(b.Bounds))
+        {
+            return false;
+        }
+
+        for (int i = 1; i < a.Points.Length; i++)
+        {
+            for (int j = 1; j < b.Points.Length; j++)
+            {
+                if (SegmentsIntersect(a.Points[i - 1], a.Points[i], b.Points[j - 1], b.Points[j]))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Distância entre polilinhas, com saída antecipada ao atingir a tolerância.</summary>
     internal static double PolylineDistance(Stroke a, Stroke b, double goodEnough)
     {
@@ -262,7 +305,10 @@ public sealed class StrokeGrouper
     {
         // Leituras muito ruins custam o mesmo que o limite, para não decidirem o agrupamento sozinhas.
         double distance = Math.Min(hypothesis.BestDistance, _options.AcceptDistance * 3);
-        return distance + _options.SymbolPenalty;
+        double cost = distance + _options.SymbolPenalty;
+        ImmutableArray<Stroke> members = hypothesis.Strokes;
+        bool allCross = members.Length >= 2 && members.All(a => members.Any(b => !ReferenceEquals(a, b) && Cross(a, b)));
+        return allCross ? cost - _options.CrossingBonus : cost;
     }
 
     private HashSet<int>[] BuildProximityGraph(Stroke[] strokes)
