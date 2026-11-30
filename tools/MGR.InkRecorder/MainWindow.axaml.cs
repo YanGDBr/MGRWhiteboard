@@ -31,6 +31,7 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Expected.TextChanged += (_, _) => UpdateSaveState();
         _progressFormat = CompositeFormat.Parse(Text("Writing.Progress"));
         _savedFormat = CompositeFormat.Parse(Text("Result.Saved"));
         Pad.StrokesChanged += OnStrokesChanged;
@@ -241,8 +242,32 @@ public sealed partial class MainWindow : Window
     private void UpdateSaveState()
     {
         bool complete = _annotation?.IsComplete == true;
-        SaveButton.IsEnabled = complete;
-        AnnotationStatus.Text = complete ? null : Text("Annotation.MissingLabels");
+        if (!complete)
+        {
+            SaveButton.IsEnabled = false;
+            AnnotationStatus.Text = Text("Annotation.MissingLabels");
+            return;
+        }
+
+        // A anotação é a resposta certa da amostra: precisa bater com a estrutura esperada.
+        string expected = Expected.Text?.Trim() ?? string.Empty;
+        bool checkable = expected.Length > 0 && !(IsScribblePrompt && string.Equals(expected, CurrentPrompt, StringComparison.OrdinalIgnoreCase));
+        if (checkable)
+        {
+            (var missing, var extra) = ExpectedSymbols.Compare(
+                expected, _annotation!.ToSampleSymbols(Pad.Strokes).Select(s => s.Label));
+            if (missing.Length > 0 || extra.Length > 0)
+            {
+                SaveButton.IsEnabled = false;
+                AnnotationStatus.Text = Text("Annotation.Mismatch")
+                    .Replace("{0}", missing.Length == 0 ? "—" : string.Join(" ", missing), StringComparison.Ordinal)
+                    .Replace("{1}", extra.Length == 0 ? "—" : string.Join(" ", extra), StringComparison.Ordinal);
+                return;
+            }
+        }
+
+        SaveButton.IsEnabled = true;
+        AnnotationStatus.Text = null;
     }
 
     private void Save(object? sender, RoutedEventArgs e)

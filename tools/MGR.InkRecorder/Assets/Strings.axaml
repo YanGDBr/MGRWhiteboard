@@ -35,6 +35,7 @@
   <sys:String x:Key="Annotation.MarkScribble">Marcar como rabisco (?)</sys:String>
   <sys:String x:Key="Annotation.Unlabeled">Sem rótulo</sys:String>
   <sys:String x:Key="Annotation.Expected">Estrutura esperada</sys:String>
+  <sys:String x:Key="Annotation.Mismatch">Os rótulos não batem com a estrutura esperada. Faltam: {0}. Sobram: {1}. Corrija os grupos ou os rótulos (a leitura automática pode estar errada).</sys:String>
   <sys:String x:Key="Annotation.MissingLabels">Atribua um rótulo a todos os traços antes de salvar.</sys:String>
   <sys:String x:Key="Annotation.Back">Voltar à escrita</sys:String>
   <sys:String x:Key="Annotation.Save">Salvar amostra</sys:String>

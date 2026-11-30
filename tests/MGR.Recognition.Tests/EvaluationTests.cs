@@ -68,6 +68,26 @@ public sealed class EvaluationTests
         Assert.Contains(report.Failures, f => f.Contains("esperado \"y\"", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData("x^{2}+2x=3", "x 2 + 2 x = 3")]
+    [InlineData(@"x=\frac{3}{4}", "x = − 3 4")]
+    [InlineData("2⇌3", "2 ⇌ 3")]
+    [InlineData("N_{2}", "N 2")]
+    public void ExpectedSymbolsFollowTheLinearText(string expected, string symbols) =>
+        Assert.Equal(symbols.Split(' ').Order(StringComparer.Ordinal), ExpectedSymbols.From(expected).Order(StringComparer.Ordinal));
+
+    [Fact]
+    public void MismatchedLabelsAreReported()
+    {
+        // Como nas primeiras gravações reais: x lido como 6 e + como 1 e −.
+        (ImmutableArray<string> missing, ImmutableArray<string> extra) =
+            ExpectedSymbols.Compare("x^{2}+2x=3", ["6", "2", "1", "−", "2", "x", "=", "3"]);
+
+        Assert.Equal(["+", "x"], missing.Order(StringComparer.Ordinal));
+        Assert.Equal(["1", "6", "−"], extra.Order(StringComparer.Ordinal));
+        Assert.Empty(ExpectedSymbols.Compare("x^{2}", ["2", "x", "?"]).Missing);
+    }
+
     /// <summary>
     /// Mede as escritas reais de data/samples/test quando existirem. Com poucas amostras, só informa;
     /// a partir de 30, cobra as metas da etapa 4 do plano.
