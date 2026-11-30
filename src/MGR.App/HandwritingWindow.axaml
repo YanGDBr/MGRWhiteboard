@@ -1,0 +1,44 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:board="using:MGR.App.Board"
+        x:Class="MGR.App.HandwritingWindow"
+        Title="{DynamicResource Profile.Title}"
+        Icon="avares://MGRWhiteboard/Assets/mgrwhiteboard.ico"
+        Width="980" Height="680"
+        WindowStartupLocation="CenterOwner">
+  <Grid ColumnDefinitions="260,*" Margin="16">
+    <DockPanel Grid.Column="0" Margin="0,0,16,0">
+      <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Profile.Symbols}" FontWeight="SemiBold" Margin="0,0,0,8" />
+      <ListBox x:Name="ShapeList" />
+    </DockPanel>
+
+    <DockPanel Grid.Column="1">
+      <TextBlock x:Name="Instruction" DockPanel.Dock="Top" FontSize="15" TextWrapping="Wrap" Margin="0,0,0,12" />
+
+      <StackPanel DockPanel.Dock="Bottom" Spacing="8">
+        <TextBlock Text="{DynamicResource Profile.Saved}" FontWeight="SemiBold" />
+        <WrapPanel x:Name="SamplesPanel" />
+      </StackPanel>
+
+      <Grid ColumnDefinitions="*,16,*" Margin="0,0,0,16">
+        <StackPanel Grid.Column="0" Spacing="8">
+          <TextBlock Text="{DynamicResource Profile.Teach}" FontWeight="SemiBold" />
+          <board:InkPad x:Name="TeachPad" Height="240" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button x:Name="ClearTeachButton" Content="{DynamicResource Profile.Clear}" />
+            <Button x:Name="SaveButton" Content="{DynamicResource Profile.SaveSample}" Classes="accent" />
+          </StackPanel>
+          <TextBlock x:Name="CheckText" TextWrapping="Wrap" />
+          <TextBlock x:Name="ConflictText" TextWrapping="Wrap" Foreground="#C77A12" />
+        </StackPanel>
+
+        <StackPanel Grid.Column="2" Spacing="8">
+          <TextBlock Text="{DynamicResource Profile.Test}" FontWeight="SemiBold" />
+          <board:InkPad x:Name="TestPad" Height="240" />
+          <Button x:Name="ClearTestButton" Content="{DynamicResource Profile.Clear}" />
+          <TextBlock x:Name="TestText" TextWrapping="Wrap" />
+        </StackPanel>
+      </Grid>
+    </DockPanel>
+  </Grid>
+</Window>

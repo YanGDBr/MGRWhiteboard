@@ -8,6 +8,7 @@ using MGR.App.Board;
 using MGR.Core.Commands;
 using MGR.Core.Documents;
 using MGR.Recognition;
+using MGR.Recognition.Profile;
 using MGR.Recognition.Shapes;
 
 namespace MGR.App;
@@ -16,13 +17,15 @@ public partial class MainWindow : Window
 {
     private readonly CommandHistory _history;
     private readonly RecognitionCoordinator _recognition;
+    private readonly IReadOnlyList<ShapeTemplate> _defaultTemplates = DefaultTemplates.Create();
+    private HandwritingProfile _profile = LoadProfile();
 
     public MainWindow()
     {
         InitializeComponent();
 
         _history = new CommandHistory(new BoardDocument());
-        _recognition = new RecognitionCoordinator(_history, new ExpressionRecognizer(new ShapeRecognizer(DefaultTemplates.Create())));
+        _recognition = new RecognitionCoordinator(_history, new ExpressionRecognizer(_profile.CreateRecognizer(_defaultTemplates)));
         Board.Attach(_history, _recognition);
 
         _recognition.StatusChanged += (_, message) => StatusText.Text = message;
@@ -35,6 +38,7 @@ public partial class MainWindow : Window
         RedoButton.Click += (_, _) => Redo();
         ConvertButton.Click += (_, _) => _recognition.ConvertNow();
         ThemeButton.Click += (_, _) => ToggleTheme();
+        ProfileButton.Click += (_, _) => OpenHandwritingProfile();
 
         AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
         SelectTool(BoardTool.FormulaPen);
@@ -107,6 +111,31 @@ public partial class MainWindow : Window
     {
         UndoButton.IsEnabled = _history.CanUndo;
         RedoButton.IsEnabled = _history.CanRedo;
+    }
+
+    /// <summary>Abre "Minha caligrafia"; opcionalmente já com um símbolo e um desenho para ensinar.</summary>
+    internal void OpenHandwritingProfile(string? shapeClass = null, IReadOnlyList<IReadOnlyList<MGR.Core.Geometry.InkPoint>>? strokes = null)
+    {
+        var window = new HandwritingWindow(_profile, HandwritingProfileStore.DefaultPath, _defaultTemplates, shapeClass, strokes);
+        window.ProfileChanged += (_, profile) =>
+        {
+            _profile = profile;
+            _recognition.UseRecognizer(new ExpressionRecognizer(profile.CreateRecognizer(_defaultTemplates)));
+        };
+        window.Show(this);
+    }
+
+    private static HandwritingProfile LoadProfile()
+    {
+        try
+        {
+            return HandwritingProfileStore.Load(HandwritingProfileStore.DefaultPath);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or System.Text.Json.JsonException or UnauthorizedAccessException)
+        {
+            // Um perfil ilegível não pode impedir o uso da lousa; os exemplos padrão continuam valendo.
+            return HandwritingProfile.Empty;
+        }
     }
 
     private void ToggleTheme()

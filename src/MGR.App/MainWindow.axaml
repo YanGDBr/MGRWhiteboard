@@ -31,6 +31,9 @@
           <Path Classes="icon" Data="{StaticResource Icon.ConvertNow}" />
         </Button>
         <Border Width="1" Margin="6,4" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+        <Button x:Name="ProfileButton" Padding="6" ToolTip.Tip="{DynamicResource Action.HandwritingProfile}">
+          <Path Classes="icon" Data="{StaticResource Icon.HandwritingProfile}" />
+        </Button>
         <Button x:Name="ThemeButton" Padding="6" ToolTip.Tip="{DynamicResource Action.Theme}">
           <Path Classes="icon" Data="{StaticResource Icon.Theme}" />
         </Button>

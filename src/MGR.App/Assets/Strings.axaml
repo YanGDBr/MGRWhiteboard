@@ -10,4 +10,42 @@
   <sys:String x:Key="Action.ConvertNow">Converter agora (Enter)</sys:String>
   <sys:String x:Key="Action.Theme">Alternar tema claro/escuro</sys:String>
   <sys:String x:Key="Status.Ready">Escreva com a caneta de fórmula. Espaço + arrastar move a lousa; a roda do mouse aplica zoom.</sys:String>
+
+  <sys:String x:Key="Action.HandwritingProfile">Minha caligrafia</sys:String>
+
+  <!-- Minha caligrafia -->
+  <sys:String x:Key="Profile.Title">Minha caligrafia</sys:String>
+  <sys:String x:Key="Profile.Symbols">Símbolos</sys:String>
+  <sys:String x:Key="Profile.Instruction">Desenhe {0} do seu jeito, com o mouse. Exemplos salvos: {1}. Três já bastam para começar; o resto do alfabeto é opcional.</sys:String>
+  <sys:String x:Key="Profile.Teach">Ensinar</sys:String>
+  <sys:String x:Key="Profile.Test">Testar uma escrita nova</sys:String>
+  <sys:String x:Key="Profile.Clear">Limpar</sys:String>
+  <sys:String x:Key="Profile.SaveSample">Salvar exemplo</sys:String>
+  <sys:String x:Key="Profile.Saved">Exemplos salvos deste símbolo</sys:String>
+  <sys:String x:Key="Profile.Delete">Apagar este exemplo</sys:String>
+  <sys:String x:Key="Profile.ReadAs">Hoje este desenho seria lido como: {0}</sys:String>
+  <sys:String x:Key="Profile.Conflict">Atenção: este desenho fica parecido demais com {0}. Salve mais exemplos dos dois para o app diferenciar.</sys:String>
+  <sys:String x:Key="Profile.TestResult">Sem o perfil: {0}    Com o perfil: {1}</sys:String>
+  <sys:String x:Key="Profile.Nothing">nada reconhecido</sys:String>
+  <sys:String x:Key="Profile.SavedStatus">Exemplo salvo. O reconhecimento da lousa já usa a sua caligrafia.</sys:String>
+
+  <!-- Nomes das formas do repertório -->
+  <sys:String x:Key="Shape.x">x  (incógnita x e multiplicação ×)</sys:String>
+  <sys:String x:Key="Shape.hline">−  (menos e barra de fração)</sys:String>
+  <sys:String x:Key="Shape.equals">=  (igual, num traço contínuo)</sys:String>
+  <sys:String x:Key="Shape.plus">+  (mais)</sys:String>
+  <sys:String x:Key="Shape.arrow-right">→  (seta para a direita)</sys:String>
+  <sys:String x:Key="Shape.arrow-left">←  (seta para a esquerda)</sys:String>
+  <sys:String x:Key="Shape.harpoon-right">⇀  (metade de cima do ⇌)</sys:String>
+  <sys:String x:Key="Shape.harpoon-left">↽  (metade de baixo do ⇌)</sys:String>
+  <sys:String x:Key="Shape.0">0</sys:String>
+  <sys:String x:Key="Shape.1">1</sys:String>
+  <sys:String x:Key="Shape.2">2</sys:String>
+  <sys:String x:Key="Shape.3">3</sys:String>
+  <sys:String x:Key="Shape.4">4</sys:String>
+  <sys:String x:Key="Shape.5">5</sys:String>
+  <sys:String x:Key="Shape.6">6</sys:String>
+  <sys:String x:Key="Shape.7">7</sys:String>
+  <sys:String x:Key="Shape.8">8</sys:String>
+  <sys:String x:Key="Shape.9">9</sys:String>
 </ResourceDictionary>
