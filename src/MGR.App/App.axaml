@@ -6,10 +6,12 @@
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
         <ResourceInclude Source="avares://MGRWhiteboard/Assets/Strings.axaml" />
+        <ResourceInclude Source="avares://MGRWhiteboard/Assets/Icons.axaml" />
       </ResourceDictionary.MergedDictionaries>
     </ResourceDictionary>
   </Application.Resources>
   <Application.Styles>
     <FluentTheme />
+    <StyleInclude Source="avares://MGRWhiteboard/Assets/IconStyles.axaml" />
   </Application.Styles>
 </Application>

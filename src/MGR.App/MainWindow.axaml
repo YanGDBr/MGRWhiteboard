@@ -10,16 +10,30 @@
     <Border DockPanel.Dock="Top" Padding="8,6" BorderThickness="0,0,0,1"
             BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
       <StackPanel Orientation="Horizontal" Spacing="4">
-        <ToggleButton x:Name="FreePenButton" Content="Livre" ToolTip.Tip="{DynamicResource Tool.FreePen}" />
-        <ToggleButton x:Name="FormulaPenButton" Content="Fórmula" ToolTip.Tip="{DynamicResource Tool.FormulaPen}" />
-        <ToggleButton x:Name="EraserButton" Content="Borracha" ToolTip.Tip="{DynamicResource Tool.Eraser}" />
-        <Separator Width="12" />
-        <Button x:Name="UndoButton" Content="Desfazer" ToolTip.Tip="{DynamicResource Action.Undo}" />
-        <Button x:Name="RedoButton" Content="Refazer" ToolTip.Tip="{DynamicResource Action.Redo}" />
-        <Separator Width="12" />
-        <Button x:Name="ConvertButton" Content="Converter agora" ToolTip.Tip="{DynamicResource Action.ConvertNow}" />
-        <Separator Width="12" />
-        <Button x:Name="ThemeButton" Content="Tema" ToolTip.Tip="{DynamicResource Action.Theme}" />
+        <ToggleButton x:Name="FreePenButton" Padding="6" ToolTip.Tip="{DynamicResource Tool.FreePen}">
+          <Path Classes="icon" Data="{StaticResource Icon.PenFree}" />
+        </ToggleButton>
+        <ToggleButton x:Name="FormulaPenButton" Padding="6" ToolTip.Tip="{DynamicResource Tool.FormulaPen}">
+          <Path Classes="icon" Data="{StaticResource Icon.PenFormula}" />
+        </ToggleButton>
+        <ToggleButton x:Name="EraserButton" Padding="6" ToolTip.Tip="{DynamicResource Tool.Eraser}">
+          <Path Classes="icon" Data="{StaticResource Icon.Eraser}" />
+        </ToggleButton>
+        <Border Width="1" Margin="6,4" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+        <Button x:Name="UndoButton" Padding="6" ToolTip.Tip="{DynamicResource Action.Undo}">
+          <Path Classes="icon" Data="{StaticResource Icon.Undo}" />
+        </Button>
+        <Button x:Name="RedoButton" Padding="6" ToolTip.Tip="{DynamicResource Action.Redo}">
+          <Path Classes="icon" Data="{StaticResource Icon.Redo}" />
+        </Button>
+        <Border Width="1" Margin="6,4" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+        <Button x:Name="ConvertButton" Padding="6" ToolTip.Tip="{DynamicResource Action.ConvertNow}">
+          <Path Classes="icon" Data="{StaticResource Icon.ConvertNow}" />
+        </Button>
+        <Border Width="1" Margin="6,4" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+        <Button x:Name="ThemeButton" Padding="6" ToolTip.Tip="{DynamicResource Action.Theme}">
+          <Path Classes="icon" Data="{StaticResource Icon.Theme}" />
+        </Button>
       </StackPanel>
     </Border>
     <Border DockPanel.Dock="Bottom" Padding="10,4" BorderThickness="0,1,0,0"
