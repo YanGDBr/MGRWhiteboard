@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "temperature": 2.0,
+  "junkClass": 3,
+  "classes": [
+    {
+      "latex": "x",
+      "label": "x"
+    },
+    {
+      "latex": "\\times",
+      "label": "×"
+    },
+    {
+      "latex": "\\to",
+      "label": "→"
+    },
+    {
+      "latex": "",
+      "label": "junk"
+    }
+  ]
+}
