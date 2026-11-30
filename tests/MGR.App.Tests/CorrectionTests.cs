@@ -16,14 +16,15 @@ public sealed class CorrectionTests
             board.Write(ShapeClasses.Digit(3), 48, 0, 30);
             board.Key(Key.Enter);
             await board.SettleAsync();
-            Assert.Equal(["2×3"], board.Expressions());
+            Assert.Equal(["2x3"], board.Expressions());
 
-            Avalonia.Point times = board.Window.Board.GlyphCenters().Single(g => g.Text == "×").Center;
-            List<Avalonia.Controls.MenuItem> menu = board.RightClickMenu(times);
-            BoardDriver.Choose(menu, "Ler como x");
+            // O "x" é sempre a variável; quem quiser o "×" escolhe a leitura manualmente.
+            Avalonia.Point x = board.Window.Board.GlyphCenters().Single(g => g.Text == "x").Center;
+            List<Avalonia.Controls.MenuItem> menu = board.RightClickMenu(x);
+            BoardDriver.Choose(menu, "Ler como ×");
             await board.SettleAsync();
 
-            Assert.Equal(["2x3"], board.Expressions());
+            Assert.Equal(["2×3"], board.Expressions());
         });
 
     [Fact]

@@ -10,7 +10,7 @@ internal static class RecorderFiles
 
     private static readonly string[] DefaultPrompts =
     [
-        "x^{2}+2x=3", @"\frac{1}{2}", "2×3", @"x=\frac{3}{4}", "2⇌3", "x^{2}", "7+8=15",
+        "x^{2}+2x=3", @"\frac{1}{2}", "2·3", @"x=\frac{3}{4}", "2⇌3", "x^{2}", "7+8=15",
         "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", ScribblePrompt,
     ];
 

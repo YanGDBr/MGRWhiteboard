@@ -11,7 +11,8 @@ namespace MGR.Recognition.Layout;
 /// Monta a árvore da expressão a partir dos símbolos e de suas posições, nesta ordem:
 /// frações (barras com escrita acima e abaixo), símbolos de dois traços separados (⇌ e "="),
 /// expoentes e índices (pela geometria, antes de ordenar a linha) e, por fim, o significado de
-/// formas ambíguas pelo contexto (por exemplo, <c>x</c> entre dois números vira <c>×</c>).
+/// formas ambíguas. O "x" desenhado é sempre a variável x; a multiplicação é o ponto "·"
+/// (o "×" só aparece se a pessoa escolher essa leitura manualmente).
 /// </summary>
 public static class LayoutParser
 {
@@ -198,7 +199,6 @@ public static class LayoutParser
 
         (string value, SymbolRole role) = unit.Shape switch
         {
-            ShapeClasses.X when IsTimesContext(item, previous, next) => ("×", SymbolRole.Operator),
             ShapeClasses.X => ("x", SymbolRole.Identifier),
             ShapeClasses.HorizontalLine => ("−", SymbolRole.Operator),
             ShapeClasses.Plus => ("+", SymbolRole.Operator),
@@ -215,12 +215,6 @@ public static class LayoutParser
 
         return new SymbolNode(value, role, unit.Strokes);
     }
-
-    /// <summary>"x" entre dois números, sem expoente nem índice, é o operador de multiplicação.</summary>
-    private static bool IsTimesContext(RowItem item, RowItem? previous, RowItem? next) =>
-        item.Superscripts.Count == 0 && item.Subscripts.Count == 0
-        && previous is not null && next is not null
-        && previous.Unit.IsNumberLike && next.Unit.IsNumberLike;
 
     internal static SymbolRole RoleOf(string label) => label switch
     {

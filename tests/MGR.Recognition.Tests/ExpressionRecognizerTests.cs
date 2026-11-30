@@ -58,14 +58,14 @@ public sealed class ExpressionRecognizerTests
     }
 
     [Fact]
-    public void XBetweenNumbersIsMultiplication()
+    public void XBetweenNumbersIsAlwaysTheVariable()
     {
         Handwriting ink = new Handwriting()
             .Write(ShapeClasses.Digit(2), 0, 0, 30)
             .Write(ShapeClasses.X, 26, 8, 16)
             .Write(ShapeClasses.Digit(3), 48, 0, 30);
 
-        Assert.Equal("2×3", MathText.Format(Single(ink).Root));
+        Assert.Equal("2x3", MathText.Format(Single(ink).Root));
     }
 
     [Fact]
@@ -147,9 +147,9 @@ public sealed class ExpressionRecognizerTests
         var history = new CommandHistory(document);
         StrokeId[] xStrokes = [.. ink.Strokes.Skip(1).Take(2).Select(s => s.Id)];
 
-        history.Execute(DocumentCommands.ChooseReading(document, xStrokes, "x"));
+        history.Execute(DocumentCommands.ChooseReading(document, xStrokes, "×"));
 
-        Assert.Equal("2x3", MathText.Format(Single(document).Root));
+        Assert.Equal("2×3", MathText.Format(Single(document).Root));
     }
 
     [Fact]

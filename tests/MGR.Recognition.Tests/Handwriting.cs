@@ -42,6 +42,19 @@ internal sealed class Handwriting(int seed = 4321)
         return this;
     }
 
+    /// <summary>Ponto pequeno (multiplicação "·"), com o tremor de um clique de mouse.</summary>
+    public Handwriting Dot(double centerX, double centerY)
+    {
+        _clock += 300;
+        double jx = (_random.NextDouble() - 0.5) * 2;
+        double jy = (_random.NextDouble() - 0.5) * 2;
+        _strokes.Add(Stroke.Create(
+            [new InkPoint(centerX - 1 + jx, centerY + jy, _clock), new InkPoint(centerX + 1 + jx, centerY + 1 + jy, _clock + 8), new InkPoint(centerX + jx, centerY + 2 + jy, _clock + 16)],
+            StrokeKind.Formula));
+        Symbols.Add(([_strokes.Count - 1], "·"));
+        return this;
+    }
+
     /// <summary>Rabisco em zigue-zague, fora do repertório.</summary>
     public Handwriting Scribble(double left, double top, double size)
     {

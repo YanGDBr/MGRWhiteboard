@@ -22,7 +22,7 @@ public sealed class RobustnessTests
 
     public RobustnessTests(ITestOutputHelper output) => _output = output;
 
-    public static TheoryData<string> Scenarios => ["algebra", "fraction", "times", "equilibrium"];
+    public static TheoryData<string> Scenarios => ["algebra", "fraction", "dot", "equilibrium"];
 
     [Theory]
     [MemberData(nameof(Scenarios))]
@@ -75,10 +75,10 @@ public sealed class RobustnessTests
             .Write(ShapeClasses.Digit(1), 14, -6, 30, variant: seed)
             .Write(ShapeClasses.HorizontalLine, 0, 10, 40)
             .Write(ShapeClasses.Digit(2), 10, 36, 30), @"\frac{1}{2}"),
-        "times" => (new Handwriting(seed)
+        "dot" => (new Handwriting(seed)
             .Write(ShapeClasses.Digit(2), 0, 0, 30)
-            .Write(ShapeClasses.X, 26, 8, 16)
-            .Write(ShapeClasses.Digit(3), 48, 0, 30), "2×3"),
+            .Dot(36, 15)
+            .Write(ShapeClasses.Digit(3), 48, 0, 30), "2·3"),
         "equilibrium" => (new Handwriting(seed)
             .Write(ShapeClasses.Digit(2), 0, 0, 30)
             .Write(ShapeClasses.HarpoonRight, 28, -6, 32, variant: seed)
