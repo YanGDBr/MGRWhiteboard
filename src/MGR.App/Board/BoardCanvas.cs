@@ -9,6 +9,7 @@ using MGR.Core.Documents;
 using MGR.Core.Expressions;
 using MGR.Core.Geometry;
 using MGR.Core.Ink;
+using MGR.Core.Items;
 using MGR.Recognition;
 using MGR.Rendering;
 
@@ -28,6 +29,13 @@ public sealed class BoardCanvas : Control
     private readonly List<InkPoint> _currentPoints = [];
     private readonly HashSet<StrokeId> _erasing = [];
     private readonly HashSet<StrokeId> _selection = [];
+    private readonly HashSet<ItemId> _selectedItems = [];
+    private readonly HashSet<ItemId> _erasingItems = [];
+    private readonly Dictionary<string, Avalonia.Media.Imaging.Bitmap> _bitmaps = new(StringComparer.Ordinal);
+    private bool _resizing;
+    private Point _resizeAnchor;
+    private double _resizeScale = 1;
+    private Point _lastPointerBoard;
     private readonly List<Point> _lasso = [];
     private bool _lassoing;
     private bool _dragging;
@@ -69,7 +77,10 @@ public sealed class BoardCanvas : Control
         _recognition = recognition;
         _layoutCache.Clear();
         _erasing.Clear();
+        _erasingItems.Clear();
         _selection.Clear();
+        _selectedItems.Clear();
+        _bitmaps.Clear();
         _currentPoints.Clear();
         _drawing = false;
         history.Document.Changed += OnDocumentChanged;
@@ -102,6 +113,21 @@ public sealed class BoardCanvas : Control
 
         using (context.PushTransform(_viewport.Transform))
         {
+            foreach (BoardItem item in document.Items)
+            {
+                if (_selectedItems.Contains(item.Id))
+                {
+                    using (context.PushTransform(PreviewMatrix))
+                    {
+                        DrawItem(context, item, document, AccentBrush);
+                    }
+                }
+                else
+                {
+                    DrawItem(context, item, document, _erasingItems.Contains(item.Id) ? MutedBrush : null);
+                }
+            }
+
             foreach (Stroke stroke in document.Strokes)
             {
                 if (document.ExpressionFor(stroke.Id) is not null)
@@ -111,7 +137,7 @@ public sealed class BoardCanvas : Control
 
                 if (_selection.Contains(stroke.Id))
                 {
-                    using (context.PushTransform(Matrix.CreateTranslation(_dragOffset)))
+                    using (context.PushTransform(PreviewMatrix))
                     {
                         DrawStroke(context, stroke.Points, stroke.Style, AccentBrush);
                     }
@@ -126,7 +152,7 @@ public sealed class BoardCanvas : Control
             {
                 if (expression.Strokes.Overlaps(_selection))
                 {
-                    using (context.PushTransform(Matrix.CreateTranslation(_dragOffset)))
+                    using (context.PushTransform(PreviewMatrix))
                     {
                         DrawExpression(context, expression, AccentBrush);
                     }
@@ -183,10 +209,26 @@ public sealed class BoardCanvas : Control
 
         Point board = _viewport.ToBoard(screen);
         e.Pointer.Capture(this);
+        _lastPointerBoard = board;
+        if (Tool == BoardTool.Text)
+        {
+            TextItem? hit = Document?.Items.OfType<TextItem>().LastOrDefault(t => t.Placement.Inflate(4 / _viewport.Scale).Contains(board.X, board.Y));
+            TextRequested?.Invoke(this, new TextRequestEventArgs(board, hit));
+            e.Handled = true;
+            return;
+        }
+
         if (Tool == BoardTool.Lasso)
         {
             Bounds selected = SelectionBounds();
-            if (_selection.Count > 0 && selected.Inflate(6 / _viewport.Scale).Contains(board.X, board.Y))
+            if (HasSelection && ResizeHandle(selected).Contains(board.X, board.Y))
+            {
+                _resizing = true;
+                _resizeAnchor = new Point(selected.Left, selected.Top);
+                _dragStart = board;
+                _resizeScale = 1;
+            }
+            else if (HasSelection && selected.Inflate(6 / _viewport.Scale).Contains(board.X, board.Y))
             {
                 _dragging = true;
                 _dragStart = board;
@@ -195,6 +237,7 @@ public sealed class BoardCanvas : Control
             else
             {
                 _selection.Clear();
+                _selectedItems.Clear();
                 _lasso.Clear();
                 _lasso.Add(board);
                 _lassoing = true;
@@ -238,9 +281,20 @@ public sealed class BoardCanvas : Control
             return;
         }
 
+        _lastPointerBoard = board;
         if (_dragging)
         {
             _dragOffset = board - _dragStart;
+            InvalidateVisual();
+            return;
+        }
+
+        if (_resizing)
+        {
+            Vector start = _dragStart - _resizeAnchor;
+            Vector now = board - _resizeAnchor;
+            double lengthSquared = (start.X * start.X) + (start.Y * start.Y);
+            _resizeScale = lengthSquared <= double.Epsilon ? 1 : Math.Clamp(((now.X * start.X) + (now.Y * start.Y)) / lengthSquared, 0.1, 10);
             InvalidateVisual();
             return;
         }
@@ -302,10 +356,30 @@ public sealed class BoardCanvas : Control
             _dragging = false;
             Vector offset = _dragOffset;
             _dragOffset = default;
-            _history.Execute(DocumentCommands.TranslateStrokes(_history.Document, _selection, offset.X, offset.Y));
+            _history.Execute(DocumentCommands.TransformSelection(
+                _history.Document, _selection, _selectedItems, Transform2D.Translation(offset.X, offset.Y), "Mover"));
+        }
+        else if (_resizing)
+        {
+            _resizing = false;
+            double scale = _resizeScale;
+            _resizeScale = 1;
+            _history.Execute(DocumentCommands.TransformSelection(
+                _history.Document, _selection, _selectedItems, Transform2D.ScaleAbout(_resizeAnchor.X, _resizeAnchor.Y, scale, scale), "Redimensionar"));
+        }
+        else if (Tool == BoardTool.Eraser && _erasingItems.Count > 0 && _erasing.Count == 0)
+        {
+            _history.Execute(DocumentCommands.EraseSelection(_history.Document, [], _erasingItems));
+            _erasingItems.Clear();
         }
         else if (Tool == BoardTool.Eraser && _erasing.Count > 0)
         {
+            if (_erasingItems.Count > 0)
+            {
+                _history.Execute(DocumentCommands.EraseSelection(_history.Document, [], _erasingItems));
+                _erasingItems.Clear();
+            }
+
             BoardDocument document = _history.Document;
             Bounds area = document.BoundsOf(_erasing);
             HashSet<StrokeId> touchedExpressions = [.. _erasing.Select(document.ExpressionFor).OfType<ConvertedExpression>().SelectMany(x => x.Strokes)];
@@ -333,16 +407,17 @@ public sealed class BoardCanvas : Control
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (_selection.Count > 0 && _history is not null && e.Key is Key.Delete or Key.Back)
+        if (HasSelection && _history is not null && e.Key is Key.Delete or Key.Back)
         {
-            _history.Execute(DocumentCommands.EraseStrokes(_history.Document, _selection));
+            _history.Execute(DocumentCommands.EraseSelection(_history.Document, _selection, _selectedItems));
             _selection.Clear();
+            _selectedItems.Clear();
             InvalidateVisual();
             e.Handled = true;
             return;
         }
 
-        if (e.Key == Key.Escape && _selection.Count > 0)
+        if (e.Key == Key.Escape && HasSelection)
         {
             ClearSelection();
             e.Handled = true;
@@ -391,6 +466,9 @@ public sealed class BoardCanvas : Control
     public void ClearSelection()
     {
         _selection.Clear();
+        _selectedItems.Clear();
+        _resizing = false;
+        _resizeScale = 1;
         _lasso.Clear();
         _lassoing = false;
         _dragging = false;
@@ -401,12 +479,20 @@ public sealed class BoardCanvas : Control
     private Bounds SelectionBounds()
     {
         BoardDocument? document = Document;
-        if (document is null || _selection.Count == 0)
+        if (document is null || !HasSelection)
         {
             return MGR.Core.Geometry.Bounds.Empty;
         }
 
         Bounds area = document.BoundsOf(_selection);
+        foreach (ItemId id in _selectedItems)
+        {
+            if (document.FindItem(id) is { } item)
+            {
+                area = area.Union(item.Bounds);
+            }
+        }
+
         foreach (ConvertedExpression expression in document.Expressions.Where(x => x.Strokes.Overlaps(_selection)))
         {
             (MathLayout layout, _) = LayoutFor(expression);
@@ -432,6 +518,14 @@ public sealed class BoardCanvas : Control
             if (inside >= Math.Max(1, 0.6 * stroke.Points.Length))
             {
                 _selection.Add(stroke.Id);
+            }
+        }
+
+        foreach (BoardItem item in document.Items)
+        {
+            if (IsInsidePolygon(_lasso, item.Bounds.CenterX, item.Bounds.CenterY))
+            {
+                _selectedItems.Add(item.Id);
             }
         }
 
@@ -487,8 +581,151 @@ public sealed class BoardCanvas : Control
         Bounds selected = SelectionBounds();
         if (!selected.IsEmpty)
         {
-            Bounds b = selected.Inflate(6 / _viewport.Scale).Translate(_dragOffset.X, _dragOffset.Y);
-            context.DrawRectangle(null, pen, new Rect(b.Left, b.Top, b.Width, b.Height), 4, 4);
+            using (context.PushTransform(PreviewMatrix))
+            {
+                Bounds b = selected.Inflate(6 / _viewport.Scale);
+                context.DrawRectangle(null, pen, new Rect(b.Left, b.Top, b.Width, b.Height), 4, 4);
+                Bounds handle = ResizeHandle(selected);
+                context.DrawRectangle(AccentBrush, null, new Rect(handle.Left, handle.Top, handle.Width, handle.Height), 2, 2);
+            }
+        }
+    }
+
+    /// <summary>Itens selecionados pelo laço.</summary>
+    internal IReadOnlyCollection<ItemId> SelectedItems => _selectedItems;
+
+    private bool HasSelection => _selection.Count > 0 || _selectedItems.Count > 0;
+
+    /// <summary>Prévia de mover ou redimensionar a seleção, antes de soltar o mouse.</summary>
+    private Matrix PreviewMatrix =>
+        _resizing
+            ? Matrix.CreateTranslation(-_resizeAnchor.X, -_resizeAnchor.Y) * Matrix.CreateScale(_resizeScale, _resizeScale) * Matrix.CreateTranslation(_resizeAnchor.X, _resizeAnchor.Y)
+            : Matrix.CreateTranslation(_dragOffset);
+
+    /// <summary>Alça de redimensionar, no canto inferior direito da seleção.</summary>
+    private Bounds ResizeHandle(Bounds selected)
+    {
+        double size = 10 / _viewport.Scale;
+        Bounds b = selected.Inflate(6 / _viewport.Scale);
+        return new Bounds(b.Right - (size / 2), b.Bottom - (size / 2), b.Right + (size / 2), b.Bottom + (size / 2));
+    }
+
+    /// <summary>Clique da ferramenta de texto: criar texto novo ou editar um existente.</summary>
+    public event EventHandler<TextRequestEventArgs>? TextRequested;
+
+    /// <summary>Último ponto do ponteiro sobre a lousa, em coordenadas da lousa.</summary>
+    internal Point LastPointerBoard => _lastPointerBoard;
+
+    internal double ViewScale => _viewport.Scale;
+
+    internal Point BoardToScreen(Point board) => _viewport.ToScreen(board);
+
+    /// <summary>Área da lousa visível na tela.</summary>
+    internal Bounds VisibleArea
+    {
+        get
+        {
+            Point a = _viewport.ToBoard(new Point(0, 0));
+            Point b = _viewport.ToBoard(new Point(base.Bounds.Width, base.Bounds.Height));
+            return new Bounds(a.X, a.Y, b.X, b.Y);
+        }
+    }
+
+    private void DrawItem(DrawingContext context, BoardItem item, BoardDocument document, IBrush? overrideBrush)
+    {
+        switch (item)
+        {
+            case ImageItem image:
+                if (BitmapFor(image.ImageKey, document) is { } bitmap)
+                {
+                    Bounds p = image.Placement;
+                    context.DrawImage(bitmap, new Rect(p.Left, p.Top, p.Width, p.Height));
+                }
+
+                if (overrideBrush is not null)
+                {
+                    Bounds p = image.Placement;
+                    context.DrawRectangle(null, new Pen(overrideBrush, 2 / _viewport.Scale), new Rect(p.Left, p.Top, p.Width, p.Height));
+                }
+
+                break;
+            case TextItem text:
+                IBrush brush = overrideBrush ?? (text.ColorArgb == StrokeStyle.Default.ColorArgb ? InkBrush : new SolidColorBrush(Color.FromUInt32(text.ColorArgb)));
+                context.DrawText(TextLayout.Format(text.Text, text.FontSize, brush), new Point(text.Placement.Left, text.Placement.Top));
+                break;
+            case ShapeItem shape:
+                DrawShape(context, shape, overrideBrush ?? BrushFor(shape.Style));
+                break;
+        }
+    }
+
+    private static void DrawShape(DrawingContext context, ShapeItem shape, IBrush brush)
+    {
+        var pen = new Pen(brush, shape.Style.Width, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+        var points = shape.Points.Select(p => new Point(p.X, p.Y)).ToList();
+        switch (shape.Kind)
+        {
+            case ShapeKind.Line:
+                context.DrawLine(pen, points[0], points[1]);
+                break;
+            case ShapeKind.Arrow:
+                context.DrawLine(pen, points[0], points[1]);
+                Vector direction = points[1] - points[0];
+                double length = Math.Sqrt((direction.X * direction.X) + (direction.Y * direction.Y));
+                if (length > 0)
+                {
+                    Vector unit = direction / length;
+                    double head = Math.Max(8, 0.15 * length);
+                    var normal = new Vector(-unit.Y, unit.X);
+                    context.DrawLine(pen, points[1], points[1] - (unit * head) + (normal * head * 0.5));
+                    context.DrawLine(pen, points[1], points[1] - (unit * head) - (normal * head * 0.5));
+                }
+
+                break;
+            case ShapeKind.Ellipse:
+                var center = new Point((points[0].X + points[1].X) / 2, (points[0].Y + points[1].Y) / 2);
+                context.DrawEllipse(null, pen, center, Math.Abs(points[1].X - points[0].X) / 2, Math.Abs(points[1].Y - points[0].Y) / 2);
+                break;
+            default:
+                var geometry = new StreamGeometry();
+                using (StreamGeometryContext g = geometry.Open())
+                {
+                    g.BeginFigure(points[0], false);
+                    foreach (Point p in points.Skip(1))
+                    {
+                        g.LineTo(p);
+                    }
+
+                    g.EndFigure(true);
+                }
+
+                context.DrawGeometry(null, pen, geometry);
+                break;
+        }
+    }
+
+    private Avalonia.Media.Imaging.Bitmap? BitmapFor(string key, BoardDocument document)
+    {
+        if (_bitmaps.TryGetValue(key, out Avalonia.Media.Imaging.Bitmap? cached))
+        {
+            return cached;
+        }
+
+        if (!document.Images.TryGetValue(key, out byte[]? content))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var stream = new MemoryStream(content);
+            var bitmap = new Avalonia.Media.Imaging.Bitmap(stream);
+            _bitmaps[key] = bitmap;
+            return bitmap;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or NotSupportedException)
+        {
+            return null;
         }
     }
 
@@ -507,6 +744,11 @@ public sealed class BoardCanvas : Control
 
         double radius = EraserRadius / _viewport.Scale;
         var probe = new Bounds(board.X - radius, board.Y - radius, board.X + radius, board.Y + radius);
+        foreach (BoardItem item in document.ItemsIntersecting(probe))
+        {
+            _erasingItems.Add(item.Id);
+        }
+
         foreach (Stroke stroke in document.StrokesIntersecting(probe))
         {
             ConvertedExpression? expression = document.ExpressionFor(stroke.Id);
@@ -742,4 +984,12 @@ public sealed class SymbolContextEventArgs : EventArgs
     internal BoardCanvas.SymbolTarget? Symbol { get; }
 
     public RecognizedExpression? Suggestion { get; }
+}
+
+/// <summary>Clique da ferramenta de texto: onde foi e qual texto foi atingido (se algum).</summary>
+public sealed class TextRequestEventArgs(Point boardPoint, TextItem? existing) : EventArgs
+{
+    public Point BoardPoint { get; } = boardPoint;
+
+    public TextItem? Existing { get; } = existing;
 }

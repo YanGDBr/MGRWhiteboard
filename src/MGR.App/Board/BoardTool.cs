@@ -14,4 +14,7 @@ public enum BoardTool
 
     /// <summary>Laço: seleciona traços e expressões para mover ou apagar.</summary>
     Lasso,
+
+    /// <summary>Texto digitado: clicar cria uma caixa de texto; clicar num texto o edita.</summary>
+    Text,
 }

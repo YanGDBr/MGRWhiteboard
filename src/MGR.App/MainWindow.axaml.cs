@@ -35,6 +35,7 @@ public partial class MainWindow : Window
         _shapes = _profile.CreateRecognizer(_defaultTemplates);
         UseDocument(new BoardDocument(), path: null);
         SetUpFiles();
+        SetUpItems();
 
         FreePenButton.Click += (_, _) => SelectTool(BoardTool.FreePen);
         FormulaPenButton.Click += (_, _) => SelectTool(BoardTool.FormulaPen);
@@ -77,7 +78,12 @@ public partial class MainWindow : Window
 
     private void OnShortcut(object? sender, KeyEventArgs e)
     {
-        if (HandleFileShortcut(e))
+        if (_textEditor is not null)
+        {
+            return;
+        }
+
+        if (HandleFileShortcut(e) || HandleItemShortcut(e))
         {
             e.Handled = true;
             return;
@@ -123,6 +129,8 @@ public partial class MainWindow : Window
         FormulaPenButton.IsChecked = tool == BoardTool.FormulaPen;
         EraserButton.IsChecked = tool == BoardTool.Eraser;
         LassoButton.IsChecked = tool == BoardTool.Lasso;
+        TextButton.IsChecked = tool == BoardTool.Text;
+        CommitTextEditing();
         if (tool != BoardTool.Lasso)
         {
             Board.ClearSelection();

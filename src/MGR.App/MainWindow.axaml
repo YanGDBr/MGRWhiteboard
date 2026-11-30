@@ -29,6 +29,12 @@
         <ToggleButton x:Name="LassoButton" Padding="6" ToolTip.Tip="{DynamicResource Tool.Lasso}">
           <Path Classes="icon" Data="{StaticResource Icon.Lasso}" />
         </ToggleButton>
+        <ToggleButton x:Name="TextButton" Padding="6" ToolTip.Tip="{DynamicResource Tool.Text}">
+          <Path Classes="icon" Data="{StaticResource Icon.Text}" />
+        </ToggleButton>
+        <Button x:Name="PasteImageButton" Padding="6" ToolTip.Tip="{DynamicResource Action.PasteImage}">
+          <Path Classes="icon" Data="{StaticResource Icon.Image}" />
+        </Button>
         <ToggleButton x:Name="EraserButton" Padding="6" ToolTip.Tip="{DynamicResource Tool.Eraser}">
           <Path Classes="icon" Data="{StaticResource Icon.Eraser}" />
         </ToggleButton>
@@ -63,6 +69,10 @@
             BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
       <TextBlock x:Name="StatusText" Text="{DynamicResource Status.Ready}" FontSize="12" Opacity="0.8" />
     </Border>
-    <board:BoardCanvas x:Name="Board" />
+    <Grid>
+      <board:BoardCanvas x:Name="Board" />
+      <!-- Camada para a caixa de digitação de texto, sobre a lousa. -->
+      <Canvas x:Name="Overlay" />
+    </Grid>
   </DockPanel>
 </Window>

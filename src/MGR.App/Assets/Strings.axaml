@@ -5,6 +5,10 @@
   <sys:String x:Key="Tool.FreePen">Caneta livre (P)</sys:String>
   <sys:String x:Key="Tool.FormulaPen">Caneta de fórmula (F)</sys:String>
   <sys:String x:Key="Tool.Eraser">Borracha (E)</sys:String>
+  <sys:String x:Key="Tool.Text">Texto digitado: clique na lousa para escrever; clique num texto para editar (T)</sys:String>
+  <sys:String x:Key="Action.PasteImage">Colar imagem (Ctrl+V)</sys:String>
+  <sys:String x:Key="Paste.Nothing">Não há imagem na área de transferência.</sys:String>
+  <sys:String x:Key="Paste.Invalid">A imagem copiada não pôde ser lida.</sys:String>
   <sys:String x:Key="Tool.Lasso">Laço: selecionar, mover (arrastar) e apagar (Delete) (L)</sys:String>
   <sys:String x:Key="Action.Undo">Desfazer (Ctrl+Z)</sys:String>
   <sys:String x:Key="Action.Redo">Refazer (Ctrl+Y)</sys:String>
