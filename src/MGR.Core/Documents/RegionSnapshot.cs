@@ -7,32 +7,26 @@ namespace MGR.Core.Documents;
 
 /// <summary>
 /// Fotografia de uma região da lousa tirada antes de uma análise em segundo plano.
-/// Registra os traços de fórmula da área (com versão), as decisões manuais e as expressões
-/// que os envolvem. O resultado da análise só pode ser aplicado se <see cref="IsCurrent"/>
-/// continuar verdadeiro: um traço que entrou, saiu ou mudou, ou uma correção de agrupamento
-/// (inclusive desfeita ou refeita), invalida a fotografia.
+/// Guarda os traços de fórmula da área e as correções manuais que os envolvem, mais a revisão
+/// do documento no momento da captura. O resultado da análise só pode ser aplicado se
+/// <see cref="IsCurrent"/> continuar verdadeiro: qualquer mudança posterior que toque a área
+/// (traço que entra, sai ou muda, conversão, correção de agrupamento) invalida a fotografia,
+/// mesmo que tenha sido desfeita ou refeita em seguida.
 /// </summary>
 public sealed class RegionSnapshot
 {
-    private readonly ImmutableArray<(StrokeId Id, int Version)> _strokeVersions;
-    private readonly ImmutableArray<Guid> _decisionIds;
-    private readonly ImmutableArray<Guid> _expressionIds;
-
-    private RegionSnapshot(
-        Bounds area,
-        ImmutableArray<Stroke> strokes,
-        ImmutableArray<SymbolDecision> decisions,
-        ImmutableArray<Guid> expressionIds)
+    private RegionSnapshot(Bounds area, long revision, ImmutableArray<Stroke> strokes, ImmutableArray<SymbolDecision> decisions)
     {
         Area = area;
+        Revision = revision;
         Strokes = strokes;
         Decisions = decisions;
-        _strokeVersions = [.. strokes.Select(s => (s.Id, s.Version)).OrderBy(v => v.Id.Value)];
-        _decisionIds = [.. decisions.Select(d => d.Id).Order()];
-        _expressionIds = [.. expressionIds.Order()];
     }
 
     public Bounds Area { get; }
+
+    /// <summary>Revisão do documento na captura.</summary>
+    public long Revision { get; }
 
     /// <summary>Traços de fórmula da região, na ordem em que foram desenhados. Imutáveis.</summary>
     public ImmutableArray<Stroke> Strokes { get; }
@@ -44,7 +38,6 @@ public sealed class RegionSnapshot
     {
         ArgumentNullException.ThrowIfNull(document);
         ImmutableArray<Stroke> strokes = [.. document.StrokesIntersecting(area, StrokeKind.Formula)];
-
         ImmutableArray<SymbolDecision> decisions =
         [
             .. strokes
@@ -53,23 +46,13 @@ public sealed class RegionSnapshot
                 .DistinctBy(d => d.Id),
         ];
 
-        ImmutableArray<Guid> expressionIds =
-        [
-            .. strokes
-                .Select(s => document.ExpressionFor(s.Id)?.Id)
-                .OfType<Guid>()
-                .Distinct(),
-        ];
-
-        return new RegionSnapshot(area, strokes, decisions, expressionIds);
+        return new RegionSnapshot(area, document.Revision, strokes, decisions);
     }
 
-    /// <summary>Verdadeiro se a mesma área do documento ainda está exatamente como na captura.</summary>
+    /// <summary>Verdadeiro se nada mudou na área do documento desde a captura.</summary>
     public bool IsCurrent(BoardDocument document)
     {
-        RegionSnapshot now = Capture(document, Area);
-        return now._strokeVersions.SequenceEqual(_strokeVersions)
-            && now._decisionIds.SequenceEqual(_decisionIds)
-            && now._expressionIds.SequenceEqual(_expressionIds);
+        ArgumentNullException.ThrowIfNull(document);
+        return !document.HasChangedSince(Revision, Area);
     }
 }

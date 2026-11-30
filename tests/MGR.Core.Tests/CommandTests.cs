@@ -132,6 +132,39 @@ public sealed class CommandTests
     }
 
     [Fact]
+    public void RecognitionBatchWithSharedStrokeIsRejectedBeforeChangingAnything()
+    {
+        Stroke a = Line(0, 0, 10, 10);
+        _history.Execute(DocumentCommands.AddStroke(a));
+        _history.Execute(DocumentCommands.ApplyRecognition(_document, [Expression("x", a)]));
+        long revision = _document.Revision;
+
+        Assert.Throws<ArgumentException>(() =>
+            _history.Execute(DocumentCommands.ApplyRecognition(_document, [Expression("1", a), Expression("−", a)])));
+
+        Assert.Equal(revision, _document.Revision);
+        Assert.Equal("x", Assert.Single(_document.Expressions).ToString());
+        Assert.Equal("Converter", _history.UndoDescription);
+    }
+
+    [Fact]
+    public void CommandThatFailsMidwayRollsBackWhatItApplied()
+    {
+        Stroke a = Line(0, 0, 10, 10);
+        _history.Execute(DocumentCommands.AddStroke(a));
+        var command = new DocumentCommand(
+            "Teste",
+            [new AddExpressionOperation(Expression("x", a)), new AddExpressionOperation(Expression("y", a))]);
+
+        Assert.Throws<InvalidOperationException>(() => _history.Execute(command));
+
+        Assert.Empty(_document.Expressions);
+        Assert.Equal("Desenhar", _history.UndoDescription);
+        Assert.True(_history.Undo());
+        Assert.Empty(_document.Strokes);
+    }
+
+    [Fact]
     public void EmptyCommandsAreNotRecorded()
     {
         _history.Execute(DocumentCommands.EraseStrokes(_document, []));

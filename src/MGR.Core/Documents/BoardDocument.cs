@@ -25,6 +25,12 @@ public sealed class BoardDocument
     private readonly Dictionary<Guid, ConvertedExpression> _expressions = [];
     private readonly Dictionary<StrokeId, ConvertedExpression> _expressionByStroke = [];
 
+    // Registro de mudanças (revisão e área), para saber se uma região mudou desde uma fotografia,
+    // mesmo que a mudança tenha sido desfeita depois.
+    private const int MaxChangeLog = 50_000;
+    private readonly Queue<(long Revision, Bounds Area)> _changeLog = new();
+    private long _oldestLoggedRevision = 1;
+
     public event EventHandler<DocumentChangedEventArgs>? Changed;
 
     /// <summary>Aumenta a cada mudança; útil para saber se algo mudou desde uma leitura.</summary>
@@ -38,6 +44,20 @@ public sealed class BoardDocument
     public IReadOnlyCollection<ConvertedExpression> Expressions => _expressions.Values;
 
     public Stroke? FindStroke(StrokeId id) => _strokesById.GetValueOrDefault(id);
+
+    /// <summary>
+    /// Verdadeiro se alguma mudança depois de <paramref name="revision"/> tocou a área, inclusive
+    /// mudanças desfeitas ou refeitas em seguida. Mudanças antigas demais contam como alteração.
+    /// </summary>
+    public bool HasChangedSince(long revision, Bounds area)
+    {
+        if (revision < _oldestLoggedRevision - 1)
+        {
+            return true;
+        }
+
+        return _changeLog.Any(c => c.Revision > revision && c.Area.Intersects(area));
+    }
 
     public SymbolDecision? DecisionFor(StrokeId id) => _decisionByStroke.GetValueOrDefault(id);
 
@@ -181,6 +201,12 @@ public sealed class BoardDocument
     private void RaiseChanged(Bounds area)
     {
         Revision++;
+        _changeLog.Enqueue((Revision, area));
+        while (_changeLog.Count > MaxChangeLog)
+        {
+            _oldestLoggedRevision = _changeLog.Dequeue().Revision + 1;
+        }
+
         Changed?.Invoke(this, new DocumentChangedEventArgs(area));
     }
 }

@@ -40,7 +40,16 @@ public static class DocumentCommands
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(expressions);
         var added = expressions.ToList();
-        var touched = added.SelectMany(e => e.Strokes).ToHashSet();
+        var touched = new HashSet<StrokeId>();
+        foreach (StrokeId id in added.SelectMany(e => e.Strokes))
+        {
+            document.RequireStroke(id);
+            if (!touched.Add(id))
+            {
+                throw new ArgumentException($"O traço {id} aparece em mais de uma expressão.", nameof(expressions));
+            }
+        }
+
         var operations = new List<DocumentOperation>();
         operations.AddRange(RemoveExpressionsTouching(document, touched));
         operations.AddRange(added.Select(e => new AddExpressionOperation(e)));

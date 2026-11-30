@@ -82,6 +82,31 @@ public sealed class RegionSnapshotTests
     }
 
     [Fact]
+    public void ChangeUndoneBeforeTheResultArrivesStillInvalidates()
+    {
+        // Mesmo voltando ao estado original, a região passou por uma mudança durante a análise.
+        Stroke secondDash = Line(0, 8, 20, 8);
+        _history.Execute(DocumentCommands.AddStroke(secondDash));
+        var snapshot = RegionSnapshot.Capture(_document, Region);
+
+        _history.Execute(DocumentCommands.MergeStrokes(_document, [_firstDash.Id, secondDash.Id]));
+        _history.Undo();
+
+        Assert.False(snapshot.IsCurrent(_document));
+    }
+
+    [Fact]
+    public void StrokeAddedAndUndoneStillInvalidates()
+    {
+        var snapshot = RegionSnapshot.Capture(_document, Region);
+
+        _history.Execute(DocumentCommands.AddStroke(Line(0, 8, 20, 8)));
+        _history.Undo();
+
+        Assert.False(snapshot.IsCurrent(_document));
+    }
+
+    [Fact]
     public void ChangesOutsideTheRegionKeepItCurrent()
     {
         var snapshot = RegionSnapshot.Capture(_document, Region);

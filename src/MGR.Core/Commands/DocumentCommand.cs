@@ -13,7 +13,11 @@ public interface IDocumentCommand
     void Revert(BoardDocument document);
 }
 
-/// <summary>Comando formado por uma sequência de operações elementares; desfaz na ordem inversa.</summary>
+/// <summary>
+/// Comando formado por uma sequência de operações elementares; desfaz na ordem inversa.
+/// É atômico: se uma operação falhar, as já aplicadas são revertidas e o documento volta
+/// ao estado anterior antes de a exceção seguir adiante.
+/// </summary>
 public sealed class DocumentCommand : IDocumentCommand
 {
     private readonly IReadOnlyList<DocumentOperation> _operations;
@@ -32,18 +36,44 @@ public sealed class DocumentCommand : IDocumentCommand
     public void Apply(BoardDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
-        foreach (DocumentOperation operation in _operations)
+        int applied = 0;
+        try
         {
-            operation.Apply(document);
+            for (; applied < _operations.Count; applied++)
+            {
+                _operations[applied].Apply(document);
+            }
+        }
+        catch
+        {
+            for (int i = applied - 1; i >= 0; i--)
+            {
+                _operations[i].Revert(document);
+            }
+
+            throw;
         }
     }
 
     public void Revert(BoardDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
-        for (int i = _operations.Count - 1; i >= 0; i--)
+        int reverted = _operations.Count;
+        try
         {
-            _operations[i].Revert(document);
+            for (; reverted > 0; reverted--)
+            {
+                _operations[reverted - 1].Revert(document);
+            }
+        }
+        catch
+        {
+            for (int i = reverted; i < _operations.Count; i++)
+            {
+                _operations[i].Apply(document);
+            }
+
+            throw;
         }
     }
 }
