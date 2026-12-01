@@ -12,9 +12,9 @@ using MGR.Recognition.Shapes;
 namespace MGR.App;
 
 /// <summary>
-/// "Minha caligrafia": a pessoa escolhe um símbolo, desenha exemplos, vê na hora como seriam
-/// lidos (e se conflitam com outro símbolo) e testa uma escrita nova com e sem o perfil.
-/// Cada alteração é salva imediatamente no perfil local.
+/// "Minha caligrafia": a pessoa escolhe um símbolo na grade (agrupada por categoria, com o número de
+/// exemplos de cada um), desenha exemplos, vê na hora como seriam lidos (e se conflitam com outro
+/// símbolo) e testa uma escrita nova com e sem o perfil. Cada alteração é salva imediatamente.
 /// </summary>
 public partial class HandwritingWindow : Window
 {
@@ -50,6 +50,18 @@ public partial class HandwritingWindow : Window
         .. OtherSymbols,
     ];
 
+    /// <summary>Categorias da grade, na ordem em que aparecem.</summary>
+    private static readonly (string Key, Func<string, bool> Belongs)[] Groups =
+    [
+        ("Profile.Group.Digits", s => ShapeClasses.IsDigit(s)),
+        ("Profile.Group.Lowercase", s => s is [>= 'a' and <= 'z']),
+        ("Profile.Group.Operators", s => !ShapeClasses.IsDigit(s) && s is not [>= 'a' and <= 'z'] && s is not [>= 'A' and <= 'Z'] && s is not [>= '\u0370' and <= '\u03FF']),
+        ("Profile.Group.Uppercase", s => s is [>= 'A' and <= 'Z']),
+        ("Profile.Group.Greek", s => s is [>= '\u0370' and <= '\u03FF']),
+    ];
+
+    private readonly Dictionary<string, (Button Tile, TextBlock Badge)> _tiles = new(StringComparer.Ordinal);
+    private string _selectedShape = ShapeClasses.X;
     private readonly IReadOnlyList<ShapeTemplate> _defaults;
     private readonly NeuralShapeClassifier? _neural = NeuralShapeClassifier.CreateDefault();
     private readonly ISymbolClassifier _defaultRecognizer;
@@ -77,8 +89,7 @@ public partial class HandwritingWindow : Window
         _defaultRecognizer = (ISymbolClassifier?)_neural ?? new ShapeRecognizer(defaults);
         _profileRecognizer = CreateProfileRecognizer(profile);
 
-        ShapeList.ItemsSource = Repertoire.Select(Label).ToList();
-        ShapeList.SelectionChanged += (_, _) => ShowShape();
+        BuildTiles();
         TeachPad.StrokesChanged += (_, _) => CheckSample();
         TestPad.StrokesChanged += (_, _) => RunTest();
         ClearTeachButton.Click += (_, _) => TeachPad.Clear();
@@ -103,7 +114,7 @@ public partial class HandwritingWindow : Window
     internal void Teach(string? symbol, IReadOnlyList<IReadOnlyList<InkPoint>>? strokes)
     {
         string? entry = symbol is null ? null : RepertoireEntryFor(symbol);
-        ShapeList.SelectedIndex = Math.Max(0, Array.IndexOf(Repertoire, entry ?? ShapeClasses.X));
+        SelectShape(entry ?? ShapeClasses.X);
         if (entry is not null && strokes is not null)
         {
             TeachPad.SetStrokes(strokes);
@@ -118,15 +129,74 @@ public partial class HandwritingWindow : Window
     {
         _profile = profile ?? throw new ArgumentNullException(nameof(profile));
         _profileRecognizer = CreateProfileRecognizer(profile);
-        Instruction.Text = Format("Profile.Instruction", Short(SelectedShape), _profile.CountFor(SelectedShape));
-        RefreshSamples();
+        ShowCounts();
         RunTest();
     }
 
     /// <summary>Disparado a cada exemplo salvo ou apagado, com o perfil novo já gravado em disco.</summary>
     public event EventHandler<HandwritingProfile>? ProfileChanged;
 
-    private string SelectedShape => Repertoire[Math.Max(0, ShapeList.SelectedIndex)];
+    private string SelectedShape => _selectedShape;
+
+    /// <summary>Monta a grade de símbolos: um título por categoria e um botão por símbolo, com o número de exemplos.</summary>
+    private void BuildTiles()
+    {
+        foreach ((string key, Func<string, bool> belongs) in Groups)
+        {
+            var tiles = new WrapPanel();
+            foreach (string shape in Repertoire.Where(belongs))
+            {
+                var badge = new TextBlock { Classes = { "badge" } };
+                var tile = new Button
+                {
+                    Classes = { "symbolTile" },
+                    Content = new Grid
+                    {
+                        Children =
+                        {
+                            new TextBlock { Text = Short(shape), FontSize = 18, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+                            badge,
+                        },
+                    },
+                };
+                ToolTip.SetTip(tile, Label(shape));
+                tile.Click += (_, _) => SelectShape(shape);
+                tiles.Children.Add(tile);
+                _tiles[shape] = (tile, badge);
+            }
+
+            SymbolGroups.Children.Add(new StackPanel
+            {
+                Spacing = 6,
+                Children = { new TextBlock { Text = Text(key), Classes = { "hint" } }, tiles },
+            });
+        }
+    }
+
+    private void SelectShape(string shape)
+    {
+        _selectedShape = shape;
+        foreach ((string key, (Button tile, _)) in _tiles)
+        {
+            tile.Classes.Set("selected", key == shape);
+        }
+
+        ShowShape();
+    }
+
+    /// <summary>Número de exemplos de cada símbolo na grade e do símbolo escolhido no cabeçalho.</summary>
+    private void ShowCounts()
+    {
+        foreach ((string shape, (_, TextBlock badge)) in _tiles)
+        {
+            int count = _profile.CountFor(shape);
+            badge.Text = count.ToString(CultureInfo.CurrentCulture);
+            badge.IsVisible = count > 0;
+        }
+
+        Instruction.Text = Format("Profile.Instruction", Short(SelectedShape), _profile.CountFor(SelectedShape));
+        RefreshSamples();
+    }
 
     private static string Text(string key) =>
         Avalonia.Application.Current?.FindResource(key) as string ?? key;
@@ -146,9 +216,10 @@ public partial class HandwritingWindow : Window
 
     private void ShowShape()
     {
-        Instruction.Text = Format("Profile.Instruction", Short(SelectedShape), _profile.CountFor(SelectedShape));
+        SelectedGlyph.Text = Short(SelectedShape);
+        SelectedName.Text = Label(SelectedShape);
         TeachPad.Clear();
-        RefreshSamples();
+        ShowCounts();
     }
 
     private void CheckSample()
@@ -204,8 +275,7 @@ public partial class HandwritingWindow : Window
         HandwritingProfileStore.Save(profile, _profilePath);
         _profile = profile;
         _profileRecognizer = CreateProfileRecognizer(profile);
-        Instruction.Text = Format("Profile.Instruction", Short(SelectedShape), _profile.CountFor(SelectedShape));
-        RefreshSamples();
+        ShowCounts();
         RunTest();
         ProfileChanged?.Invoke(this, profile);
     }
@@ -213,6 +283,7 @@ public partial class HandwritingWindow : Window
     private void RefreshSamples()
     {
         SamplesPanel.Children.Clear();
+        NoSamplesText.IsVisible = _profile.CountFor(SelectedShape) == 0;
         foreach (PersonalSample sample in _profile.SamplesFor(SelectedShape))
         {
             var thumbnail = new InkPad { IsReadOnly = true, Width = 84, Height = 84 };
@@ -231,11 +302,7 @@ public partial class HandwritingWindow : Window
             }
             delete.Click += (_, _) => UpdateProfile(_profile.Remove(sample.Id));
 
-            SamplesPanel.Children.Add(new Grid
-            {
-                Margin = new Avalonia.Thickness(0, 0, 8, 8),
-                Children = { thumbnail, delete },
-            });
+            SamplesPanel.Children.Add(new Grid { Children = { thumbnail, delete } });
         }
     }
 }

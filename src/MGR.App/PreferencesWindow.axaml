@@ -3,41 +3,50 @@
         x:Class="MGR.App.PreferencesWindow"
         Title="{DynamicResource Prefs.Title}"
         Icon="avares://MGRWhiteboard/Assets/mgrwhiteboard.ico"
-        Width="560" Height="640"
+        Width="560" Height="680"
+        Background="{DynamicResource Page.Background}"
         WindowStartupLocation="CenterOwner">
   <ScrollViewer>
-    <StackPanel Margin="24" Spacing="16">
-      <TextBlock Text="{DynamicResource Prefs.Appearance}" FontSize="17" FontWeight="SemiBold" />
+    <StackPanel Margin="16" Spacing="16">
+      <Border Classes="card" Padding="18,14">
+        <StackPanel Spacing="14">
+          <TextBlock Text="{DynamicResource Prefs.Appearance}" Classes="cardTitle" FontSize="15" />
 
-      <StackPanel Spacing="6">
-        <TextBlock Text="{DynamicResource Prefs.Theme}" />
-        <ComboBox x:Name="ThemeBox" HorizontalAlignment="Stretch" />
-      </StackPanel>
+          <StackPanel Spacing="6">
+            <TextBlock Text="{DynamicResource Prefs.Theme}" />
+            <ComboBox x:Name="ThemeBox" HorizontalAlignment="Stretch" />
+          </StackPanel>
 
-      <StackPanel Spacing="6">
-        <TextBlock Text="{DynamicResource Prefs.LetterStyle}" />
-        <ComboBox x:Name="LetterStyleBox" HorizontalAlignment="Stretch" />
-        <Border Padding="14,10" CornerRadius="6" BorderThickness="1"
-                BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
-          <TextBlock x:Name="LetterPreview" FontFamily="avares://MGRWhiteboard/Assets/Fonts#STIX Two Math" FontSize="26" />
-        </Border>
-        <TextBlock Text="{DynamicResource Prefs.LetterStyleHint}" Opacity="0.7" TextWrapping="Wrap" FontSize="12" />
-      </StackPanel>
+          <StackPanel Spacing="6">
+            <TextBlock Text="{DynamicResource Prefs.LetterStyle}" />
+            <ComboBox x:Name="LetterStyleBox" HorizontalAlignment="Stretch" />
+            <Border Padding="14,10" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Floating.Border}"
+                    Background="{DynamicResource Page.Background}">
+              <TextBlock x:Name="LetterPreview" FontFamily="avares://MGRWhiteboard/Assets/Fonts#STIX Two Math" FontSize="26" />
+            </Border>
+            <TextBlock Text="{DynamicResource Prefs.LetterStyleHint}" Classes="hint" TextWrapping="Wrap" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
 
-      <TextBlock Text="{DynamicResource Prefs.Recognition}" FontSize="17" FontWeight="SemiBold" Margin="0,8,0,0" />
+      <Border Classes="card" Padding="18,14">
+        <StackPanel Spacing="14">
+          <TextBlock Text="{DynamicResource Prefs.Recognition}" Classes="cardTitle" FontSize="15" />
 
-      <StackPanel Spacing="6">
-        <TextBlock Text="{DynamicResource Prefs.Conversion}" />
-        <ComboBox x:Name="ConversionBox" HorizontalAlignment="Stretch" />
-      </StackPanel>
+          <StackPanel Spacing="6">
+            <TextBlock Text="{DynamicResource Prefs.Conversion}" />
+            <ComboBox x:Name="ConversionBox" HorizontalAlignment="Stretch" />
+          </StackPanel>
 
-      <StackPanel Spacing="6">
-        <TextBlock x:Name="DelayLabel" />
-        <Slider x:Name="DelaySlider" Minimum="0.5" Maximum="4" TickFrequency="0.25" IsSnapToTickEnabled="True" />
-      </StackPanel>
+          <StackPanel Spacing="6">
+            <TextBlock x:Name="DelayLabel" />
+            <Slider x:Name="DelaySlider" Minimum="0.5" Maximum="4" TickFrequency="0.25" IsSnapToTickEnabled="True" />
+          </StackPanel>
 
-      <CheckBox x:Name="ProfileCheck" Content="{DynamicResource Prefs.UseProfile}" />
-      <CheckBox x:Name="LearnCheck" Content="{DynamicResource Prefs.Learn}" />
+          <CheckBox x:Name="ProfileCheck" Content="{DynamicResource Prefs.UseProfile}" />
+          <CheckBox x:Name="LearnCheck" Content="{DynamicResource Prefs.Learn}" />
+        </StackPanel>
+      </Border>
     </StackPanel>
   </ScrollViewer>
 </Window>

@@ -4,40 +4,77 @@
         x:Class="MGR.App.HandwritingWindow"
         Title="{DynamicResource Profile.Title}"
         Icon="avares://MGRWhiteboard/Assets/mgrwhiteboard.ico"
-        Width="980" Height="680"
+        Width="1100" Height="740"
+        Background="{DynamicResource Page.Background}"
         WindowStartupLocation="CenterOwner">
-  <Grid ColumnDefinitions="260,*" Margin="16">
-    <DockPanel Grid.Column="0" Margin="0,0,16,0">
-      <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Profile.Symbols}" FontWeight="SemiBold" Margin="0,0,0,8" />
-      <ListBox x:Name="ShapeList" />
-    </DockPanel>
+  <!--
+    "Minha caligrafia" no visual do redesign: à esquerda, os símbolos em grade, por categoria, cada um
+    com o número de exemplos salvos; à direita, o símbolo escolhido, as áreas de ensinar e de testar e
+    os exemplos salvos, em cartões.
+  -->
+  <Grid ColumnDefinitions="330,*" Margin="16">
+    <Border Grid.Column="0" Classes="card" Margin="0,0,16,0" Padding="14,12">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Profile.Symbols}" Classes="cardTitle" />
+        <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Profile.SymbolsHint}" Classes="hint" TextWrapping="Wrap"
+                   Margin="0,2,0,10" />
+        <ScrollViewer>
+          <StackPanel x:Name="SymbolGroups" Spacing="14" />
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
 
     <DockPanel Grid.Column="1">
-      <TextBlock x:Name="Instruction" DockPanel.Dock="Top" FontSize="15" TextWrapping="Wrap" Margin="0,0,0,12" />
-
-      <StackPanel DockPanel.Dock="Bottom" Spacing="8">
-        <TextBlock Text="{DynamicResource Profile.Saved}" FontWeight="SemiBold" />
-        <WrapPanel x:Name="SamplesPanel" />
-      </StackPanel>
-
-      <Grid ColumnDefinitions="*,16,*" Margin="0,0,0,16">
-        <StackPanel Grid.Column="0" Spacing="8">
-          <TextBlock Text="{DynamicResource Profile.Teach}" FontWeight="SemiBold" />
-          <board:InkPad x:Name="TeachPad" Height="240" />
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button x:Name="ClearTeachButton" Content="{DynamicResource Profile.Clear}" />
-            <Button x:Name="SaveButton" Content="{DynamicResource Profile.SaveSample}" Classes="accent" />
+      <Border DockPanel.Dock="Top" Classes="card" Padding="16" Margin="0,0,0,16">
+        <DockPanel>
+          <Border DockPanel.Dock="Left" Width="64" Height="64" CornerRadius="12" Margin="0,0,16,0"
+                  Background="{DynamicResource Tool.Checked}">
+            <TextBlock x:Name="SelectedGlyph" FontSize="32" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Foreground="{DynamicResource Accent}" />
+          </Border>
+          <StackPanel VerticalAlignment="Center" Spacing="4">
+            <TextBlock x:Name="SelectedName" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock x:Name="Instruction" Classes="hint" FontSize="13" TextWrapping="Wrap" />
           </StackPanel>
-          <TextBlock x:Name="CheckText" TextWrapping="Wrap" />
-          <TextBlock x:Name="ConflictText" TextWrapping="Wrap" Foreground="#C77A12" />
-        </StackPanel>
+        </DockPanel>
+      </Border>
 
-        <StackPanel Grid.Column="2" Spacing="8">
-          <TextBlock Text="{DynamicResource Profile.Test}" FontWeight="SemiBold" />
-          <board:InkPad x:Name="TestPad" Height="240" />
-          <Button x:Name="ClearTestButton" Content="{DynamicResource Profile.Clear}" />
-          <TextBlock x:Name="TestText" TextWrapping="Wrap" />
+      <Border DockPanel.Dock="Bottom" Classes="card" Padding="16,12" Margin="0,16,0,0">
+        <StackPanel Spacing="8">
+          <TextBlock Text="{DynamicResource Profile.Saved}" Classes="cardTitle" />
+          <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+            <StackPanel x:Name="SamplesPanel" Orientation="Horizontal" Spacing="8" />
+          </ScrollViewer>
+          <TextBlock x:Name="NoSamplesText" Text="{DynamicResource Profile.NoSamples}" Classes="hint" />
         </StackPanel>
+      </Border>
+
+      <Grid ColumnDefinitions="*,16,*">
+        <Border Grid.Column="0" Classes="card" Padding="16">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Profile.Teach}" Classes="cardTitle" Margin="0,0,0,8" />
+            <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,10,0,0">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button x:Name="SaveButton" Content="{DynamicResource Profile.SaveSample}" Classes="accent" />
+                <Button x:Name="ClearTeachButton" Content="{DynamicResource Profile.Clear}" />
+              </StackPanel>
+              <TextBlock x:Name="CheckText" TextWrapping="Wrap" />
+              <TextBlock x:Name="ConflictText" TextWrapping="Wrap" Foreground="#C77A12" />
+            </StackPanel>
+            <board:InkPad x:Name="TeachPad" />
+          </DockPanel>
+        </Border>
+
+        <Border Grid.Column="2" Classes="card" Padding="16">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Profile.Test}" Classes="cardTitle" Margin="0,0,0,8" />
+            <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,10,0,0">
+              <Button x:Name="ClearTestButton" Content="{DynamicResource Profile.Clear}" />
+              <TextBlock x:Name="TestText" TextWrapping="Wrap" />
+            </StackPanel>
+            <board:InkPad x:Name="TestPad" />
+          </DockPanel>
+        </Border>
       </Grid>
     </DockPanel>
   </Grid>

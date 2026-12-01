@@ -61,13 +61,13 @@ public sealed class VisualTests
         HeadlessApp.Session.Dispatch(
             () =>
             {
-                var window = new PreferencesWindow(new MGR.App.Settings.AppSettings { LetterStyle = MGR.Rendering.GlyphStyle.Script }) { Width = 560, Height = 640 };
+                var window = new PreferencesWindow(new MGR.App.Settings.AppSettings { LetterStyle = MGR.Rendering.GlyphStyle.Script }) { Width = 560, Height = 680 };
                 window.Show();
                 window.UpdateLayout();
                 Dispatcher.UIThread.RunJobs();
                 string image = Path.Combine(AppContext.BaseDirectory, "artifacts", "preferences-window.png");
                 Directory.CreateDirectory(Path.GetDirectoryName(image)!);
-                using var bitmap = new RenderTargetBitmap(new PixelSize(560, 640));
+                using var bitmap = new RenderTargetBitmap(new PixelSize(560, 680));
                 bitmap.Render(window);
                 bitmap.Save(image, PngBitmapEncoderOptions.Default);
                 _output.WriteLine(image);
@@ -83,7 +83,7 @@ public sealed class VisualTests
             {
                 string path = Path.Combine(Path.GetTempPath(), $"mgr-visual-profile-{Guid.NewGuid():N}.json");
                 HandwritingProfile profile = HandwritingProfile.Empty;
-                var window = new HandwritingWindow(profile, path, DefaultTemplates.Create()) { Width = 980, Height = 680 };
+                var window = new HandwritingWindow(profile, path, DefaultTemplates.Create()) { Width = 1100, Height = 740 };
                 window.Show();
                 window.UpdateLayout();
                 Point origin = window.TeachPad.TranslatePoint(new Point(0, 0), window) ?? default;
@@ -104,7 +104,7 @@ public sealed class VisualTests
                 Dispatcher.UIThread.RunJobs();
                 string image = Path.Combine(AppContext.BaseDirectory, "artifacts", "handwriting-window.png");
                 Directory.CreateDirectory(Path.GetDirectoryName(image)!);
-                using var bitmap = new RenderTargetBitmap(new PixelSize(980, 680));
+                using var bitmap = new RenderTargetBitmap(new PixelSize(1100, 740));
                 bitmap.Render(window);
                 bitmap.Save(image, PngBitmapEncoderOptions.Default);
                 _output.WriteLine(image);
