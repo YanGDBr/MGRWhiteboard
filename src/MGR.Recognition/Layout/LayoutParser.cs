@@ -22,6 +22,9 @@ public static class LayoutParser
     /// <summary>Quanto um candidato alternativo pode ficar acima do primeiro e ainda ser considerado.</summary>
     private const double AlternativeRatio = 1.5;
 
+    /// <summary>Índice apoiado na linha de base: no máximo esta fração da altura da letra base.</summary>
+    private const double SmallSubscriptRatio = 0.5;
+
     /// <summary>Com o modelo neural: probabilidade mínima de "−" para um traço reto poder ser barra de fração.</summary>
     private const double MinBarProbability = 0.05;
 
@@ -41,6 +44,7 @@ public static class LayoutParser
         units = ExtractFractions(units);
         units = CombinePairs(units);
         List<RowItem> items = AssignScripts(units);
+        ChooseCaseBySize(items);
 
         var children = new List<MathNode>(items.Count);
         for (int i = 0; i < items.Count; i++)
@@ -167,10 +171,14 @@ public static class LayoutParser
         }
 
         // Índice desce abaixo da linha de base; uma letra minúscula ao lado de um algarismo
-        // (o "x" de "2x") é mais baixa, mas fica apoiada na mesma linha.
+        // (o "x" de "2x") é mais baixa, mas fica apoiada na mesma linha. Depois de uma letra, um índice
+        // bem menor que ela também vale apoiado na linha (o "m" de "Vm", o "0" de "V0"); depois de um
+        // algarismo, não: "2x" é coeficiente.
+        bool descends = u.Bottom > b.Bottom + (0.15 * b.Height);
+        bool smallOnBaseline = !baseUnit.IsNumberLike && u.Height <= SmallSubscriptRatio * b.Height;
         if ((thin || u.Height <= 0.75 * b.Height)
             && u.CenterY > b.Bottom - (0.3 * b.Height) && u.Top > b.CenterY - (0.15 * b.Height)
-            && u.Bottom > b.Bottom + (0.15 * b.Height))
+            && (descends || smallOnBaseline))
         {
             return false;
         }
@@ -192,12 +200,69 @@ public static class LayoutParser
             item.Subscripts.Count > 0 ? ParseRow(item.Subscripts) : null);
     }
 
+    /// <summary>
+    /// Letras que só diferem da maiúscula pelo tamanho (c, k, p, s, u, v, w, z) chegam do modelo como
+    /// minúsculas. A maiúscula é escolhida comparando a altura com a dos vizinhos da mesma linha: altura
+    /// de algarismo ou maiúscula, ou bem maior que outras minúsculas, ou bem maior que o próprio índice
+    /// ("Vm", "V0"). Sem referência, fica a minúscula.
+    /// </summary>
+    private static void ChooseCaseBySize(List<RowItem> items)
+    {
+        foreach (RowItem item in items)
+        {
+            Unit unit = item.Unit;
+            if (unit.ForcedLabel is not null || unit.Node is not null || unit.Shape is not { Length: 1 } shape
+                || !CaseBySizeLetters.Contains(shape[0]) || unit.Candidates.IsEmpty || !unit.Candidates[0].HasProbability)
+            {
+                continue;
+            }
+
+            double height = unit.Bounds.Height;
+            double[] tall = [.. items.Where(o => o != item && IsTallReference(o.Unit)).Select(o => o.Unit.Bounds.Height)];
+            double[] small = [.. items.Where(o => o != item && IsSmallReference(o.Unit)).Select(o => o.Unit.Bounds.Height)];
+            double[] scripts = [.. item.Subscripts.Concat(item.Superscripts).Select(s => s.Bounds.Height)];
+            bool upper = tall.Length > 0 ? height >= UppercaseOfTall * Median(tall)
+                : small.Length > 0 ? height >= UppercaseOfSmall * Median(small)
+                : scripts.Length > 0 && height >= UppercaseOfScript * scripts.Max();
+            if (upper)
+            {
+                item.Value = shape.ToUpperInvariant();
+            }
+        }
+    }
+
+    // Letras que só diferem da maiúscula pelo tamanho (o "x" fica sempre minúsculo: é a variável).
+    private static readonly HashSet<char> CaseBySizeLetters = ['c', 'k', 'p', 's', 'u', 'v', 'w', 'z'];
+
+    // Algarismos, maiúsculas e minúsculas com haste: altura de maiúscula. O Δ fica de fora (é escrito pequeno).
+    private static bool IsTallReference(Unit unit) => unit.Node is null && (unit.ForcedLabel ?? unit.Shape) is { Length: 1 } s
+        && (char.IsAsciiDigit(s[0]) || char.IsAsciiLetterUpper(s[0]) || "bdfhlt".Contains(s[0]));
+
+    // Minúsculas sem haste nem perna: altura de x.
+    private static bool IsSmallReference(Unit unit) => unit.Node is null && (unit.ForcedLabel ?? unit.Shape) is { Length: 1 } s
+        && "acemnorsuvwxz".Contains(s[0]);
+
+    private const double UppercaseOfTall = 0.88;
+    private const double UppercaseOfSmall = 1.45;
+    private const double UppercaseOfScript = 2.0;
+
+    private static double Median(double[] values)
+    {
+        Array.Sort(values);
+        return values[values.Length / 2];
+    }
+
     private static SymbolNode SymbolFor(RowItem item, RowItem? previous, RowItem? next)
     {
         Unit unit = item.Unit;
         if (unit.ForcedLabel is { } label)
         {
             return new SymbolNode(label, RoleOf(label), unit.Strokes);
+        }
+
+        if (item.Value is { } cased)
+        {
+            return new SymbolNode(cased, RoleOf(cased), unit.Strokes);
         }
 
         (string value, SymbolRole role) = unit.Shape switch
@@ -363,6 +428,9 @@ public static class LayoutParser
         public List<Unit> Superscripts { get; } = [];
 
         public List<Unit> Subscripts { get; } = [];
+
+        /// <summary>Leitura escolhida pela análise da linha (maiúscula pelo tamanho), no lugar da do símbolo.</summary>
+        public string? Value { get; set; }
     }
 
     private sealed class Unit

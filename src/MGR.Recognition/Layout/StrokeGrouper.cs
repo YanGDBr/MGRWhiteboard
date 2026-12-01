@@ -313,6 +313,68 @@ public sealed class StrokeGrouper
         return best;
     }
 
+    /// <summary>
+    /// Os traços se cruzam num ponto longe das pontas dos dois (entre 8% e 92% do comprimento de cada um).
+    /// </summary>
+    internal static bool CrossThroughMiddle(Stroke a, Stroke b)
+    {
+        if (!a.Bounds.Intersects(b.Bounds))
+        {
+            return false;
+        }
+
+        double[] alongA = CumulativeLengths(a.Points);
+        double[] alongB = CumulativeLengths(b.Points);
+        for (int i = 1; i < a.Points.Length; i++)
+        {
+            for (int j = 1; j < b.Points.Length; j++)
+            {
+                if (IntersectionParameters(a.Points[i - 1], a.Points[i], b.Points[j - 1], b.Points[j]) is { } t
+                    && Inside(alongA, i, t.OnFirst) && Inside(alongB, j, t.OnSecond))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+
+        static bool Inside(double[] along, int segment, double t)
+        {
+            double total = along[^1];
+            double position = along[segment - 1] + (t * (along[segment] - along[segment - 1]));
+            return total > 0 && position >= MiddleMargin * total && position <= (1 - MiddleMargin) * total;
+        }
+    }
+
+    private const double MiddleMargin = 0.08;
+
+    private static double[] CumulativeLengths(ImmutableArray<InkPoint> points)
+    {
+        var along = new double[points.Length];
+        for (int i = 1; i < points.Length; i++)
+        {
+            along[i] = along[i - 1] + Math.Sqrt(SquaredDistance(points[i - 1].X, points[i - 1].Y, points[i].X, points[i].Y));
+        }
+
+        return along;
+    }
+
+    /// <summary>Posição do cruzamento em cada segmento (0 a 1), ou nulo se não se cruzam (paralelos não contam).</summary>
+    private static (double OnFirst, double OnSecond)? IntersectionParameters(InkPoint a, InkPoint b, InkPoint c, InkPoint d)
+    {
+        double rx = b.X - a.X, ry = b.Y - a.Y, sx = d.X - c.X, sy = d.Y - c.Y;
+        double denominator = (rx * sy) - (ry * sx);
+        if (Math.Abs(denominator) < 1e-12)
+        {
+            return null;
+        }
+
+        double t = (((c.X - a.X) * sy) - ((c.Y - a.Y) * sx)) / denominator;
+        double u = (((c.X - a.X) * ry) - ((c.Y - a.Y) * rx)) / denominator;
+        return t is >= 0 and <= 1 && u is >= 0 and <= 1 ? (t, u) : null;
+    }
+
     private static bool SegmentsIntersect(InkPoint a, InkPoint b, InkPoint c, InkPoint d)
     {
         // A sobreposição das projeções também distingue segmentos colineares separados.
@@ -345,12 +407,15 @@ public sealed class StrokeGrouper
         bool allCross = members.Length >= 2 && members.All(a => members.Any(b => !ReferenceEquals(a, b) && Cross(a, b)));
         if (!hypothesis.Candidates.IsEmpty && hypothesis.Candidates[0].HasProbability)
         {
+            // Com o modelo neural, só vale o cruzamento pelo meio dos traços (x, +, 7 cortado, t): dois
+            // traços que só se encostam pela ponta ("1" e "−") não ganham o desconto.
+            allCross = members.Length >= 2 && members.All(a => members.Any(b => !ReferenceEquals(a, b) && CrossThroughMiddle(a, b)));
             // Modelo neural: −log da melhor leitura que não é lixo. Um grupo que junta símbolos diferentes
             // tende a ser lido como lixo e fica caro. Partes soltas de um símbolo cruzado ("+" em "−" e "1",
             // "7" cortado em "1" e "−") podem ter leituras boas sozinhas; o desconto por cruzamento evita isso.
             double best = hypothesis.Candidates.Where(c => !c.IsJunk).Select(c => c.Probability).DefaultIfEmpty(0).Max();
             double neural = -Math.Log(Math.Max(best, 1e-6)) + _options.NeuralSymbolPenalty;
-            return allCross && best >= _options.NeuralCrossingMinProbability ? neural - _options.NeuralCrossingBonus : neural;
+            return allCross ? neural - _options.NeuralCrossingBonus : neural;
         }
 
         // Leituras muito ruins custam o mesmo que o limite, para não decidirem o agrupamento sozinhas.

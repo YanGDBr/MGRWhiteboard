@@ -171,6 +171,18 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
+    /// Leitura vizinha que o modelo não separa: "x" e "×", e a outra caixa de uma letra (a caixa vem do
+    /// tamanho, que pode enganar).
+    /// </summary>
+    private static string OtherCase(string text) => text switch
+    {
+        "x" => "×",
+        "×" => "x",
+        [char c] when char.IsLetter(c) => (char.IsUpper(c) ? char.ToLowerInvariant(c) : char.ToUpperInvariant(c)).ToString(),
+        _ => text,
+    };
+
+    /// <summary>
     /// Classificador de símbolos: o modelo neural com os exemplos pessoais; se o modelo não carregar,
     /// o $Q com os exemplos padrão e os pessoais.
     /// </summary>
@@ -233,7 +245,7 @@ public partial class MainWindow : Window
             IEnumerable<string> readings = ink.Count == 0 ? [] : _shapes.ClassifyBatch([ink])[0]
                 .Where(c => !c.IsJunk)
                 .SelectMany(c => c.HasProbability ? [c.ShapeClass] : ShapeMeanings.For(c.ShapeClass))
-                .Prepend(symbol.Text == "x" ? "×" : symbol.Text == "×" ? "x" : symbol.Text)
+                .Prepend(OtherCase(symbol.Text))
                 .Where(m => m != symbol.Text && m != "—")
                 .Distinct()
                 .Take(5);

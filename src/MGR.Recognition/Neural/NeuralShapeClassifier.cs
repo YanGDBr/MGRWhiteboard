@@ -57,18 +57,33 @@ public sealed class NeuralShapeClassifier : ISymbolClassifier
     ]);
 
     /// <summary>
-    /// Leituras que o app ainda não separa sem o contexto da expressão, somadas à leitura mais comum na
-    /// matemática: maiúsculas que só diferem da minúscula pelo tamanho, o "×" desenhado (a multiplicação
-    /// é o ponto) e os traços que quase sempre são algarismos.
+    /// Leituras que são o mesmo símbolo para o app: o "×" desenhado (a multiplicação é o ponto), os traços
+    /// que quase sempre são algarismos, o Σ letra e somatório e as variantes de triângulo do Δ.
     /// </summary>
-    public static FrozenDictionary<string, string> Merges { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
+    private static readonly Dictionary<string, string> s_sameSymbol = new(StringComparer.Ordinal)
     {
-        ["×"] = "x", ["X"] = "x",
-        ["C"] = "c", ["K"] = "k", ["P"] = "p", ["S"] = "s", ["U"] = "u", ["V"] = "v", ["W"] = "w", ["Z"] = "z",
+        ["×"] = "x",
         ["o"] = "0", ["O"] = "0",
         ["l"] = "1", ["I"] = "1", ["|"] = "1",
         [@"\Sigma"] = "Σ",
-    }.ToFrozenDictionary(StringComparer.Ordinal);
+        [@"\triangle"] = "Δ", [@"\vartriangle"] = "Δ",
+    };
+
+    /// <summary>
+    /// Maiúsculas que só diferem da minúscula pelo tamanho: o modelo não as separa (vê o desenho
+    /// normalizado). Chegam como minúsculas; a análise da expressão escolhe a maiúscula pelo tamanho.
+    /// </summary>
+    private static readonly Dictionary<string, string> s_sameShape = new(StringComparer.Ordinal)
+    {
+        ["X"] = "x", ["C"] = "c", ["K"] = "k", ["P"] = "p", ["S"] = "s", ["U"] = "u", ["V"] = "v", ["W"] = "w", ["Z"] = "z",
+    };
+
+    /// <summary>Todas as junções aplicadas às leituras do modelo.</summary>
+    public static FrozenDictionary<string, string> Merges { get; } =
+        s_sameSymbol.Concat(s_sameShape).ToFrozenDictionary(StringComparer.Ordinal);
+
+    /// <summary>Maiúsculas de mesmo formato que a minúscula: podem ser ensinadas em "Minha caligrafia".</summary>
+    public static IReadOnlyCollection<string> SameShapeUppercase => s_sameShape.Keys;
 
     private static readonly FrozenSet<string> s_eligible = Vocabulary.Union(Merges.Keys).ToFrozenSet(StringComparer.Ordinal);
     private static readonly Lazy<NeuralSymbolClassifier?> s_bundled = new(LoadBundled);
@@ -104,12 +119,15 @@ public sealed class NeuralShapeClassifier : ISymbolClassifier
     public static NeuralShapeClassifier? CreateDefault(PersonalizationOptions? options = null) =>
         s_bundled.Value is { } model ? new NeuralShapeClassifier(model, options) : null;
 
-    /// <summary>Rótulo de um exemplo pessoal: o significado da forma ("plus" → "+"), já com as equivalências.</summary>
+    /// <summary>
+    /// Rótulo de um exemplo pessoal: o significado da forma ("plus" → "+"), com as equivalências de
+    /// símbolo. A maiúscula ensinada continua maiúscula: quem ensina "V" quer ler "V".
+    /// </summary>
     public static string LabelOf(string shapeClass)
     {
         ArgumentNullException.ThrowIfNull(shapeClass);
         string label = ShapeMeanings.For(shapeClass) is [var first, ..] ? first : shapeClass;
-        return Canonical(label);
+        return s_sameSymbol.TryGetValue(label, out string? same) ? same : label;
     }
 
     public static string Canonical(string label) => Merges.TryGetValue(label, out string? merged) ? merged : label;

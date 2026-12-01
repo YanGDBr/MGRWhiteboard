@@ -95,7 +95,43 @@ public sealed class LayoutParserTests
             Sym(ShapeClasses.HorizontalLine, 199, 75, 218, 77),
             Sym(ShapeClasses.Digit(3), 250, 40, 275, 100)));
 
+    [Fact]
+    public void SmallLetterOnTheBaselineAfterALetterIsASubscript() =>
+        // "Vm" de velocidade média: o "m" tem ~40% da altura do "V" e fica apoiado na mesma linha.
+        Assert.Equal("V_{m}", Parse(
+            Neural("v", 0, 0, 30, 60),
+            Neural("m", 32, 36, 52, 60)));
+
+    [Fact]
+    public void SmallDigitOnTheBaselineAfterALetterIsASubscript() =>
+        Assert.Equal("V_{0}", Parse(
+            Neural("v", 0, 0, 30, 60),
+            Neural("0", 32, 34, 44, 60)));
+
+    [Fact]
+    public void SmallLetterAfterADigitIsACoefficientNotASubscript() =>
+        Assert.Equal("2s", Parse(
+            Neural("2", 0, 0, 24, 40),
+            Neural("s", 28, 22, 40, 40)));
+
+    [Fact]
+    public void LetterAsTallAsADigitIsUppercase() =>
+        Assert.Equal("2S", Parse(
+            Neural("2", 0, 0, 24, 40),
+            Neural("s", 28, 2, 50, 40)));
+
+    [Fact]
+    public void LetterAloneStaysLowercase() =>
+        Assert.Equal("v=3", Parse(
+            Neural("v", 0, 20, 20, 40),
+            Neural("=", 26, 24, 40, 36),
+            Neural("3", 46, 0, 66, 40)));
+
     private static string Parse(params SymbolHypothesis[] symbols) => MathText.Format(LayoutParser.Parse(symbols));
+
+    // Símbolo lido pelo modelo neural (rótulo = significado, com probabilidade).
+    private static SymbolHypothesis Neural(string label, double left, double top, double right, double bottom) =>
+        new([Stroke(left, top, right, bottom)], [new ShapeCandidate(label, 0.01, false, 0.99)]);
 
     private static SymbolHypothesis Sym(string shape, double left, double top, double right, double bottom) =>
         new([Stroke(left, top, right, bottom)], [new ShapeCandidate(shape, 0.001, false)]);

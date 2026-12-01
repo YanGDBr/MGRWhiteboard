@@ -43,26 +43,30 @@ public sealed record RecognitionOptions
     /// </summary>
     public double DotSizeRatio { get; init; } = 0.2;
 
-    /// <summary>Com o modelo neural: probabilidade mínima da leitura para converter sem perguntar.</summary>
-    public double MinProbability { get; init; } = 0.9;
+    /// <summary>
+    /// Com o modelo neural: probabilidade mínima da leitura para converter sem perguntar. Baixa de
+    /// propósito: a pessoa prefere a conversão direta e corrige pelo clique direito; só leituras
+    /// realmente duvidosas (ou rabiscos) ficam como sugestão.
+    /// </summary>
+    public double MinProbability { get; init; } = 0.5;
 
     /// <summary>Com o modelo neural: diferença mínima de probabilidade entre a primeira e a segunda leitura.</summary>
-    public double MinProbabilityMargin { get; init; } = 0.3;
+    public double MinProbabilityMargin { get; init; } = 0.1;
+
+    /// <summary>
+    /// "Minha caligrafia": avisa conflito quando outro símbolo fica a menos desta diferença de
+    /// probabilidade do símbolo ensinado (mais exigente que a conversão, para o perfil ficar bem separado).
+    /// </summary>
+    public double ProfileConflictMargin { get; init; } = 0.3;
 
     /// <summary>Com o modelo neural: custo fixo por símbolo na escolha do agrupamento (soma de −log p).</summary>
     public double NeuralSymbolPenalty { get; init; } = 0.1;
 
     /// <summary>
-    /// Com o modelo neural: desconto (em −log p) para um grupo em que todo traço cruza outro do grupo.
-    /// Traços que se cruzam quase sempre são do mesmo símbolo.
+    /// Com o modelo neural: desconto (em −log p) para um grupo em que todo traço cruza outro do grupo
+    /// pelo meio (longe das pontas). Traços que se cruzam assim quase sempre são do mesmo símbolo.
     /// </summary>
     public double NeuralCrossingBonus { get; init; } = 1.5;
-
-    /// <summary>
-    /// Com o modelo neural: o desconto por cruzamento só vale se a melhor leitura do grupo tiver ao menos
-    /// esta probabilidade. Sem isso, um "1" e um "−" que só se tocam virariam um grupo duvidoso.
-    /// </summary>
-    public double NeuralCrossingMinProbability { get; init; } = 0.5;
 
     /// <summary>
     /// Razão mínima entre a distância do segundo candidato e a do primeiro. Abaixo dela, as duas

@@ -24,7 +24,7 @@ public partial class HandwritingWindow : Window
     /// </summary>
     private static readonly string[] OtherSymbols =
     [
-        .. NeuralShapeClassifier.Vocabulary
+        .. NeuralShapeClassifier.Vocabulary.Concat(NeuralShapeClassifier.SameShapeUppercase)
             .Where(label => ShapeMeanings.ShapeOf(label) is null && label != "·")
             .OrderBy(label => label switch
             {

@@ -11,12 +11,15 @@ using MGR.Recognition.Neural;
 using MGR.Recognition.Profile;
 using MGR.Recognition.Shapes;
 
-// Uso: dotnet run --project tools/MGR.RecognitionBench [pasta de amostras]
+// Uso: dotnet run --project tools/MGR.RecognitionBench [pasta de amostras] [--detalhes]
 // Para cada classificador, lê cada amostra e compara o texto da leitura com o esperado.
 // Convertida = todas as expressões confiáveis (o app trocaria o manuscrito sem perguntar).
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 string root = FindRoot();
-string directory = args.Length > 0 ? args[0] : Path.Combine(root, "data", "samples", "train");
+bool details = args.Contains("--detalhes");
+string[] paths = [.. args.Where(a => !a.StartsWith("--", StringComparison.Ordinal))];
+string directory = paths.Length > 0 ? paths[0] : Path.Combine(root, "data", "samples", "train");
+var detailLines = new List<string>();
 List<InkSample> samples = [.. InkSampleStore.LoadAll(directory).Where(s => s.Expected.Length > 0)];
 HandwritingProfile profile = File.Exists(HandwritingProfileStore.DefaultPath)
     ? HandwritingProfileStore.Load(HandwritingProfileStore.DefaultPath)
@@ -49,6 +52,17 @@ foreach ((string name, ISymbolClassifier classifier) in configurations)
         convertedRight += right && converted ? 1 : 0;
         convertedWrong += !right && converted ? 1 : 0;
         lines[i].Add($"{text} {(converted ? "C" : "?")}{(right ? "✓" : "✗")}");
+        if (details && !right)
+        {
+            // Leituras de cada símbolo da amostra errada: as três primeiras, com probabilidade ou distância.
+            detailLines.Add($"[{name}] {samples[i].Expected} → {text}");
+            foreach (var symbol in result.Expressions.SelectMany(e => e.Symbols))
+            {
+                string readings = string.Join(", ", symbol.Candidates.Take(3).Select(c =>
+                    c.HasProbability ? $"{c.ShapeClass} {c.Probability:F2}" : $"{c.ShapeClass} d={c.Distance:F3}"));
+                detailLines.Add($"    {symbol.Strokes.Length} traço(s): {readings}");
+            }
+        }
     }
 
     summary.Add($"{name}: {correct}/{samples.Count} certas; convertidas certas {convertedRight}, convertidas erradas {convertedWrong}; "
@@ -63,6 +77,11 @@ foreach (List<string> line in lines)
 
 Console.WriteLine();
 summary.ForEach(Console.WriteLine);
+if (details)
+{
+    Console.WriteLine();
+    detailLines.ForEach(Console.WriteLine);
+}
 
 static RegionSnapshot Snapshot(InkSample sample)
 {

@@ -136,7 +136,9 @@ public sealed class NeuralShapeClassifierTests
     [InlineData("7", "7")]
     [InlineData("a", "a")]
     [InlineData("O", "0")]
-    [InlineData("C", "c")]
+    [InlineData("C", "C")]
+    [InlineData("V", "V")]
+    [InlineData(@"\triangle", "Δ")]
     public void ProfileShapesBecomeMeanings(string shapeClass, string label) =>
         Assert.Equal(label, NeuralShapeClassifier.LabelOf(shapeClass));
 

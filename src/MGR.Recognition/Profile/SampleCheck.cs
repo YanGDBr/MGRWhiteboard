@@ -42,8 +42,10 @@ public static class SampleCheck
             // Modelo neural: conflito quando outro símbolo fica a menos da folga exigida para converter.
             string label = NeuralShapeClassifier.LabelOf(intendedShape);
             double probability = readings.FirstOrDefault(c => c.ShapeClass == label).Probability;
+            // A mesma letra em outra caixa ("V" ensinado, "v" do modelo) não é conflito: a caixa vem do tamanho.
             string? conflict = readings
-                .Where(c => c.ShapeClass != label && c.Probability >= probability - options.MinProbabilityMargin)
+                .Where(c => !string.Equals(c.ShapeClass, label, StringComparison.OrdinalIgnoreCase)
+                    && c.Probability >= probability - options.ProfileConflictMargin)
                 .Select(c => c.ShapeClass)
                 .FirstOrDefault();
             return new SampleCheckResult(readings[0].ShapeClass, conflict, candidates);

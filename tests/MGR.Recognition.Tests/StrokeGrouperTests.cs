@@ -73,6 +73,18 @@ public sealed class StrokeGrouperTests
         Assert.Equal(dense.Select(s => s.Id), uncertain.StrokeIds);
     }
 
+    [Fact]
+    public void StrokesCrossingInTheMiddleCountButStrokesTouchingAtATipDoNot()
+    {
+        Stroke slash = Line(0, 0, 40, 40, 0);
+        Stroke backslash = Line(40, 0, 0, 40, 100);
+        Stroke stem = Line(20, 0, 20, 40, 0);
+        Stroke barAtTheTip = Line(20, 40, 50, 40, 100);
+
+        Assert.True(StrokeGrouper.CrossThroughMiddle(slash, backslash));
+        Assert.False(StrokeGrouper.CrossThroughMiddle(stem, barAtTheTip));
+    }
+
     private static Stroke Line(double x1, double y1, double x2, double y2, long time) =>
         Stroke.Create([new InkPoint(x1, y1, time), new InkPoint(x2, y2, time + 1)], StrokeKind.Formula);
 

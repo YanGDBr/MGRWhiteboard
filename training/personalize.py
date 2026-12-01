@@ -36,7 +36,7 @@ VOCABULARY = set("0123456789") | set("abcdefghijkmnpqrstuvwxyz") | set("ABDEFGHJ
     "+", "−", "=", "·", "±", "/", "<", ">", "≤", "≥", "≠", "∞",
     "→", "←", "⇀", "↽", "⇌", "⇒", "(", ")", "[", "]"}
 MERGES = {"×": "x", "X": "x", "C": "c", "K": "k", "P": "p", "S": "s", "U": "u", "V": "v", "W": "w", "Z": "z",
-          "o": "0", "O": "0", "l": "1", "I": "1", "|": "1", "\\Sigma": "Σ"}
+          "o": "0", "O": "0", "l": "1", "I": "1", "|": "1", "\\Sigma": "Σ", "\\triangle": "Δ", "\\vartriangle": "Δ"}
 ELIGIBLE = VOCABULARY | set(MERGES)
 # Classe de forma do $Q → significado (ShapeMeanings.For); outras entradas do perfil já são o próprio símbolo.
 SHAPE_MEANINGS = {**PROFILE_LABELS, "equals": "=", "dot": "·"}
