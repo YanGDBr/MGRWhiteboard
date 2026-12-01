@@ -37,6 +37,26 @@ public sealed class VisualTests
         });
 
     [Fact]
+    public Task FreeInkWithMouseTremorLooksSmooth() =>
+        BoardDriver.RunAsync(board =>
+        {
+            // Onda e laço com o tremor de um mouse (ruído de ±1,5 px a cada ponto), com a caneta livre.
+            board.Key(Key.P);
+            var random = new Random(3);
+            Point Jitter(double x, double y) => new(x + ((random.NextDouble() - 0.5) * 3), y + ((random.NextDouble() - 0.5) * 3));
+            board.DragOnBoard([.. Enumerable.Range(0, 120).Select(i => Jitter(60 + (i * 4), 120 + (30 * Math.Sin(i / 9.0))))]);
+            board.DragOnBoard([.. Enumerable.Range(0, 90).Select(i =>
+            {
+                double t = 2 * Math.PI * i / 80;
+                return Jitter(200 + (40 * Math.Cos(t)) + (i * 1.2), 260 + (40 * Math.Sin(t)));
+            })]);
+            board.Window.SetPenStyle(board.Window.Board.PenStyle with { Width = 4.5 });
+            board.DragOnBoard([.. Enumerable.Range(0, 60).Select(i => Jitter(380 + (i * 3), 240 + (i * 1.5)))]);
+            _output.WriteLine(board.Snapshot("ink-smooth.png"));
+            return Task.CompletedTask;
+        });
+
+    [Fact]
     public Task HandwritingWindowRenders() =>
         HeadlessApp.Session.Dispatch(
             () =>

@@ -68,11 +68,16 @@ public sealed class InkPad : Control
         Matrix transform = IsReadOnly ? FitTransform() : Matrix.Identity;
         using (context.PushTransform(transform))
         {
+            // Mesmo traço liso da lousa; nas miniaturas a largura compensa a escala.
             double width = IsReadOnly ? 2.5 / Math.Max(transform.M11, 0.01) : 2.5;
-            var pen = new Pen(ink, width, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
-            foreach (List<InkPoint> stroke in _current is null ? _strokes : [.. _strokes, _current])
+            foreach (List<InkPoint> stroke in _strokes)
             {
-                DrawPolyline(context, pen, stroke);
+                context.DrawGeometry(ink, null, InkGeometry.Build(stroke, width, finished: true));
+            }
+
+            if (_current is not null)
+            {
+                context.DrawGeometry(ink, null, InkGeometry.Build(_current, width, finished: false));
             }
         }
     }
@@ -139,27 +144,5 @@ public sealed class InkPad : Control
         double offsetX = ((Bounds.Width - (b.Width * scale)) / 2) - (b.Left * scale);
         double offsetY = ((Bounds.Height - (b.Height * scale)) / 2) - (b.Top * scale);
         return Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(offsetX, offsetY);
-    }
-
-    private static void DrawPolyline(DrawingContext context, Pen pen, List<InkPoint> points)
-    {
-        if (points.Count == 0)
-        {
-            return;
-        }
-
-        var geometry = new StreamGeometry();
-        using (StreamGeometryContext g = geometry.Open())
-        {
-            g.BeginFigure(new Point(points[0].X, points[0].Y), false);
-            foreach (InkPoint p in points.Skip(1))
-            {
-                g.LineTo(new Point(p.X, p.Y));
-            }
-
-            g.EndFigure(false);
-        }
-
-        context.DrawGeometry(null, pen, geometry);
     }
 }

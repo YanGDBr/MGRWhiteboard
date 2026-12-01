@@ -14,5 +14,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\MGR.Core\MGR.Core.csproj" />
     <ProjectReference Include="..\..\src\MGR.Recognition\MGR.Recognition.csproj" />
+    <ProjectReference Include="..\..\src\MGR.Rendering\MGR.Rendering.csproj" />
   </ItemGroup>
 </Project>

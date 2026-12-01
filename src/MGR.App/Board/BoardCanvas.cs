@@ -187,7 +187,8 @@ public sealed class BoardCanvas : Control
 
             if (_drawing && _currentPoints.Count > 0)
             {
-                DrawStroke(context, _currentPoints, PenStyle, BrushFor(PenStyle));
+                // Traço em andamento: contorno liso ainda aberto no fim.
+                context.DrawGeometry(BrushFor(PenStyle), null, InkGeometry.Build(_currentPoints, PenStyle.Width, finished: false));
             }
         }
     }
@@ -949,57 +950,13 @@ public sealed class BoardCanvas : Control
     /// <summary>Desenha um traço do documento reaproveitando a geometria enquanto a versão não muda.</summary>
     private void DrawCachedStroke(DrawingContext context, Stroke stroke, IBrush brush)
     {
-        if (stroke.Points.Length == 1)
-        {
-            DrawStroke(context, stroke.Points, stroke.Style, brush);
-            return;
-        }
-
         if (!_geometryCache.TryGetValue(stroke.Id, out (int Version, StreamGeometry Geometry) cached) || cached.Version != stroke.Version)
         {
-            cached = (stroke.Version, BuildGeometry(stroke.Points));
+            cached = (stroke.Version, InkGeometry.Build(stroke.Points, stroke.Style.Width, finished: true));
             _geometryCache[stroke.Id] = cached;
         }
 
-        context.DrawGeometry(null, new Pen(brush, stroke.Style.Width, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), cached.Geometry);
-    }
-
-    private static StreamGeometry BuildGeometry(IReadOnlyList<InkPoint> points)
-    {
-        var geometry = new StreamGeometry();
-        using StreamGeometryContext g = geometry.Open();
-        g.BeginFigure(new Point(points[0].X, points[0].Y), false);
-        for (int i = 1; i < points.Count; i++)
-        {
-            g.LineTo(new Point(points[i].X, points[i].Y));
-        }
-
-        g.EndFigure(false);
-        return geometry;
-    }
-
-    private static void DrawStroke(DrawingContext context, IReadOnlyList<InkPoint> points, StrokeStyle style, IBrush brush)
-    {
-        var pen = new Pen(brush, style.Width, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
-        if (points.Count == 1)
-        {
-            context.DrawEllipse(brush, null, new Point(points[0].X, points[0].Y), style.Width / 2, style.Width / 2);
-            return;
-        }
-
-        var geometry = new StreamGeometry();
-        using (StreamGeometryContext g = geometry.Open())
-        {
-            g.BeginFigure(new Point(points[0].X, points[0].Y), false);
-            for (int i = 1; i < points.Count; i++)
-            {
-                g.LineTo(new Point(points[i].X, points[i].Y));
-            }
-
-            g.EndFigure(false);
-        }
-
-        context.DrawGeometry(null, pen, geometry);
+        context.DrawGeometry(brush, null, cached.Geometry);
     }
 
     private (MathLayout Layout, double FontSize) LayoutFor(ConvertedExpression expression)

@@ -6,6 +6,7 @@
 | [Inter](https://github.com/rsms/inter) (via Avalonia.Fonts.Inter) | Fonte da interface | SIL OFL 1.1 |
 | [STIX Two Math](https://github.com/stipub/stixfonts) v2.13b171 | Fonte das fórmulas, embutida no app (`assets/fonts`) | SIL OFL 1.1 ([texto](assets/fonts/STIX-OFL.txt)) |
 | [$Q Super-Quick Recognizer](https://depts.washington.edu/acelab/proj/dollar/qdollar.html) | Algoritmo do reconhecedor de formas, reimplementado em `MGR.Recognition` | BSD (algoritmo publicado; nenhum código copiado) |
+| [perfect-freehand](https://github.com/steveruizok/perfect-freehand) (Steve Ruiz) | Algoritmo do contorno liso do traço à mão, reimplementado em `MGR.Rendering/Ink` | MIT |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) (Microsoft.ML.OnnxRuntime) | Executa o classificador neural de símbolos em CPU (`MGR.Recognition`) | MIT |
 | [HWRT database](https://zenodo.org/records/50022) (Martin Thoma) | Dados de treino do classificador de símbolos embutido (`assets/models`) | ODbL 1.0 (ver abaixo) |
 | [xUnit.net v3](https://github.com/xunit/xunit) | Testes (não distribuído) | Apache 2.0 |

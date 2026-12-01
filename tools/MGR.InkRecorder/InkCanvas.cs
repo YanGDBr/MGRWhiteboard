@@ -8,6 +8,7 @@ using Avalonia.Media;
 
 using MGR.Core.Geometry;
 using MGR.Recognition.Evaluation;
+using MGR.Rendering.Ink;
 
 using InkBounds = MGR.Core.Geometry.Bounds;
 
@@ -292,27 +293,39 @@ public sealed class InkCanvas : Control
 
     private static Point Position(InkPoint point, Matrix view) => view.Transform(new Point(point.X, point.Y));
 
+    /// <summary>
+    /// Mesmo traço liso da lousa (contorno do perfect-freehand), para a escrita gravada ser feita com a
+    /// mesma aparência do app. A largura acompanha a escala da visão de anotação.
+    /// </summary>
     private static void DrawStroke(DrawingContext context, Pen pen, IReadOnlyList<InkPoint> points, Matrix view)
     {
-        Point first = Position(points[0], view);
-        if (points.All(point => point.X == points[0].X && point.Y == points[0].Y))
+        double scale = Math.Max(Math.Abs(view.M11), 0.01);
+        IReadOnlyList<(double X, double Y)> outline = StrokeOutline.Outline(points, new StrokeOutlineOptions
         {
-            context.DrawEllipse(pen.Brush, null, first, pen.Thickness / 2, pen.Thickness / 2);
+            Size = pen.Thickness / scale,
+            Thinning = 0.1,
+            Smoothing = 0.5,
+            Streamline = 0.5,
+        });
+        if (outline.Count < 3)
+        {
             return;
         }
 
+        Point At(int i) => view.Transform(new Point(outline[i % outline.Count].X, outline[i % outline.Count].Y));
+        Point Mid(int i) => (At(i) + At(i + 1)) / 2;
         var geometry = new StreamGeometry();
         using (StreamGeometryContext path = geometry.Open())
         {
-            path.BeginFigure(first, false);
-            for (int index = 1; index < points.Count; index++)
+            path.BeginFigure(Mid(0), true);
+            for (int i = 1; i <= outline.Count; i++)
             {
-                path.LineTo(Position(points[index], view));
+                path.QuadraticBezierTo(At(i), Mid(i));
             }
 
-            path.EndFigure(false);
+            path.EndFigure(true);
         }
 
-        context.DrawGeometry(null, pen, geometry);
+        context.DrawGeometry(pen.Brush, null, geometry);
     }
 }
