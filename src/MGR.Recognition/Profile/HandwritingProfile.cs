@@ -5,15 +5,27 @@ using MGR.Recognition.Shapes;
 
 namespace MGR.Recognition.Profile;
 
+/// <summary>De onde veio um exemplo pessoal.</summary>
+public enum SampleSource
+{
+    /// <summary>Desenhado em "Minha caligrafia" (ou por "Ensinar este símbolo").</summary>
+    Taught,
+
+    /// <summary>Guardado quando a pessoa corrigiu a leitura de um símbolo na lousa.</summary>
+    Correction,
+}
+
 /// <summary>Um exemplo de como a pessoa desenha uma forma.</summary>
 public sealed record PersonalSample(
     Guid Id,
     string ShapeClass,
     ImmutableArray<ImmutableArray<InkPoint>> Strokes,
-    DateTimeOffset CreatedAt)
+    DateTimeOffset CreatedAt,
+    SampleSource Source = SampleSource.Taught)
 {
-    public static PersonalSample Create(string shapeClass, IEnumerable<IEnumerable<InkPoint>> strokes) =>
-        new(Guid.NewGuid(), shapeClass, [.. strokes.Select(s => s.ToImmutableArray())], DateTimeOffset.Now);
+    public static PersonalSample Create(
+        string shapeClass, IEnumerable<IEnumerable<InkPoint>> strokes, SampleSource source = SampleSource.Taught) =>
+        new(Guid.NewGuid(), shapeClass, [.. strokes.Select(s => s.ToImmutableArray())], DateTimeOffset.Now, source);
 
     public ShapeTemplate ToTemplate() =>
         new(ShapeClass, [.. Strokes.Select(s => (IReadOnlyList<InkPoint>)s)], TemplateSource.Personal);
@@ -34,6 +46,29 @@ public sealed record HandwritingProfile(ImmutableArray<PersonalSample> Samples)
     public HandwritingProfile Add(PersonalSample sample) => this with { Samples = Samples.Add(sample) };
 
     public HandwritingProfile Remove(Guid sampleId) => this with { Samples = [.. Samples.Where(s => s.Id != sampleId)] };
+
+    /// <summary>Quantos exemplos de correção cada símbolo guarda (os mais antigos saem).</summary>
+    public const int MaxCorrectionsPerShape = 20;
+
+    /// <summary>
+    /// Guarda o desenho de uma correção feita na lousa ("Ler como 4") como exemplo do símbolo escolhido.
+    /// Cada símbolo mantém só as <see cref="MaxCorrectionsPerShape"/> correções mais recentes; os
+    /// exemplos ensinados de propósito nunca saem por causa disso.
+    /// </summary>
+    public HandwritingProfile AddCorrection(string shapeClass, IEnumerable<IEnumerable<InkPoint>> strokes)
+    {
+        ArgumentNullException.ThrowIfNull(shapeClass);
+        ArgumentNullException.ThrowIfNull(strokes);
+        PersonalSample sample = PersonalSample.Create(shapeClass, strokes, SampleSource.Correction);
+        HashSet<Guid> dropped =
+        [
+            .. Samples.Where(s => s.ShapeClass == shapeClass && s.Source == SampleSource.Correction)
+                .OrderByDescending(s => s.CreatedAt)
+                .Skip(MaxCorrectionsPerShape - 1)
+                .Select(s => s.Id),
+        ];
+        return this with { Samples = [.. Samples.Where(s => !dropped.Contains(s.Id)), sample] };
+    }
 
     /// <summary>Reconhecedor com os exemplos padrão mais os pessoais (que têm preferência).</summary>
     public ShapeRecognizer CreateRecognizer(IEnumerable<ShapeTemplate> defaults) =>

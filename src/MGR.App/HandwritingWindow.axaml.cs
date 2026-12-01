@@ -110,6 +110,19 @@ public partial class HandwritingWindow : Window
         }
     }
 
+    /// <summary>
+    /// O perfil mudou fora desta janela (uma correção na lousa virou exemplo): passa a mostrar e a usar o
+    /// novo, para que salvar daqui não apague o exemplo que chegou.
+    /// </summary>
+    internal void UseProfile(HandwritingProfile profile)
+    {
+        _profile = profile ?? throw new ArgumentNullException(nameof(profile));
+        _profileRecognizer = CreateProfileRecognizer(profile);
+        Instruction.Text = Format("Profile.Instruction", Short(SelectedShape), _profile.CountFor(SelectedShape));
+        RefreshSamples();
+        RunTest();
+    }
+
     /// <summary>Disparado a cada exemplo salvo ou apagado, com o perfil novo já gravado em disco.</summary>
     public event EventHandler<HandwritingProfile>? ProfileChanged;
 
@@ -212,6 +225,10 @@ public partial class HandwritingWindow : Window
                 VerticalAlignment = VerticalAlignment.Top,
             };
             ToolTip.SetTip(delete, Text("Profile.Delete"));
+            if (sample.Source == SampleSource.Correction)
+            {
+                ToolTip.SetTip(thumbnail, Text("Profile.FromCorrection"));
+            }
             delete.Click += (_, _) => UpdateProfile(_profile.Remove(sample.Id));
 
             SamplesPanel.Children.Add(new Grid

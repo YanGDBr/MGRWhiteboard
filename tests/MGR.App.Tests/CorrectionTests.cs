@@ -53,6 +53,27 @@ public sealed class CorrectionTests
         });
 
     [Fact]
+    public Task CorrectingAReadingTeachesTheProfile() =>
+        BoardDriver.RunAsync(async board =>
+        {
+            board.Write(ShapeClasses.Digit(2), 0, 0, 30);
+            board.Key(Key.Enter);
+            await board.SettleAsync();
+            Avalonia.Point two = board.Window.Board.GlyphCenters().Single().Center;
+
+            // Qualquer outra leitura oferecida que exista em "Minha caligrafia" (o "×" e o "·" não entram).
+            Avalonia.Controls.MenuItem choice = board.RightClickMenu(two).First(m => m.Header is string h
+                && h.StartsWith("Ler como ", StringComparison.Ordinal) && !h.EndsWith('×') && !h.EndsWith('·'));
+            string reading = ((string)choice.Header!)["Ler como ".Length..];
+            choice.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.MenuItem.ClickEvent));
+            await board.SettleAsync();
+
+            MGR.Recognition.Profile.PersonalSample learned = Assert.Single(board.Window.Profile.Samples);
+            Assert.Equal(MGR.Recognition.Profile.SampleSource.Correction, learned.Source);
+            Assert.Equal(reading, MGR.Recognition.Neural.NeuralShapeClassifier.LabelOf(learned.ShapeClass));
+        });
+
+    [Fact]
     public Task RestoreInkKeepsTheManuscriptEvenAfterConvertNow() =>
         BoardDriver.RunAsync(async board =>
         {

@@ -35,7 +35,9 @@ internal sealed class BoardDriver
             async () =>
             {
                 string recovery = Path.Combine(Path.GetTempPath(), $"mgr-recovery-{Guid.NewGuid():N}.mgrwb");
-                var window = new MainWindow(recovery) { Width = 900, Height = 500 };
+                // Perfil temporário e vazio: os testes nunca leem nem gravam o perfil real da pessoa.
+                string profile = Path.Combine(Path.GetTempPath(), $"mgr-profile-{Guid.NewGuid():N}.json");
+                var window = new MainWindow(recovery, profile) { Width = 900, Height = 500 };
                 window.Show();
                 window.Recognition.IdleDelay = idleDelay ?? TimeSpan.FromHours(1);
                 window.UpdateLayout();
@@ -49,6 +51,7 @@ internal sealed class BoardDriver
                 {
                     window.CloseWithoutPrompt();
                     File.Delete(recovery);
+                    File.Delete(profile);
                 }
 
                 return true;

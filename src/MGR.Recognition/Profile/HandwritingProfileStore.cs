@@ -44,7 +44,8 @@ public static class HandwritingProfileStore
                 s.Id,
                 s.ShapeClass,
                 [.. s.Strokes.Select(stroke => stroke.Select(p => new InkPoint(p[0], p[1], (long)p[2])).ToImmutableArray())],
-                s.CreatedAt)),
+                s.CreatedAt,
+                s.Source == "correction" ? SampleSource.Correction : SampleSource.Taught)),
         ]);
     }
 
@@ -58,7 +59,8 @@ public static class HandwritingProfileStore
                     s.Id,
                     s.ShapeClass,
                     s.CreatedAt,
-                    [.. s.Strokes.Select(stroke => stroke.Select(p => new[] { Math.Round(p.X, 2), Math.Round(p.Y, 2), p.TimestampMs }).ToArray())])),
+                    [.. s.Strokes.Select(stroke => stroke.Select(p => new[] { Math.Round(p.X, 2), Math.Round(p.Y, 2), p.TimestampMs }).ToArray())],
+                    s.Source == SampleSource.Correction ? "correction" : null)),
             ]);
 
         string directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
@@ -76,5 +78,7 @@ public static class HandwritingProfileStore
         [property: JsonPropertyName("id")] Guid Id,
         [property: JsonPropertyName("shape")] string ShapeClass,
         [property: JsonPropertyName("createdAt")] DateTimeOffset CreatedAt,
-        [property: JsonPropertyName("strokes")] double[][][] Strokes);
+        [property: JsonPropertyName("strokes")] double[][][] Strokes,
+        // Ausente nos perfis antigos e nos exemplos ensinados; "correction" quando veio de uma correção.
+        [property: JsonPropertyName("source"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Source = null);
 }

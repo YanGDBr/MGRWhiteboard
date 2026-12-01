@@ -20,7 +20,8 @@ public partial class MainWindow : Window
     private CommandHistory _history = null!;
     private RecognitionCoordinator _recognition = null!;
     private readonly IReadOnlyList<ShapeTemplate> _defaultTemplates = DefaultTemplates.Create();
-    private HandwritingProfile _profile = LoadProfile();
+    private readonly string _profilePath;
+    private HandwritingProfile _profile;
     private ISymbolClassifier _shapes;
     private HandwritingWindow? _profileWindow;
 
@@ -29,11 +30,16 @@ public partial class MainWindow : Window
     {
     }
 
-    /// <summary>Janela com um caminho próprio para a cópia de recuperação (usado nos testes).</summary>
-    internal MainWindow(string recoveryPath)
+    /// <summary>
+    /// Janela com caminhos próprios para a cópia de recuperação e o perfil de caligrafia (os testes usam
+    /// arquivos temporários, para nunca mexer no perfil real da pessoa).
+    /// </summary>
+    internal MainWindow(string recoveryPath, string? profilePath = null)
     {
         InitializeComponent();
         _session = new BoardFileSession(recoveryPath);
+        _profilePath = profilePath ?? HandwritingProfileStore.DefaultPath;
+        _profile = LoadProfile(_profilePath);
         _shapes = CreateClassifier(_profile);
         UseDocument(new BoardDocument(), path: null);
         SetUpFiles();
@@ -200,13 +206,8 @@ public partial class MainWindow : Window
             return;
         }
 
-        var window = new HandwritingWindow(_profile, HandwritingProfileStore.DefaultPath, _defaultTemplates, shapeClass, strokes);
-        window.ProfileChanged += (_, profile) =>
-        {
-            _profile = profile;
-            _shapes = CreateClassifier(profile);
-            _recognition.UseRecognizer(new ExpressionRecognizer(_shapes));
-        };
+        var window = new HandwritingWindow(_profile, _profilePath, _defaultTemplates, shapeClass, strokes);
+        window.ProfileChanged += (_, profile) => UseProfile(profile);
         window.Closed += (_, _) => _profileWindow = null;
         _profileWindow = window;
         window.Show(this);
@@ -251,7 +252,11 @@ public partial class MainWindow : Window
                 .Take(5);
             foreach (string reading in readings)
             {
-                items.Add(Item(Format("Menu.ReadAs", reading), () => Correct(DocumentCommands.ChooseReading(document, symbol.Strokes, reading), area)));
+                items.Add(Item(Format("Menu.ReadAs", reading), () =>
+                {
+                    Correct(DocumentCommands.ChooseReading(document, symbol.Strokes, reading), area);
+                    LearnFromCorrection(reading, ink);
+                }));
             }
 
             if (symbol.Strokes.Count >= 2)
@@ -286,6 +291,44 @@ public partial class MainWindow : Window
         return items;
     }
 
+    /// <summary>
+    /// A correção de leitura vira um exemplo pessoal do símbolo escolhido: o reconhecimento aprende na
+    /// hora, e o desenho fica guardado no computador como dado anotado. Só para símbolos que existem em
+    /// "Minha caligrafia" e cuja leitura é a do próprio exemplo (o "×" é desenhado como "x" e não entra).
+    /// </summary>
+    private void LearnFromCorrection(string reading, IReadOnlyList<IReadOnlyList<MGR.Core.Geometry.InkPoint>> ink)
+    {
+        if (ink.Count == 0 || HandwritingWindow.RepertoireEntryFor(reading) is not { } entry
+            || NeuralShapeClassifier.LabelOf(entry) != reading)
+        {
+            return;
+        }
+
+        HandwritingProfile profile = _profile.AddCorrection(entry, ink);
+        try
+        {
+            HandwritingProfileStore.Save(profile, _profilePath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Sem conseguir gravar, o exemplo vale só nesta sessão; a correção na lousa já foi feita.
+        }
+
+        UseProfile(profile);
+        _profileWindow?.UseProfile(profile);
+    }
+
+    /// <summary>Passa a reconhecer com este perfil (exemplos ensinados ou vindos de correções).</summary>
+    private void UseProfile(HandwritingProfile profile)
+    {
+        _profile = profile;
+        _shapes = CreateClassifier(profile);
+        _recognition.UseRecognizer(new ExpressionRecognizer(_shapes));
+    }
+
+    /// <summary>Perfil em uso (exposto para os testes de interface).</summary>
+    internal HandwritingProfile Profile => _profile;
+
     private void Correct(DocumentCommand command, MGR.Core.Geometry.Bounds area)
     {
         _history.Execute(command);
@@ -305,11 +348,11 @@ public partial class MainWindow : Window
     private static string Format(string key, params object[] args) =>
         string.Format(System.Globalization.CultureInfo.CurrentCulture, Text(key), args);
 
-    private static HandwritingProfile LoadProfile()
+    private static HandwritingProfile LoadProfile(string path)
     {
         try
         {
-            return HandwritingProfileStore.Load(HandwritingProfileStore.DefaultPath);
+            return HandwritingProfileStore.Load(path);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or System.Text.Json.JsonException or UnauthorizedAccessException)
         {

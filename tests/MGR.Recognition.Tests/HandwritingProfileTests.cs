@@ -88,6 +88,40 @@ public sealed class HandwritingProfileTests
     }
 
     [Fact]
+    public void CorrectionsAreKeptUpToTheLimitWithoutTouchingTaughtSamples()
+    {
+        IReadOnlyList<IReadOnlyList<InkPoint>> four = Ink([(0, 0), (0, 50), (40, 50)], [(30, 20), (30, 80)]);
+        HandwritingProfile profile = HandwritingProfile.Empty.Add(PersonalSample.Create("4", four));
+        for (int i = 0; i < HandwritingProfile.MaxCorrectionsPerShape + 5; i++)
+        {
+            profile = profile.AddCorrection("4", four);
+        }
+
+        Assert.Equal(HandwritingProfile.MaxCorrectionsPerShape, profile.Samples.Count(s => s.Source == SampleSource.Correction));
+        Assert.Single(profile.Samples, s => s.Source == SampleSource.Taught);
+    }
+
+    [Fact]
+    public void SampleSourceSurvivesSaveAndLoad()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"mgr-profile-{Guid.NewGuid():N}.json");
+        try
+        {
+            IReadOnlyList<IReadOnlyList<InkPoint>> stroke = Ink([(0, 0), (10, 10)]);
+            HandwritingProfile profile = HandwritingProfile.Empty.Add(PersonalSample.Create("a", stroke)).AddCorrection("4", stroke);
+
+            HandwritingProfileStore.Save(profile, path);
+            HandwritingProfile loaded = HandwritingProfileStore.Load(path);
+
+            Assert.Equal([SampleSource.Taught, SampleSource.Correction], loaded.Samples.Select(s => s.Source));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void ScribbleReadAsJunkIsNothingRecognized()
     {
         var junkFirst = new FixedClassifier([new ShapeCandidate(ShapeCandidate.Junk, 0.01, false, 0.99), new ShapeCandidate("x", 4.6, false, 0.01)]);

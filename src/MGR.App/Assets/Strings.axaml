@@ -41,6 +41,7 @@
   <sys:String x:Key="Profile.SaveSample">Salvar exemplo</sys:String>
   <sys:String x:Key="Profile.Saved">Exemplos salvos deste símbolo</sys:String>
   <sys:String x:Key="Profile.Delete">Apagar este exemplo</sys:String>
+  <sys:String x:Key="Profile.FromCorrection">Aprendido de uma correção na lousa</sys:String>
   <sys:String x:Key="Profile.ReadAs">Hoje este desenho seria lido como: {0}</sys:String>
   <sys:String x:Key="Profile.Conflict">Atenção: este desenho fica parecido demais com {0}. Salve mais exemplos dos dois para o app diferenciar.</sys:String>
   <sys:String x:Key="Profile.TestResult">Sem o perfil: {0}    Com o perfil: {1}</sys:String>
