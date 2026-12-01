@@ -53,6 +53,12 @@ public sealed record RecognitionOptions
     public double NeuralSymbolPenalty { get; init; } = 0.1;
 
     /// <summary>
+    /// Com o modelo neural: desconto (em −log p) para um grupo em que todo traço cruza outro do grupo.
+    /// Traços que se cruzam quase sempre são do mesmo símbolo.
+    /// </summary>
+    public double NeuralCrossingBonus { get; init; } = 1.5;
+
+    /// <summary>
     /// Razão mínima entre a distância do segundo candidato e a do primeiro. Abaixo dela, as duas
     /// leituras são parecidas demais e o símbolo fica em dúvida.
     /// </summary>

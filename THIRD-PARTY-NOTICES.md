@@ -6,7 +6,15 @@
 | [Inter](https://github.com/rsms/inter) (via Avalonia.Fonts.Inter) | Fonte da interface | SIL OFL 1.1 |
 | [STIX Two Math](https://github.com/stipub/stixfonts) v2.13b171 | Fonte das fórmulas, embutida no app (`assets/fonts`) | SIL OFL 1.1 ([texto](assets/fonts/STIX-OFL.txt)) |
 | [$Q Super-Quick Recognizer](https://depts.washington.edu/acelab/proj/dollar/qdollar.html) | Algoritmo do reconhecedor de formas, reimplementado em `MGR.Recognition` | BSD (algoritmo publicado; nenhum código copiado) |
+| [ONNX Runtime](https://github.com/microsoft/onnxruntime) (Microsoft.ML.OnnxRuntime) | Executa o classificador neural de símbolos em CPU (`MGR.Recognition`) | MIT |
+| [HWRT database](https://zenodo.org/records/50022) (Martin Thoma) | Dados de treino do classificador de símbolos embutido (`assets/models`) | ODbL 1.0 (ver abaixo) |
 | [xUnit.net v3](https://github.com/xunit/xunit) | Testes (não distribuído) | Apache 2.0 |
 | [Avalonia.Headless](https://github.com/AvaloniaUI/Avalonia) | Testes de interface (não distribuído) | MIT |
 
 O CSharpMath foi avaliado na prova de renderização (`tools/MGR.RenderingSpike`) e não é usado pelo app.
+
+## Aviso de origem dos dados do classificador de símbolos
+
+O modelo `assets/models/symbol-classifier.onnx` foi treinado com dados do HWRT database (Martin Thoma), disponibilizado sob a Open Database License (ODbL) v1.0: https://opendatacommons.org/licenses/odbl/1-0/. O modelo é um trabalho produzido a partir dessa base; a base em si não é distribuída com o app. Classes ausentes no HWRT ("(", ")", "t", "=") foram geradas por procedimento no próprio projeto (`training/dataset.py`).
+
+O PyTorch e as demais bibliotecas de `training/` só são usados para treinar o modelo e não são distribuídos com o app.

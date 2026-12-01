@@ -7,7 +7,8 @@ namespace MGR.Recognition.Neural;
 
 public sealed record SymbolInput(IReadOnlyList<IReadOnlyList<InkPoint>> Strokes);
 
-public sealed record SymbolProbability(int ClassIndex, string Label, string Latex, bool IsJunk, double Probability);
+/// <param name="Logit">Saída bruta do modelo para a classe (antes da temperatura).</param>
+public sealed record SymbolProbability(int ClassIndex, string Label, string Latex, bool IsJunk, double Probability, double Logit);
 
 public sealed record SymbolClassification(IReadOnlyList<SymbolProbability> Probabilities, IReadOnlyList<float> Embedding);
 
@@ -46,6 +47,7 @@ public sealed class NeuralSymbolClassifier : IDisposable
     {
         ArgumentNullException.ThrowIfNull(modelBytes);
         if (metadata is null || metadata.Version != 1 || !double.IsFinite(metadata.Temperature) || metadata.Temperature <= 0
+            || (metadata.Scale is { } scale && (!double.IsFinite(scale) || scale <= 0))
             || metadata.Classes is null || (uint)metadata.JunkClass >= (uint)metadata.Classes.Length
             || metadata.Classes.Any(c => c is null || c.Latex is null || c.Label is null))
         {
@@ -71,6 +73,12 @@ public sealed class NeuralSymbolClassifier : IDisposable
     /// Retorna os resultados na ordem do lote, com as classes permitidas e a classe de lixo em ordem
     /// decrescente de probabilidade. Empates seguem a ordem das classes nos metadados.
     /// </summary>
+    /// <summary>Temperatura de calibração: probabilidade = softmax(logit / temperatura).</summary>
+    public double Temperature => _metadata.Temperature;
+
+    /// <summary>Escala da cabeça de cosseno (logit = escala × cosseno com o protótipo da classe), se informada.</summary>
+    public double? EmbeddingScale => _metadata.Scale;
+
     public IReadOnlyList<SymbolClassification> Classify(IReadOnlyList<SymbolInput> batch, IReadOnlySet<string>? allowedLabels = null)
     {
         ArgumentNullException.ThrowIfNull(batch);
@@ -184,7 +192,7 @@ public sealed class NeuralSymbolClassifier : IDisposable
             int index = eligible[i];
             ModelClass modelClass = _metadata.Classes[index];
             probabilities[i] = new SymbolProbability(index, modelClass.Label, modelClass.Latex,
-                index == _metadata.JunkClass, weights[i] / sum);
+                index == _metadata.JunkClass, weights[i] / sum, logits[index]);
         }
 
         Array.Sort(probabilities, static (a, b) =>
@@ -230,6 +238,7 @@ public sealed class NeuralSymbolClassifier : IDisposable
     {
         public required int Version { get; init; }
         public required double Temperature { get; init; }
+        public double? Scale { get; init; }
         public required int JunkClass { get; init; }
         public required ModelClass[] Classes { get; init; }
     }

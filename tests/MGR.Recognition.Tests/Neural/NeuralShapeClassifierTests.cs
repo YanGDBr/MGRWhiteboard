@@ -1,0 +1,147 @@
+using System.Collections.Immutable;
+
+using MGR.Core.Commands;
+using MGR.Core.Documents;
+using MGR.Core.Expressions;
+using MGR.Core.Geometry;
+using MGR.Core.Ink;
+using MGR.Recognition.Neural;
+using MGR.Recognition.Profile;
+using MGR.Recognition.Shapes;
+
+namespace MGR.Recognition.Tests.Neural;
+
+public sealed class NeuralShapeClassifierTests
+{
+    // Modelo sintético dos testes: classes "x", "×", "→" e lixo; o vetor é o próprio logit normalizado.
+    private static readonly NeuralSymbolClassifier s_tiny = new(
+        Path.Combine(AppContext.BaseDirectory, "Neural", "tiny-symbol-classifier.onnx"),
+        Path.Combine(AppContext.BaseDirectory, "Neural", "tiny-symbol-classifier.json"));
+
+    private static readonly IReadOnlyList<IReadOnlyList<InkPoint>> s_horizontal = [Line(0, 5, 40, 5)];
+    private static readonly IReadOnlyList<IReadOnlyList<InkPoint>> s_vertical = [Line(3, 0, 3, 40)];
+
+    [Fact]
+    public void DrawnTimesIsMergedIntoTheVariableX()
+    {
+        var classifier = new NeuralShapeClassifier(s_tiny);
+
+        ImmutableArray<ShapeCandidate> candidates = classifier.ClassifyBatch([s_horizontal])[0];
+        IReadOnlyList<SymbolProbability> raw = s_tiny.Classify([new SymbolInput(s_horizontal)])[0].Probabilities;
+
+        Assert.DoesNotContain(candidates, c => c.ShapeClass == "×");
+        double expected = raw.Where(p => p.Label is "x" or "×").Sum(p => p.Probability);
+        Assert.Equal(expected, candidates.Single(c => c.ShapeClass == "x").Probability, 9);
+        Assert.Contains(candidates, c => c.IsJunk);
+    }
+
+    [Fact]
+    public void CandidatesAreSortedProbabilitiesThatSumToOne()
+    {
+        var classifier = new NeuralShapeClassifier(s_tiny);
+
+        ImmutableArray<ShapeCandidate> candidates = classifier.ClassifyBatch([s_vertical])[0];
+
+        Assert.Equal(1.0, candidates.Sum(c => c.Probability), 9);
+        Assert.Equal(candidates.OrderByDescending(c => c.Probability), candidates);
+        Assert.All(candidates, c => Assert.Equal(-Math.Log(c.Probability), c.Distance, 9));
+        Assert.All(candidates, c => Assert.False(c.FromPersonalTemplate));
+    }
+
+    // O modelo sintético não informa a escala; com 100, um exemplo idêntico supera as leituras dele.
+    private static readonly PersonalizationOptions s_strong = new() { Scale = 100 };
+
+    [Fact]
+    public void PersonalSampleTeachesALabelTheModelDoesNotKnow()
+    {
+        HandwritingProfile profile = HandwritingProfile.Empty.Add(PersonalSample.Create("7", s_vertical));
+        NeuralShapeClassifier classifier = new NeuralShapeClassifier(s_tiny, s_strong).WithProfile(profile);
+
+        ShapeCandidate best = classifier.ClassifyBatch([s_vertical])[0][0];
+
+        Assert.Equal(1, classifier.PrototypeCount);
+        Assert.Equal("7", best.ShapeClass);
+        Assert.True(best.FromPersonalTemplate);
+        Assert.True(best.Probability > 0.6);
+    }
+
+    [Fact]
+    public void PersonalSampleLosesWhenItIsLessSimilarThanTheModelPrototypes()
+    {
+        // Com bônus −1 a semelhança pessoal fica ≤ 0: o exemplo não supera nenhuma leitura do modelo.
+        var weak = new PersonalizationOptions { Scale = 100, Bonus = -1 };
+        HandwritingProfile profile = HandwritingProfile.Empty.Add(PersonalSample.Create("7", s_vertical));
+        NeuralShapeClassifier classifier = new NeuralShapeClassifier(s_tiny, weak).WithProfile(profile);
+        NeuralShapeClassifier plain = new(s_tiny, weak);
+
+        ImmutableArray<ShapeCandidate> different = classifier.ClassifyBatch([s_horizontal])[0];
+        ImmutableArray<ShapeCandidate> withoutProfile = plain.ClassifyBatch([s_horizontal])[0];
+
+        Assert.NotEqual("7", different[0].ShapeClass);
+        Assert.Equal(withoutProfile[0].ShapeClass, different[0].ShapeClass);
+        Assert.Equal(withoutProfile[0].Probability, different[0].Probability, 3);
+    }
+
+    [Fact]
+    public void EmptyProfileRemovesPersonalSamples()
+    {
+        HandwritingProfile profile = HandwritingProfile.Empty.Add(PersonalSample.Create("7", s_vertical));
+        NeuralShapeClassifier classifier = new NeuralShapeClassifier(s_tiny).WithProfile(profile).WithProfile(HandwritingProfile.Empty);
+
+        Assert.Equal(0, classifier.PrototypeCount);
+    }
+
+    [Theory]
+    [InlineData(ShapeClasses.Plus, "+")]
+    [InlineData(ShapeClasses.HorizontalLine, "−")]
+    [InlineData(ShapeClasses.EqualsSign, "=")]
+    [InlineData(ShapeClasses.X, "x")]
+    [InlineData("7", "7")]
+    [InlineData("a", "a")]
+    [InlineData("O", "0")]
+    [InlineData("C", "c")]
+    public void ProfileShapesBecomeMeanings(string shapeClass, string label) =>
+        Assert.Equal(label, NeuralShapeClassifier.LabelOf(shapeClass));
+
+    [Fact]
+    public void BundledModelReadsAPlusAndAZero()
+    {
+        NeuralShapeClassifier classifier = NeuralShapeClassifier.CreateDefault()
+            ?? throw new InvalidOperationException("O modelo embutido não carregou.");
+        IReadOnlyList<IReadOnlyList<InkPoint>> plus = [Line(0, 20, 40, 20), Line(20, 0, 20, 40)];
+        IReadOnlyList<IReadOnlyList<InkPoint>> zero = [Ellipse(20, 30, 14, 26)];
+
+        IReadOnlyList<ImmutableArray<ShapeCandidate>> results = classifier.ClassifyBatch([plus, zero]);
+
+        Assert.Equal("+", results[0][0].ShapeClass);
+        Assert.Equal("0", results[1][0].ShapeClass);
+    }
+
+    [Fact]
+    public void BundledModelKeepsCrossingStrokesTogether()
+    {
+        NeuralShapeClassifier classifier = NeuralShapeClassifier.CreateDefault()
+            ?? throw new InvalidOperationException("O modelo embutido não carregou.");
+        var document = new BoardDocument();
+        var history = new CommandHistory(document);
+        history.Execute(DocumentCommands.AddStroke(Stroke.Create(Line(0, 20, 40, 20, start: 0), StrokeKind.Formula)));
+        history.Execute(DocumentCommands.AddStroke(Stroke.Create(Line(20, 0, 20, 40, start: 500), StrokeKind.Formula)));
+
+        RegionRecognition result = new ExpressionRecognizer(classifier)
+            .Recognize(RegionSnapshot.Capture(document, new Bounds(-1000, -1000, 1000, 1000)));
+
+        RecognizedExpression expression = Assert.Single(result.Expressions);
+        Assert.Single(expression.Symbols);
+        Assert.Equal("+", MathText.Format(expression.Root));
+    }
+
+    private static IReadOnlyList<InkPoint> Line(double x1, double y1, double x2, double y2, long start = 0) =>
+        [.. Enumerable.Range(0, 20).Select(i => new InkPoint(x1 + ((x2 - x1) * i / 19.0), y1 + ((y2 - y1) * i / 19.0), start + (i * 10)))];
+
+    private static IReadOnlyList<InkPoint> Ellipse(double cx, double cy, double rx, double ry) =>
+        [.. Enumerable.Range(0, 40).Select(i =>
+        {
+            double angle = -Math.PI / 2 - (2 * Math.PI * i / 39.0);
+            return new InkPoint(cx + (rx * Math.Cos(angle)), cy + (ry * Math.Sin(angle)), i * 10);
+        })];
+}

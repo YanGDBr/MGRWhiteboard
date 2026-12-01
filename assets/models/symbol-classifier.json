@@ -1,0 +1,1508 @@
+{
+ "version": 1,
+ "temperature": 0.9685930609703064,
+ "scale": 15.66712760925293,
+ "junkClass": 374,
+ "classes": [
+  {
+   "latex": "(",
+   "label": "("
+  },
+  {
+   "latex": ")",
+   "label": ")"
+  },
+  {
+   "latex": "+",
+   "label": "+"
+  },
+  {
+   "latex": "-",
+   "label": "−"
+  },
+  {
+   "latex": "/",
+   "label": "/"
+  },
+  {
+   "latex": "0",
+   "label": "0"
+  },
+  {
+   "latex": "1",
+   "label": "1"
+  },
+  {
+   "latex": "2",
+   "label": "2"
+  },
+  {
+   "latex": "3",
+   "label": "3"
+  },
+  {
+   "latex": "4",
+   "label": "4"
+  },
+  {
+   "latex": "5",
+   "label": "5"
+  },
+  {
+   "latex": "6",
+   "label": "6"
+  },
+  {
+   "latex": "7",
+   "label": "7"
+  },
+  {
+   "latex": "8",
+   "label": "8"
+  },
+  {
+   "latex": "9",
+   "label": "9"
+  },
+  {
+   "latex": "<",
+   "label": "<"
+  },
+  {
+   "latex": "=",
+   "label": "="
+  },
+  {
+   "latex": ">",
+   "label": ">"
+  },
+  {
+   "latex": "A",
+   "label": "A"
+  },
+  {
+   "latex": "B",
+   "label": "B"
+  },
+  {
+   "latex": "C",
+   "label": "C"
+  },
+  {
+   "latex": "D",
+   "label": "D"
+  },
+  {
+   "latex": "E",
+   "label": "E"
+  },
+  {
+   "latex": "F",
+   "label": "F"
+  },
+  {
+   "latex": "G",
+   "label": "G"
+  },
+  {
+   "latex": "H",
+   "label": "H"
+  },
+  {
+   "latex": "I",
+   "label": "I"
+  },
+  {
+   "latex": "J",
+   "label": "J"
+  },
+  {
+   "latex": "K",
+   "label": "K"
+  },
+  {
+   "latex": "L",
+   "label": "L"
+  },
+  {
+   "latex": "M",
+   "label": "M"
+  },
+  {
+   "latex": "N",
+   "label": "N"
+  },
+  {
+   "latex": "O",
+   "label": "O"
+  },
+  {
+   "latex": "P",
+   "label": "P"
+  },
+  {
+   "latex": "Q",
+   "label": "Q"
+  },
+  {
+   "latex": "R",
+   "label": "R"
+  },
+  {
+   "latex": "S",
+   "label": "S"
+  },
+  {
+   "latex": "T",
+   "label": "T"
+  },
+  {
+   "latex": "U",
+   "label": "U"
+  },
+  {
+   "latex": "V",
+   "label": "V"
+  },
+  {
+   "latex": "W",
+   "label": "W"
+  },
+  {
+   "latex": "X",
+   "label": "X"
+  },
+  {
+   "latex": "Y",
+   "label": "Y"
+  },
+  {
+   "latex": "Z",
+   "label": "Z"
+  },
+  {
+   "latex": "[",
+   "label": "["
+  },
+  {
+   "latex": "\\#",
+   "label": "\\#"
+  },
+  {
+   "latex": "\\$",
+   "label": "\\$"
+  },
+  {
+   "latex": "\\%",
+   "label": "\\%"
+  },
+  {
+   "latex": "\\&",
+   "label": "\\&"
+  },
+  {
+   "latex": "\\AA",
+   "label": "\\AA"
+  },
+  {
+   "latex": "\\AE",
+   "label": "\\AE"
+  },
+  {
+   "latex": "\\Bowtie",
+   "label": "\\Bowtie"
+  },
+  {
+   "latex": "\\Delta",
+   "label": "Δ"
+  },
+  {
+   "latex": "\\Downarrow",
+   "label": "\\Downarrow"
+  },
+  {
+   "latex": "\\Gamma",
+   "label": "\\Gamma"
+  },
+  {
+   "latex": "\\Im",
+   "label": "\\Im"
+  },
+  {
+   "latex": "\\L",
+   "label": "\\L"
+  },
+  {
+   "latex": "\\Lambda",
+   "label": "\\Lambda"
+  },
+  {
+   "latex": "\\Leftarrow",
+   "label": "\\Leftarrow"
+  },
+  {
+   "latex": "\\Leftrightarrow",
+   "label": "\\Leftrightarrow"
+  },
+  {
+   "latex": "\\Longleftrightarrow",
+   "label": "\\Longleftrightarrow"
+  },
+  {
+   "latex": "\\Longrightarrow",
+   "label": "\\Longrightarrow"
+  },
+  {
+   "latex": "\\O",
+   "label": "\\O"
+  },
+  {
+   "latex": "\\Omega",
+   "label": "\\Omega"
+  },
+  {
+   "latex": "\\Phi",
+   "label": "\\Phi"
+  },
+  {
+   "latex": "\\Pi",
+   "label": "\\Pi"
+  },
+  {
+   "latex": "\\Psi",
+   "label": "\\Psi"
+  },
+  {
+   "latex": "\\Re",
+   "label": "\\Re"
+  },
+  {
+   "latex": "\\Rightarrow",
+   "label": "⇒"
+  },
+  {
+   "latex": "\\S",
+   "label": "\\S"
+  },
+  {
+   "latex": "\\Sigma",
+   "label": "\\Sigma"
+  },
+  {
+   "latex": "\\Theta",
+   "label": "\\Theta"
+  },
+  {
+   "latex": "\\Vdash",
+   "label": "\\Vdash"
+  },
+  {
+   "latex": "\\Xi",
+   "label": "\\Xi"
+  },
+  {
+   "latex": "\\aa",
+   "label": "\\aa"
+  },
+  {
+   "latex": "\\ae",
+   "label": "\\ae"
+  },
+  {
+   "latex": "\\aleph",
+   "label": "\\aleph"
+  },
+  {
+   "latex": "\\alpha",
+   "label": "α"
+  },
+  {
+   "latex": "\\amalg",
+   "label": "\\amalg"
+  },
+  {
+   "latex": "\\angle",
+   "label": "\\angle"
+  },
+  {
+   "latex": "\\approx",
+   "label": "\\approx"
+  },
+  {
+   "latex": "\\ast",
+   "label": "\\ast"
+  },
+  {
+   "latex": "\\astrosun",
+   "label": "\\astrosun"
+  },
+  {
+   "latex": "\\asymp",
+   "label": "\\asymp"
+  },
+  {
+   "latex": "\\backsim",
+   "label": "\\backsim"
+  },
+  {
+   "latex": "\\backslash",
+   "label": "\\backslash"
+  },
+  {
+   "latex": "\\barwedge",
+   "label": "\\barwedge"
+  },
+  {
+   "latex": "\\because",
+   "label": "\\because"
+  },
+  {
+   "latex": "\\beta",
+   "label": "β"
+  },
+  {
+   "latex": "\\between",
+   "label": "\\between"
+  },
+  {
+   "latex": "\\blacksquare",
+   "label": "\\blacksquare"
+  },
+  {
+   "latex": "\\blacktriangleright",
+   "label": "\\blacktriangleright"
+  },
+  {
+   "latex": "\\bot",
+   "label": "\\bot"
+  },
+  {
+   "latex": "\\bowtie",
+   "label": "\\bowtie"
+  },
+  {
+   "latex": "\\boxdot",
+   "label": "\\boxdot"
+  },
+  {
+   "latex": "\\boxplus",
+   "label": "\\boxplus"
+  },
+  {
+   "latex": "\\boxtimes",
+   "label": "\\boxtimes"
+  },
+  {
+   "latex": "\\bullet",
+   "label": "\\bullet"
+  },
+  {
+   "latex": "\\cap",
+   "label": "\\cap"
+  },
+  {
+   "latex": "\\cdot",
+   "label": "·"
+  },
+  {
+   "latex": "\\celsius",
+   "label": "\\celsius"
+  },
+  {
+   "latex": "\\checked",
+   "label": "\\checked"
+  },
+  {
+   "latex": "\\checkmark",
+   "label": "\\checkmark"
+  },
+  {
+   "latex": "\\chi",
+   "label": "\\chi"
+  },
+  {
+   "latex": "\\circ",
+   "label": "\\circ"
+  },
+  {
+   "latex": "\\circlearrowleft",
+   "label": "\\circlearrowleft"
+  },
+  {
+   "latex": "\\circlearrowright",
+   "label": "\\circlearrowright"
+  },
+  {
+   "latex": "\\circledR",
+   "label": "\\circledR"
+  },
+  {
+   "latex": "\\circledast",
+   "label": "\\circledast"
+  },
+  {
+   "latex": "\\circledcirc",
+   "label": "\\circledcirc"
+  },
+  {
+   "latex": "\\clubsuit",
+   "label": "\\clubsuit"
+  },
+  {
+   "latex": "\\cong",
+   "label": "\\cong"
+  },
+  {
+   "latex": "\\coprod",
+   "label": "\\coprod"
+  },
+  {
+   "latex": "\\copyright",
+   "label": "\\copyright"
+  },
+  {
+   "latex": "\\cup",
+   "label": "\\cup"
+  },
+  {
+   "latex": "\\curvearrowright",
+   "label": "\\curvearrowright"
+  },
+  {
+   "latex": "\\dag",
+   "label": "\\dag"
+  },
+  {
+   "latex": "\\dashv",
+   "label": "\\dashv"
+  },
+  {
+   "latex": "\\ddots",
+   "label": "\\ddots"
+  },
+  {
+   "latex": "\\degree",
+   "label": "\\degree"
+  },
+  {
+   "latex": "\\delta",
+   "label": "δ"
+  },
+  {
+   "latex": "\\diameter",
+   "label": "\\diameter"
+  },
+  {
+   "latex": "\\diamond",
+   "label": "\\diamond"
+  },
+  {
+   "latex": "\\diamondsuit",
+   "label": "\\diamondsuit"
+  },
+  {
+   "latex": "\\div",
+   "label": "÷"
+  },
+  {
+   "latex": "\\doteq",
+   "label": "\\doteq"
+  },
+  {
+   "latex": "\\dots",
+   "label": "\\dots"
+  },
+  {
+   "latex": "\\dotsc",
+   "label": "\\dotsc"
+  },
+  {
+   "latex": "\\downarrow",
+   "label": "\\downarrow"
+  },
+  {
+   "latex": "\\ell",
+   "label": "\\ell"
+  },
+  {
+   "latex": "\\emptyset",
+   "label": "\\emptyset"
+  },
+  {
+   "latex": "\\epsilon",
+   "label": "\\epsilon"
+  },
+  {
+   "latex": "\\equiv",
+   "label": "\\equiv"
+  },
+  {
+   "latex": "\\eta",
+   "label": "\\eta"
+  },
+  {
+   "latex": "\\exists",
+   "label": "\\exists"
+  },
+  {
+   "latex": "\\female",
+   "label": "\\female"
+  },
+  {
+   "latex": "\\fint",
+   "label": "\\fint"
+  },
+  {
+   "latex": "\\flat",
+   "label": "\\flat"
+  },
+  {
+   "latex": "\\forall",
+   "label": "\\forall"
+  },
+  {
+   "latex": "\\frown",
+   "label": "\\frown"
+  },
+  {
+   "latex": "\\fullmoon",
+   "label": "\\fullmoon"
+  },
+  {
+   "latex": "\\gamma",
+   "label": "\\gamma"
+  },
+  {
+   "latex": "\\geq",
+   "label": "≥"
+  },
+  {
+   "latex": "\\geqslant",
+   "label": "\\geqslant"
+  },
+  {
+   "latex": "\\gtrless",
+   "label": "\\gtrless"
+  },
+  {
+   "latex": "\\gtrsim",
+   "label": "\\gtrsim"
+  },
+  {
+   "latex": "\\guillemotleft",
+   "label": "\\guillemotleft"
+  },
+  {
+   "latex": "\\hbar",
+   "label": "\\hbar"
+  },
+  {
+   "latex": "\\heartsuit",
+   "label": "\\heartsuit"
+  },
+  {
+   "latex": "\\hookrightarrow",
+   "label": "\\hookrightarrow"
+  },
+  {
+   "latex": "\\iddots",
+   "label": "\\iddots"
+  },
+  {
+   "latex": "\\in",
+   "label": "\\in"
+  },
+  {
+   "latex": "\\infty",
+   "label": "∞"
+  },
+  {
+   "latex": "\\int",
+   "label": "∫"
+  },
+  {
+   "latex": "\\iota",
+   "label": "\\iota"
+  },
+  {
+   "latex": "\\kappa",
+   "label": "\\kappa"
+  },
+  {
+   "latex": "\\lambda",
+   "label": "λ"
+  },
+  {
+   "latex": "\\langle",
+   "label": "\\langle"
+  },
+  {
+   "latex": "\\lceil",
+   "label": "\\lceil"
+  },
+  {
+   "latex": "\\leadsto",
+   "label": "\\leadsto"
+  },
+  {
+   "latex": "\\leftarrow",
+   "label": "←"
+  },
+  {
+   "latex": "\\leftharpoondown",
+   "label": "↽"
+  },
+  {
+   "latex": "\\leftmoon",
+   "label": "\\leftmoon"
+  },
+  {
+   "latex": "\\leftrightarrow",
+   "label": "\\leftrightarrow"
+  },
+  {
+   "latex": "\\leq",
+   "label": "≤"
+  },
+  {
+   "latex": "\\leqslant",
+   "label": "\\leqslant"
+  },
+  {
+   "latex": "\\lesssim",
+   "label": "\\lesssim"
+  },
+  {
+   "latex": "\\lfloor",
+   "label": "\\lfloor"
+  },
+  {
+   "latex": "\\lhd",
+   "label": "\\lhd"
+  },
+  {
+   "latex": "\\lightning",
+   "label": "\\lightning"
+  },
+  {
+   "latex": "\\llbracket",
+   "label": "\\llbracket"
+  },
+  {
+   "latex": "\\longmapsto",
+   "label": "\\longmapsto"
+  },
+  {
+   "latex": "\\longrightarrow",
+   "label": "\\longrightarrow"
+  },
+  {
+   "latex": "\\lozenge",
+   "label": "\\lozenge"
+  },
+  {
+   "latex": "\\ltimes",
+   "label": "\\ltimes"
+  },
+  {
+   "latex": "\\male",
+   "label": "\\male"
+  },
+  {
+   "latex": "\\mapsfrom",
+   "label": "\\mapsfrom"
+  },
+  {
+   "latex": "\\mapsto",
+   "label": "\\mapsto"
+  },
+  {
+   "latex": "\\mars",
+   "label": "\\mars"
+  },
+  {
+   "latex": "\\mathbb{1}",
+   "label": "\\mathbb{1}"
+  },
+  {
+   "latex": "\\mathbb{H}",
+   "label": "\\mathbb{H}"
+  },
+  {
+   "latex": "\\mathbb{N}",
+   "label": "\\mathbb{N}"
+  },
+  {
+   "latex": "\\mathbb{Q}",
+   "label": "\\mathbb{Q}"
+  },
+  {
+   "latex": "\\mathbb{R}",
+   "label": "\\mathbb{R}"
+  },
+  {
+   "latex": "\\mathbb{Z}",
+   "label": "\\mathbb{Z}"
+  },
+  {
+   "latex": "\\mathcal{A}",
+   "label": "\\mathcal{A}"
+  },
+  {
+   "latex": "\\mathcal{B}",
+   "label": "\\mathcal{B}"
+  },
+  {
+   "latex": "\\mathcal{C}",
+   "label": "\\mathcal{C}"
+  },
+  {
+   "latex": "\\mathcal{D}",
+   "label": "\\mathcal{D}"
+  },
+  {
+   "latex": "\\mathcal{E}",
+   "label": "\\mathcal{E}"
+  },
+  {
+   "latex": "\\mathcal{F}",
+   "label": "\\mathcal{F}"
+  },
+  {
+   "latex": "\\mathcal{G}",
+   "label": "\\mathcal{G}"
+  },
+  {
+   "latex": "\\mathcal{H}",
+   "label": "\\mathcal{H}"
+  },
+  {
+   "latex": "\\mathcal{L}",
+   "label": "\\mathcal{L}"
+  },
+  {
+   "latex": "\\mathcal{M}",
+   "label": "\\mathcal{M}"
+  },
+  {
+   "latex": "\\mathcal{N}",
+   "label": "\\mathcal{N}"
+  },
+  {
+   "latex": "\\mathcal{O}",
+   "label": "\\mathcal{O}"
+  },
+  {
+   "latex": "\\mathcal{P}",
+   "label": "\\mathcal{P}"
+  },
+  {
+   "latex": "\\mathcal{R}",
+   "label": "\\mathcal{R}"
+  },
+  {
+   "latex": "\\mathcal{S}",
+   "label": "\\mathcal{S}"
+  },
+  {
+   "latex": "\\mathcal{T}",
+   "label": "\\mathcal{T}"
+  },
+  {
+   "latex": "\\mathcal{U}",
+   "label": "\\mathcal{U}"
+  },
+  {
+   "latex": "\\mathcal{X}",
+   "label": "\\mathcal{X}"
+  },
+  {
+   "latex": "\\mathcal{Z}",
+   "label": "\\mathcal{Z}"
+  },
+  {
+   "latex": "\\mathds{1}",
+   "label": "\\mathds{1}"
+  },
+  {
+   "latex": "\\mathds{C}",
+   "label": "\\mathds{C}"
+  },
+  {
+   "latex": "\\mathds{E}",
+   "label": "\\mathds{E}"
+  },
+  {
+   "latex": "\\mathds{N}",
+   "label": "\\mathds{N}"
+  },
+  {
+   "latex": "\\mathds{P}",
+   "label": "\\mathds{P}"
+  },
+  {
+   "latex": "\\mathds{Q}",
+   "label": "\\mathds{Q}"
+  },
+  {
+   "latex": "\\mathds{R}",
+   "label": "\\mathds{R}"
+  },
+  {
+   "latex": "\\mathds{Z}",
+   "label": "\\mathds{Z}"
+  },
+  {
+   "latex": "\\mathfrak{A}",
+   "label": "\\mathfrak{A}"
+  },
+  {
+   "latex": "\\mathfrak{M}",
+   "label": "\\mathfrak{M}"
+  },
+  {
+   "latex": "\\mathfrak{S}",
+   "label": "\\mathfrak{S}"
+  },
+  {
+   "latex": "\\mathfrak{X}",
+   "label": "\\mathfrak{X}"
+  },
+  {
+   "latex": "\\mathscr{A}",
+   "label": "\\mathscr{A}"
+  },
+  {
+   "latex": "\\mathscr{C}",
+   "label": "\\mathscr{C}"
+  },
+  {
+   "latex": "\\mathscr{D}",
+   "label": "\\mathscr{D}"
+  },
+  {
+   "latex": "\\mathscr{E}",
+   "label": "\\mathscr{E}"
+  },
+  {
+   "latex": "\\mathscr{F}",
+   "label": "\\mathscr{F}"
+  },
+  {
+   "latex": "\\mathscr{H}",
+   "label": "\\mathscr{H}"
+  },
+  {
+   "latex": "\\mathscr{L}",
+   "label": "\\mathscr{L}"
+  },
+  {
+   "latex": "\\mathscr{P}",
+   "label": "\\mathscr{P}"
+  },
+  {
+   "latex": "\\mathscr{S}",
+   "label": "\\mathscr{S}"
+  },
+  {
+   "latex": "\\mathsection",
+   "label": "\\mathsection"
+  },
+  {
+   "latex": "\\mid",
+   "label": "\\mid"
+  },
+  {
+   "latex": "\\models",
+   "label": "\\models"
+  },
+  {
+   "latex": "\\mp",
+   "label": "\\mp"
+  },
+  {
+   "latex": "\\mu",
+   "label": "μ"
+  },
+  {
+   "latex": "\\multimap",
+   "label": "\\multimap"
+  },
+  {
+   "latex": "\\nRightarrow",
+   "label": "\\nRightarrow"
+  },
+  {
+   "latex": "\\nabla",
+   "label": "\\nabla"
+  },
+  {
+   "latex": "\\nearrow",
+   "label": "\\nearrow"
+  },
+  {
+   "latex": "\\neg",
+   "label": "\\neg"
+  },
+  {
+   "latex": "\\neq",
+   "label": "≠"
+  },
+  {
+   "latex": "\\nexists",
+   "label": "\\nexists"
+  },
+  {
+   "latex": "\\ni",
+   "label": "\\ni"
+  },
+  {
+   "latex": "\\nmid",
+   "label": "\\nmid"
+  },
+  {
+   "latex": "\\not\\equiv",
+   "label": "\\not\\equiv"
+  },
+  {
+   "latex": "\\notin",
+   "label": "\\notin"
+  },
+  {
+   "latex": "\\nrightarrow",
+   "label": "\\nrightarrow"
+  },
+  {
+   "latex": "\\nsubseteq",
+   "label": "\\nsubseteq"
+  },
+  {
+   "latex": "\\nu",
+   "label": "\\nu"
+  },
+  {
+   "latex": "\\nvDash",
+   "label": "\\nvDash"
+  },
+  {
+   "latex": "\\o",
+   "label": "\\o"
+  },
+  {
+   "latex": "\\odot",
+   "label": "\\odot"
+  },
+  {
+   "latex": "\\ohm",
+   "label": "\\ohm"
+  },
+  {
+   "latex": "\\oiint",
+   "label": "\\oiint"
+  },
+  {
+   "latex": "\\oint",
+   "label": "\\oint"
+  },
+  {
+   "latex": "\\omega",
+   "label": "ω"
+  },
+  {
+   "latex": "\\ominus",
+   "label": "\\ominus"
+  },
+  {
+   "latex": "\\oplus",
+   "label": "\\oplus"
+  },
+  {
+   "latex": "\\otimes",
+   "label": "\\otimes"
+  },
+  {
+   "latex": "\\parallel",
+   "label": "\\parallel"
+  },
+  {
+   "latex": "\\parr",
+   "label": "\\parr"
+  },
+  {
+   "latex": "\\partial",
+   "label": "\\partial"
+  },
+  {
+   "latex": "\\perp",
+   "label": "\\perp"
+  },
+  {
+   "latex": "\\phi",
+   "label": "\\phi"
+  },
+  {
+   "latex": "\\pi",
+   "label": "π"
+  },
+  {
+   "latex": "\\pitchfork",
+   "label": "\\pitchfork"
+  },
+  {
+   "latex": "\\pm",
+   "label": "±"
+  },
+  {
+   "latex": "\\pounds",
+   "label": "\\pounds"
+  },
+  {
+   "latex": "\\prec",
+   "label": "\\prec"
+  },
+  {
+   "latex": "\\preccurlyeq",
+   "label": "\\preccurlyeq"
+  },
+  {
+   "latex": "\\preceq",
+   "label": "\\preceq"
+  },
+  {
+   "latex": "\\prime",
+   "label": "\\prime"
+  },
+  {
+   "latex": "\\prod",
+   "label": "\\prod"
+  },
+  {
+   "latex": "\\propto",
+   "label": "\\propto"
+  },
+  {
+   "latex": "\\psi",
+   "label": "\\psi"
+  },
+  {
+   "latex": "\\rangle",
+   "label": "\\rangle"
+  },
+  {
+   "latex": "\\rceil",
+   "label": "\\rceil"
+  },
+  {
+   "latex": "\\rfloor",
+   "label": "\\rfloor"
+  },
+  {
+   "latex": "\\rho",
+   "label": "ρ"
+  },
+  {
+   "latex": "\\rightarrow",
+   "label": "→"
+  },
+  {
+   "latex": "\\rightharpoonup",
+   "label": "⇀"
+  },
+  {
+   "latex": "\\rightleftarrows",
+   "label": "\\rightleftarrows"
+  },
+  {
+   "latex": "\\rightleftharpoons",
+   "label": "⇌"
+  },
+  {
+   "latex": "\\rightrightarrows",
+   "label": "\\rightrightarrows"
+  },
+  {
+   "latex": "\\rightsquigarrow",
+   "label": "\\rightsquigarrow"
+  },
+  {
+   "latex": "\\rrbracket",
+   "label": "\\rrbracket"
+  },
+  {
+   "latex": "\\rtimes",
+   "label": "\\rtimes"
+  },
+  {
+   "latex": "\\searrow",
+   "label": "\\searrow"
+  },
+  {
+   "latex": "\\setminus",
+   "label": "\\setminus"
+  },
+  {
+   "latex": "\\sharp",
+   "label": "\\sharp"
+  },
+  {
+   "latex": "\\shortrightarrow",
+   "label": "\\shortrightarrow"
+  },
+  {
+   "latex": "\\sigma",
+   "label": "σ"
+  },
+  {
+   "latex": "\\sim",
+   "label": "\\sim"
+  },
+  {
+   "latex": "\\simeq",
+   "label": "\\simeq"
+  },
+  {
+   "latex": "\\sphericalangle",
+   "label": "\\sphericalangle"
+  },
+  {
+   "latex": "\\sqcap",
+   "label": "\\sqcap"
+  },
+  {
+   "latex": "\\sqcup",
+   "label": "\\sqcup"
+  },
+  {
+   "latex": "\\sqrt{}",
+   "label": "\\sqrt{}"
+  },
+  {
+   "latex": "\\sqsubseteq",
+   "label": "\\sqsubseteq"
+  },
+  {
+   "latex": "\\square",
+   "label": "\\square"
+  },
+  {
+   "latex": "\\ss",
+   "label": "\\ss"
+  },
+  {
+   "latex": "\\star",
+   "label": "\\star"
+  },
+  {
+   "latex": "\\subset",
+   "label": "\\subset"
+  },
+  {
+   "latex": "\\subseteq",
+   "label": "\\subseteq"
+  },
+  {
+   "latex": "\\subsetneq",
+   "label": "\\subsetneq"
+  },
+  {
+   "latex": "\\succ",
+   "label": "\\succ"
+  },
+  {
+   "latex": "\\succeq",
+   "label": "\\succeq"
+  },
+  {
+   "latex": "\\sum",
+   "label": "Σ"
+  },
+  {
+   "latex": "\\sun",
+   "label": "\\sun"
+  },
+  {
+   "latex": "\\supset",
+   "label": "\\supset"
+  },
+  {
+   "latex": "\\supseteq",
+   "label": "\\supseteq"
+  },
+  {
+   "latex": "\\tau",
+   "label": "\\tau"
+  },
+  {
+   "latex": "\\therefore",
+   "label": "\\therefore"
+  },
+  {
+   "latex": "\\theta",
+   "label": "θ"
+  },
+  {
+   "latex": "\\times",
+   "label": "×"
+  },
+  {
+   "latex": "\\top",
+   "label": "\\top"
+  },
+  {
+   "latex": "\\triangle",
+   "label": "\\triangle"
+  },
+  {
+   "latex": "\\triangledown",
+   "label": "\\triangledown"
+  },
+  {
+   "latex": "\\triangleleft",
+   "label": "\\triangleleft"
+  },
+  {
+   "latex": "\\trianglelefteq",
+   "label": "\\trianglelefteq"
+  },
+  {
+   "latex": "\\triangleq",
+   "label": "\\triangleq"
+  },
+  {
+   "latex": "\\triangleright",
+   "label": "\\triangleright"
+  },
+  {
+   "latex": "\\twoheadrightarrow",
+   "label": "\\twoheadrightarrow"
+  },
+  {
+   "latex": "\\uparrow",
+   "label": "\\uparrow"
+  },
+  {
+   "latex": "\\upharpoonright",
+   "label": "\\upharpoonright"
+  },
+  {
+   "latex": "\\uplus",
+   "label": "\\uplus"
+  },
+  {
+   "latex": "\\vDash",
+   "label": "\\vDash"
+  },
+  {
+   "latex": "\\varepsilon",
+   "label": "\\varepsilon"
+  },
+  {
+   "latex": "\\varkappa",
+   "label": "\\varkappa"
+  },
+  {
+   "latex": "\\varnothing",
+   "label": "\\varnothing"
+  },
+  {
+   "latex": "\\varoiint",
+   "label": "\\varoiint"
+  },
+  {
+   "latex": "\\varphi",
+   "label": "\\varphi"
+  },
+  {
+   "latex": "\\varpi",
+   "label": "\\varpi"
+  },
+  {
+   "latex": "\\varpropto",
+   "label": "\\varpropto"
+  },
+  {
+   "latex": "\\varrho",
+   "label": "\\varrho"
+  },
+  {
+   "latex": "\\varsubsetneq",
+   "label": "\\varsubsetneq"
+  },
+  {
+   "latex": "\\vartheta",
+   "label": "\\vartheta"
+  },
+  {
+   "latex": "\\vartriangle",
+   "label": "\\vartriangle"
+  },
+  {
+   "latex": "\\vdash",
+   "label": "\\vdash"
+  },
+  {
+   "latex": "\\vdots",
+   "label": "\\vdots"
+  },
+  {
+   "latex": "\\vee",
+   "label": "\\vee"
+  },
+  {
+   "latex": "\\venus",
+   "label": "\\venus"
+  },
+  {
+   "latex": "\\wedge",
+   "label": "\\wedge"
+  },
+  {
+   "latex": "\\with",
+   "label": "\\with"
+  },
+  {
+   "latex": "\\wp",
+   "label": "\\wp"
+  },
+  {
+   "latex": "\\wr",
+   "label": "\\wr"
+  },
+  {
+   "latex": "\\xi",
+   "label": "\\xi"
+  },
+  {
+   "latex": "\\zeta",
+   "label": "\\zeta"
+  },
+  {
+   "latex": "\\{",
+   "label": "\\{"
+  },
+  {
+   "latex": "\\|",
+   "label": "\\|"
+  },
+  {
+   "latex": "\\}",
+   "label": "\\}"
+  },
+  {
+   "latex": "]",
+   "label": "]"
+  },
+  {
+   "latex": "a",
+   "label": "a"
+  },
+  {
+   "latex": "b",
+   "label": "b"
+  },
+  {
+   "latex": "c",
+   "label": "c"
+  },
+  {
+   "latex": "d",
+   "label": "d"
+  },
+  {
+   "latex": "e",
+   "label": "e"
+  },
+  {
+   "latex": "f",
+   "label": "f"
+  },
+  {
+   "latex": "g",
+   "label": "g"
+  },
+  {
+   "latex": "h",
+   "label": "h"
+  },
+  {
+   "latex": "i",
+   "label": "i"
+  },
+  {
+   "latex": "j",
+   "label": "j"
+  },
+  {
+   "latex": "k",
+   "label": "k"
+  },
+  {
+   "latex": "l",
+   "label": "l"
+  },
+  {
+   "latex": "m",
+   "label": "m"
+  },
+  {
+   "latex": "n",
+   "label": "n"
+  },
+  {
+   "latex": "o",
+   "label": "o"
+  },
+  {
+   "latex": "p",
+   "label": "p"
+  },
+  {
+   "latex": "q",
+   "label": "q"
+  },
+  {
+   "latex": "r",
+   "label": "r"
+  },
+  {
+   "latex": "s",
+   "label": "s"
+  },
+  {
+   "latex": "t",
+   "label": "t"
+  },
+  {
+   "latex": "u",
+   "label": "u"
+  },
+  {
+   "latex": "v",
+   "label": "v"
+  },
+  {
+   "latex": "w",
+   "label": "w"
+  },
+  {
+   "latex": "x",
+   "label": "x"
+  },
+  {
+   "latex": "y",
+   "label": "y"
+  },
+  {
+   "latex": "z",
+   "label": "z"
+  },
+  {
+   "latex": "|",
+   "label": "|"
+  },
+  {
+   "latex": "<junk>",
+   "label": "<junk>"
+  }
+ ]
+}

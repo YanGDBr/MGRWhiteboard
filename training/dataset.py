@@ -9,7 +9,7 @@ import torch
 from torch.utils.data import Dataset
 
 import preprocess as P
-from labels import JUNK, SYNTHETIC_CLASSES, app_label
+from labels import JUNK, PROCEDURAL_CLASSES, SYNTHETIC_CLASSES, app_label
 
 DATA = Path(__file__).resolve().parents[1] / "data" / "external" / "hwrt" / "hwrt.pkl"
 _OFFSETS = np.array([(dx, dy) for dy in range(-2, 3) for dx in range(-2, 3)], dtype=np.int64)
@@ -101,8 +101,56 @@ def _merge(a, b, rng: random.Random, overlap: bool):
     return a + [st + shift for st in b]
 
 
+def _paren(rng: random.Random, opening: bool):
+    """Arco de parêntese: barriga no meio, pontas para o lado de dentro, curvatura e inclinação variadas."""
+    h = 100.0
+    bulge = rng.uniform(0.1, 0.35) * h
+    power = rng.uniform(1.8, 2.8)
+    t = np.linspace(-1, 1, rng.randint(14, 30))
+    x = -bulge * (1 - np.abs(t) ** power) + rng.uniform(-0.08, 0.08) * t * h
+    y = t * h / 2
+    if not opening:
+        x = -x
+    stroke = np.stack([x, y], 1)
+    return [stroke if rng.random() < 0.9 else stroke[::-1]]
+
+
+def _letter_t(rng: random.Random):
+    """"t": haste (com ou sem gancho para a direita embaixo) e travessão no terço de cima."""
+    h = 100.0
+    lean = rng.uniform(-0.1, 0.1)
+    r = rng.uniform(8, 22) if rng.random() < 0.7 else 0.0
+    stem_end = h / 2 - r
+    ys = np.linspace(-h / 2, stem_end, rng.randint(8, 20))
+    stem = np.stack([lean * ys, ys], 1)
+    if r > 0:
+        angles = np.linspace(math.pi, rng.uniform(0.15, 0.5) * math.pi, rng.randint(4, 9))[1:]
+        hook = np.stack([r + r * np.cos(angles), stem_end + r * np.sin(angles)], 1)
+        hook[:, 0] += lean * stem_end
+        stem = np.concatenate([stem, hook])
+    bar_y = -h / 2 + rng.uniform(0.18, 0.42) * h
+    left, right = -rng.uniform(0.12, 0.4) * h, rng.uniform(0.15, 0.45) * h
+    xs = np.linspace(left, right, rng.randint(6, 14))
+    bar = np.stack([xs + lean * bar_y, bar_y + rng.uniform(-0.06, 0.06) * (xs - left)], 1)
+    return [stem, bar] if rng.random() < 0.75 else [bar, stem]
+
+
+def _equals(rng: random.Random, dash_a, dash_b):
+    """"=" a partir de dois "-" reais: mesma largura aproximada, um sobre o outro."""
+    def norm(strokes, width):
+        pts = np.concatenate(strokes)
+        lo, hi = pts.min(0), pts.max(0)
+        w = max(float(hi[0] - lo[0]), 1.0)
+        return [(st - (lo + hi) / 2) / w * width for st in strokes]
+    top = norm(dash_a, 100.0)
+    bottom = norm(dash_b, 100.0 * rng.uniform(0.8, 1.2))
+    shift = np.array([rng.uniform(-15, 15), rng.uniform(15, 45)])
+    bottom = [st + shift for st in bottom]
+    return top + bottom if rng.random() < 0.85 else bottom + top
+
+
 class SymbolDataset(Dataset):
-    def __init__(self, split: str, classes=None, users=None, train=False, junk_ratio=0.08, seed=0):
+    def __init__(self, split: str, classes=None, users=None, train=False, junk_ratio=0.08, seed=0, procedural=600):
         self.split, self.train, self.seed = split, train, seed
         with open(DATA, "rb") as f:
             raw = pickle.load(f)[split]
@@ -117,26 +165,29 @@ class SymbolDataset(Dataset):
                 if how == "rotate180":
                     samples.append((target, [-s[::-1] for s in strokes]))
         if classes is None:
-            classes = sorted({latex for latex, _ in samples}) + [JUNK]
+            classes = sorted({latex for latex, _ in samples} | set(PROCEDURAL_CLASSES)) + [JUNK]
         self.classes = classes
         self.index = {c: i for i, c in enumerate(classes)}
         kept = [(self.index[latex], strokes) for latex, strokes in samples if latex in self.index]
 
         # Tudo num bloco contínuo: cópia barata para os processos auxiliares do DataLoader (Windows usa spawn).
-        self.labels_array = np.array([label for label, _ in kept], dtype=np.int64)
+        # Depois das amostras reais vêm as procedurais (geradas a cada pedido) e por fim o lixo.
+        self.procedural = [c for c in PROCEDURAL_CLASSES if c in self.index for _ in range(procedural)]
+        self.labels_array = np.array([label for label, _ in kept] + [self.index[c] for c in self.procedural], dtype=np.int64)
+        self.dashes = [i for i, (label, _) in enumerate(kept) if classes[label] == "-"]
         stroke_sizes = [len(st) for _, strokes in kept for st in strokes]
         self.points = np.concatenate([st for _, strokes in kept for st in strokes]).astype(np.float32)
         self.stroke_offsets = np.concatenate([[0], np.cumsum(stroke_sizes)]).astype(np.int64)
         self.sample_offsets = np.concatenate([[0], np.cumsum([len(strokes) for _, strokes in kept])]).astype(np.int64)
         self.count = len(kept)
-        self.junk = int(self.count * junk_ratio)
+        self.junk = int((self.count + len(self.procedural)) * junk_ratio)
 
     def _strokes(self, i):
         first, last = self.sample_offsets[i], self.sample_offsets[i + 1]
         return [self.points[self.stroke_offsets[k]:self.stroke_offsets[k + 1]] for k in range(first, last)]
 
     def __len__(self):
-        return self.count + self.junk
+        return self.count + len(self.procedural) + self.junk
 
     def labels(self):
         return [app_label(c) for c in self.classes]
@@ -147,6 +198,17 @@ class SymbolDataset(Dataset):
             label, strokes = int(self.labels_array[i]), self._strokes(i)
             if self.train:
                 strokes = augment(strokes, rng)
+        elif i < self.count + len(self.procedural):
+            name = self.procedural[i - self.count]
+            label = self.index[name]
+            if name in ("(", ")"):
+                strokes = _paren(rng, name == "(")
+            elif name == "t":
+                strokes = _letter_t(rng)
+            else:
+                strokes = _equals(rng, self._strokes(rng.choice(self.dashes)), self._strokes(rng.choice(self.dashes)))
+            # Sempre com aumento: é o que dá variedade às formas geradas (validação e teste com semente fixa).
+            strokes = augment(strokes, rng)
         else:
             label = self.index[JUNK]
             kind = rng.random()

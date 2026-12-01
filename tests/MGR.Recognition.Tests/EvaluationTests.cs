@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 
 using MGR.Recognition.Evaluation;
+using MGR.Recognition.Neural;
 using MGR.Recognition.Shapes;
 
 namespace MGR.Recognition.Tests;
@@ -8,6 +9,10 @@ namespace MGR.Recognition.Tests;
 public sealed class EvaluationTests
 {
     private static readonly ExpressionRecognizer Recognizer = new(new ShapeRecognizer(DefaultTemplates.Create()));
+
+    // As escritas gravadas são medidas com o classificador do app (sem o perfil pessoal, que não fica no repositório).
+    private static readonly ExpressionRecognizer AppRecognizer =
+        new((ISymbolClassifier?)NeuralShapeClassifier.CreateDefault() ?? new ShapeRecognizer(DefaultTemplates.Create()));
 
     private readonly ITestOutputHelper _output;
 
@@ -103,7 +108,7 @@ public sealed class EvaluationTests
             return;
         }
 
-        EvaluationReport report = RecognitionEvaluator.Evaluate(samples, Recognizer);
+        EvaluationReport report = RecognitionEvaluator.Evaluate(samples, AppRecognizer);
         _output.WriteLine(report.ToString());
         report.Failures.Take(30).ToList().ForEach(_output.WriteLine);
         if (samples.Count >= 30)

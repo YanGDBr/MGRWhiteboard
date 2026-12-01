@@ -24,8 +24,8 @@ from model import SymbolNet
 
 ROOT = Path(__file__).resolve().parent
 APP_SYMBOLS = set("0123456789") | set("abcdefghijklmnopqrstuvwxyz") | set("ABCDEFGHIJKLMNOPQRSTUVWXYZ") | {
-    "+", "−", "×", "·", "→", "←", "⇀", "↽", "⇌", "Δ", "<", ">", "/", "|"}
-PROFILE_LABELS = {"x": "x", "plus": "+", "hline": "−", "arrow-right": "→", "arrow-left": "←",
+    "+", "−", "=", "(", ")", "×", "·", "→", "←", "⇀", "↽", "⇌", "Δ", "<", ">", "/", "|"}
+PROFILE_LABELS = {"x": "x", "plus": "+", "hline": "−", "equals": "=", "arrow-right": "→", "arrow-left": "←",
                   "harpoon-right": "⇀", "harpoon-left": "↽", **{str(d): str(d) for d in range(10)}}
 
 
@@ -97,13 +97,17 @@ def app_metrics(logits, labels, class_labels, temperature):
     y = labels[keep]
     conf, pred = probs.max(1)
     acc = pred.eq(y).float().mean().item()
+    per_class = {}
+    for label_index in y.unique().tolist():
+        m = y == label_index
+        per_class[class_labels[label_index]] = (pred[m].eq(y[m]).float().mean().item(), int(m.sum()))
     curve = []
     for tau in (0.5, 0.7, 0.8, 0.9, 0.95, 0.98):
         sel = conf >= tau
         cov = sel.float().mean().item()
         prec = pred[sel].eq(y[sel]).float().mean().item() if sel.any() else float("nan")
         curve.append((tau, prec, cov))
-    return acc, int(keep.sum()), curve
+    return acc, int(keep.sum()), curve, per_class
 
 
 def profile_check(model, class_labels, temperature, device):
@@ -143,7 +147,8 @@ def export(model, classes, temperature, out: Path):
         input_names=["image", "trajectory", "extras"], output_names=["logits", "embedding"],
         dynamic_axes={"image": {0: "n"}, "trajectory": {0: "n"}, "extras": {0: "n"}, "logits": {0: "n"}, "embedding": {0: "n"}},
         opset_version=17, dynamo=False)
-    meta = {"version": 1, "temperature": temperature, "junkClass": classes.index(JUNK),
+    # A escala da cabeça de cosseno permite comparar exemplos pessoais com os protótipos do modelo.
+    meta = {"version": 1, "temperature": temperature, "scale": float(model.scale.detach()), "junkClass": classes.index(JUNK),
             "classes": [{"latex": c, "label": app_label(c)} for c in classes]}
     (out / "symbol-classifier.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
     return onnx_path
@@ -164,9 +169,15 @@ def main():
     train_users, val_users = split_users()
     train_ds = SymbolDataset("train", users=train_users, train=True)
     classes = train_ds.classes
-    val_ds = SymbolDataset("train", classes=classes, users=val_users, train=False, seed=1)
-    test_ds = SymbolDataset("test", classes=classes, train=False, seed=2)
-    train_dl = DataLoader(train_ds, batch_size=args.batch, shuffle=True, num_workers=args.workers,
+    val_ds = SymbolDataset("train", classes=classes, users=val_users, train=False, seed=1, procedural=60)
+    test_ds = SymbolDataset("test", classes=classes, train=False, seed=2, procedural=100)
+    # Amostragem balanceada: classes raras (algarismos e letras, ~100 amostras) aparecem mais vezes que as
+    # frequentes (letras gregas, milhares). Peso ∝ 1/√quantidade; o lixo fica com o peso médio.
+    counts = np.bincount(train_ds.labels_array, minlength=len(classes)).astype(np.float64)
+    weights = np.where(counts > 0, 1.0 / np.sqrt(np.maximum(counts, 1)), 0.0)[train_ds.labels_array]
+    weights = np.concatenate([weights, np.full(train_ds.junk, weights.mean())])
+    sampler = torch.utils.data.WeightedRandomSampler(torch.from_numpy(weights), num_samples=len(train_ds), replacement=True)
+    train_dl = DataLoader(train_ds, batch_size=args.batch, sampler=sampler, num_workers=args.workers,
                           persistent_workers=True, pin_memory=True)
     val_dl = DataLoader(precompute(val_ds, out / "val.pt"), batch_size=1024)
     test_dl = DataLoader(precompute(test_ds, out / "test.pt"), batch_size=1024)
@@ -208,13 +219,16 @@ def main():
     top1 = probs.argmax(1).eq(test_labels).float().mean().item()
     top5 = (probs.topk(5, dim=1).indices == test_labels[:, None]).any(1).float().mean().item()
     labels = [app_label(c) for c in classes]
-    app_acc, app_n, curve = app_metrics(test_logits, test_labels, labels, temperature)
+    app_acc, app_n, curve, per_class = app_metrics(test_logits, test_labels, labels, temperature)
+    worst = sorted(per_class.items(), key=lambda kv: kv[1][0])[:15]
 
     report = [
         f"temperatura {temperature:.3f}; ECE teste antes {ece(test_logits.softmax(1), test_labels):.3f}, depois {ece(probs, test_labels):.3f}",
-        f"teste HWRT (todas as {len(classes)} classes): top-1 {top1:.4f}, top-5 {top5:.4f}",
+        f"teste HWRT + procedurais (todas as {len(classes)} classes): top-1 {top1:.4f}, top-5 {top5:.4f}",
         f"teste só símbolos do app ({app_n} amostras): top-1 {app_acc:.4f}",
         "precisão × cobertura (símbolos do app): " + "; ".join(f"τ={t}: {p:.3f} @ {c:.3f}" for t, p, c in curve),
+        "piores símbolos do app: " + ", ".join(f"{k} {a:.2f} ({n})" for k, (a, n) in worst),
+        "procedurais: " + ", ".join(f"{k} {per_class[k][0]:.2f}" for k in ("(", ")", "t", "=") if k in per_class),
         profile_check(model, labels, temperature, device),
     ]
     text = "\n".join(report)

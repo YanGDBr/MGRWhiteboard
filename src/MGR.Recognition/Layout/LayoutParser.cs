@@ -22,6 +22,9 @@ public static class LayoutParser
     /// <summary>Quanto um candidato alternativo pode ficar acima do primeiro e ainda ser considerado.</summary>
     private const double AlternativeRatio = 1.5;
 
+    /// <summary>Com o modelo neural: probabilidade mínima de "−" para um traço reto poder ser barra de fração.</summary>
+    private const double MinBarProbability = 0.05;
+
     public static MathNode Parse(IReadOnlyList<SymbolHypothesis> symbols)
     {
         ArgumentNullException.ThrowIfNull(symbols);
@@ -222,8 +225,9 @@ public static class LayoutParser
     {
         _ when label.All(char.IsAsciiDigit) => SymbolRole.Digit,
         _ when label.All(char.IsLetter) => SymbolRole.Identifier,
-        "=" => SymbolRole.Relation,
-        "→" or "←" or "⇀" or "↽" or Equilibrium => SymbolRole.Arrow,
+        "=" or "<" or ">" or "≤" or "≥" or "≠" => SymbolRole.Relation,
+        "→" or "←" or "⇀" or "↽" or "⇒" or Equilibrium => SymbolRole.Arrow,
+        "(" or ")" or "[" or "]" or "∞" => SymbolRole.Other,
         _ => SymbolRole.Operator,
     };
 
@@ -431,6 +435,13 @@ public static class LayoutParser
                 }
 
                 bool flat = Bounds.Height < 0.25 * Bounds.Width;
+                if (!Candidates.IsEmpty && Candidates[0].HasProbability)
+                {
+                    // Modelo neural: "−" entre as leituras com alguma probabilidade.
+                    return flat && Candidates.Any(c => ShapeOf(c.ShapeClass) == ShapeClasses.HorizontalLine
+                        && c.Probability >= MinBarProbability);
+                }
+
                 double best = Candidates.IsEmpty ? double.PositiveInfinity : Candidates[0].Distance;
                 bool alternative = Candidates.Any(c => ShapeOf(c.ShapeClass) == ShapeClasses.HorizontalLine
                     && c.Distance <= Math.Max(best, 1e-9) * AlternativeRatio);

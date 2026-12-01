@@ -341,19 +341,21 @@ public sealed class StrokeGrouper
 
     private double GroupCost(SymbolHypothesis hypothesis)
     {
+        ImmutableArray<Stroke> members = hypothesis.Strokes;
+        bool allCross = members.Length >= 2 && members.All(a => members.Any(b => !ReferenceEquals(a, b) && Cross(a, b)));
         if (!hypothesis.Candidates.IsEmpty && hypothesis.Candidates[0].HasProbability)
         {
             // Modelo neural: −log da melhor leitura que não é lixo. Um grupo que junta símbolos diferentes
-            // tende a ser lido como lixo e fica caro.
+            // tende a ser lido como lixo e fica caro. Partes soltas de um símbolo cruzado ("+" em "−" e "1",
+            // "7" cortado em "1" e "−") podem ter leituras boas sozinhas; o desconto por cruzamento evita isso.
             double best = hypothesis.Candidates.Where(c => !c.IsJunk).Select(c => c.Probability).DefaultIfEmpty(0).Max();
-            return -Math.Log(Math.Max(best, 1e-6)) + _options.NeuralSymbolPenalty;
+            double neural = -Math.Log(Math.Max(best, 1e-6)) + _options.NeuralSymbolPenalty;
+            return allCross ? neural - _options.NeuralCrossingBonus : neural;
         }
 
         // Leituras muito ruins custam o mesmo que o limite, para não decidirem o agrupamento sozinhas.
         double distance = Math.Min(hypothesis.BestDistance, _options.AcceptDistance * 3);
         double cost = distance + _options.SymbolPenalty;
-        ImmutableArray<Stroke> members = hypothesis.Strokes;
-        bool allCross = members.Length >= 2 && members.All(a => members.Any(b => !ReferenceEquals(a, b) && Cross(a, b)));
         return allCross ? cost - _options.CrossingBonus : cost;
     }
 

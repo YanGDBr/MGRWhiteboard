@@ -1,0 +1,242 @@
+using System.Collections.Frozen;
+using System.Collections.Immutable;
+
+using MGR.Core.Geometry;
+using MGR.Recognition.Profile;
+using MGR.Recognition.Shapes;
+
+namespace MGR.Recognition.Neural;
+
+/// <summary>
+/// Peso dos exemplos de "Minha caligrafia". Valor medido com training/personalize.py: acerta a escrita
+/// nova da pessoa (gravada em outra sessão) com pouco efeito na escrita de outras pessoas.
+/// </summary>
+public sealed record PersonalizationOptions
+{
+    public static PersonalizationOptions Default { get; } = new();
+
+    /// <summary>
+    /// Somado à semelhança de cosseno com um exemplo pessoal antes de compará-la com os protótipos do
+    /// modelo. Negativo: o exemplo pessoal precisa ser um pouco mais parecido que o protótipo para vencer.
+    /// </summary>
+    public double Bonus { get; init; } = -0.1;
+
+    /// <summary>Escala da semelhança; nulo usa a do próprio modelo (logit = escala × cosseno).</summary>
+    public double? Scale { get; init; }
+}
+
+/// <summary>
+/// Liga o modelo neural ao agrupamento. Restringe as leituras ao vocabulário do app, junta as leituras
+/// que o app ainda não distingue sem contexto (o "×" desenhado é a variável x; "o" é zero) e soma os
+/// exemplos pessoais. O modelo compara cada escrita com um protótipo por classe (logit = escala ×
+/// cosseno); cada exemplo de "Minha caligrafia" vira mais um protótipo do seu símbolo, na mesma escala.
+/// Assim a escrita da pessoa é reconhecida mesmo quando difere do padrão, e um símbolo que o modelo não
+/// conhece passa a existir. Imutável e seguro para usar em segundo plano.
+/// </summary>
+public sealed class NeuralShapeClassifier : ISymbolClassifier
+{
+    /// <summary>Quantas leituras cada símbolo guarda (para "Outras leituras" e para a confiança).</summary>
+    public const int MaxCandidates = 8;
+
+    /// <summary>Escala usada se os metadados do modelo não informarem a sua (valor inicial do treino).</summary>
+    private const double DefaultScale = 16;
+
+    private const string ModelResource = "MGR.Recognition.symbol-classifier.onnx";
+    private const string MetadataResource = "MGR.Recognition.symbol-classifier.json";
+
+    /// <summary>Leituras que o app já trata (antes de juntar as equivalentes).</summary>
+    public static FrozenSet<string> Vocabulary { get; } = FrozenSet.Create(StringComparer.Ordinal,
+    [
+        "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+        "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "m", "n", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z",
+        "A", "B", "D", "E", "F", "G", "H", "J", "L", "M", "N", "Q", "R", "T", "Y",
+        "α", "β", "δ", "Δ", "θ", "λ", "μ", "π", "ρ", "σ", "Σ", "ω",
+        "+", "−", "=", "·", "±", "/", "<", ">", "≤", "≥", "≠", "∞",
+        "→", "←", "⇀", "↽", "⇌", "⇒", "(", ")", "[", "]",
+    ]);
+
+    /// <summary>
+    /// Leituras que o app ainda não separa sem o contexto da expressão, somadas à leitura mais comum na
+    /// matemática: maiúsculas que só diferem da minúscula pelo tamanho, o "×" desenhado (a multiplicação
+    /// é o ponto) e os traços que quase sempre são algarismos.
+    /// </summary>
+    public static FrozenDictionary<string, string> Merges { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["×"] = "x", ["X"] = "x",
+        ["C"] = "c", ["K"] = "k", ["P"] = "p", ["S"] = "s", ["U"] = "u", ["V"] = "v", ["W"] = "w", ["Z"] = "z",
+        ["o"] = "0", ["O"] = "0",
+        ["l"] = "1", ["I"] = "1", ["|"] = "1",
+    }.ToFrozenDictionary(StringComparer.Ordinal);
+
+    private static readonly FrozenSet<string> s_eligible = Vocabulary.Union(Merges.Keys).ToFrozenSet(StringComparer.Ordinal);
+    private static readonly Lazy<NeuralSymbolClassifier?> s_bundled = new(LoadBundled);
+
+    private readonly NeuralSymbolClassifier _model;
+    private readonly ImmutableArray<Prototype> _prototypes;
+    private readonly PersonalizationOptions _options;
+
+    public NeuralShapeClassifier(NeuralSymbolClassifier model, PersonalizationOptions? options = null)
+        : this(model, [], options ?? PersonalizationOptions.Default)
+    {
+    }
+
+    private NeuralShapeClassifier(NeuralSymbolClassifier model, ImmutableArray<Prototype> prototypes, PersonalizationOptions options)
+    {
+        _model = model ?? throw new ArgumentNullException(nameof(model));
+        _prototypes = prototypes;
+        _options = options;
+    }
+
+    /// <summary>Exemplos pessoais em uso.</summary>
+    public int PrototypeCount => _prototypes.Length;
+
+    /// <summary>
+    /// Classificador com o modelo que acompanha o app, ou nulo se ele não puder ser carregado (aí o
+    /// app usa o $Q). O modelo é carregado uma vez e compartilhado.
+    /// </summary>
+    public static NeuralShapeClassifier? CreateDefault(PersonalizationOptions? options = null) =>
+        s_bundled.Value is { } model ? new NeuralShapeClassifier(model, options) : null;
+
+    /// <summary>Rótulo de um exemplo pessoal: o significado da forma ("plus" → "+"), já com as equivalências.</summary>
+    public static string LabelOf(string shapeClass)
+    {
+        ArgumentNullException.ThrowIfNull(shapeClass);
+        string label = ShapeMeanings.For(shapeClass) is [var first, ..] ? first : shapeClass;
+        return Canonical(label);
+    }
+
+    public static string Canonical(string label) => Merges.TryGetValue(label, out string? merged) ? merged : label;
+
+    /// <summary>Mesmo modelo com os exemplos deste perfil (substitui os anteriores).</summary>
+    public NeuralShapeClassifier WithProfile(HandwritingProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        if (profile.Samples.IsEmpty)
+        {
+            return new NeuralShapeClassifier(_model, [], _options);
+        }
+
+        IReadOnlyList<SymbolClassification> results = _model.Classify(
+            [.. profile.Samples.Select(s => new SymbolInput([.. s.Strokes.Select(st => (IReadOnlyList<InkPoint>)st)]))]);
+        ImmutableArray<Prototype> prototypes =
+        [
+            .. profile.Samples.Select((s, i) => new Prototype(LabelOf(s.ShapeClass), Normalized(results[i].Embedding))),
+        ];
+        return new NeuralShapeClassifier(_model, prototypes, _options);
+    }
+
+    public IReadOnlyList<ImmutableArray<ShapeCandidate>> ClassifyBatch(IReadOnlyList<IReadOnlyList<IReadOnlyList<InkPoint>>> drawings)
+    {
+        ArgumentNullException.ThrowIfNull(drawings);
+        if (drawings.Count == 0)
+        {
+            return [];
+        }
+
+        IReadOnlyList<SymbolClassification> results = _model.Classify([.. drawings.Select(d => new SymbolInput(d))], s_eligible);
+        return [.. results.Select(Candidates)];
+    }
+
+    /// <summary>
+    /// Leituras em ordem de probabilidade. Tudo em log (logit / temperatura): leituras juntadas somam
+    /// suas probabilidades, e o exemplo pessoal mais parecido de cada símbolo entra como mais um termo.
+    /// </summary>
+    private ImmutableArray<ShapeCandidate> Candidates(SymbolClassification result)
+    {
+        double temperature = _model.Temperature;
+        var fromModel = new Dictionary<string, double>(StringComparer.Ordinal);
+        foreach (SymbolProbability p in result.Probabilities)
+        {
+            string label = p.IsJunk ? ShapeCandidate.Junk : Canonical(p.Label);
+            fromModel[label] = LogAddExp(fromModel.GetValueOrDefault(label, double.NegativeInfinity), p.Logit / temperature);
+        }
+
+        Dictionary<string, double> fromProfile = Personal(result.Embedding, temperature);
+        List<(string Label, double Value, bool Personal)> combined =
+        [
+            .. fromModel.Keys.Union(fromProfile.Keys).Select(label =>
+            {
+                double model = fromModel.GetValueOrDefault(label, double.NegativeInfinity);
+                double personal = fromProfile.GetValueOrDefault(label, double.NegativeInfinity);
+                return (label, LogAddExp(model, personal), personal > model);
+            }),
+        ];
+
+        double max = combined.Max(c => c.Value);
+        double sum = combined.Sum(c => Math.Exp(c.Value - max));
+        return
+        [
+            .. combined
+                .Select(c =>
+                {
+                    double probability = Math.Exp(c.Value - max) / sum;
+                    return new ShapeCandidate(c.Label, -Math.Log(Math.Max(probability, 1e-12)), c.Personal, probability);
+                })
+                .OrderByDescending(c => c.Probability)
+                .ThenBy(c => c.ShapeClass, StringComparer.Ordinal)
+                .Take(MaxCandidates),
+        ];
+    }
+
+    /// <summary>Para cada símbolo do perfil, o termo do exemplo mais parecido: escala × (cosseno + bônus) / temperatura.</summary>
+    private Dictionary<string, double> Personal(IReadOnlyList<float> embedding, double temperature)
+    {
+        var terms = new Dictionary<string, double>(StringComparer.Ordinal);
+        if (_prototypes.IsEmpty)
+        {
+            return terms;
+        }
+
+        float[] query = Normalized(embedding);
+        double scale = _options.Scale ?? _model.EmbeddingScale ?? DefaultScale;
+        foreach (Prototype prototype in _prototypes)
+        {
+            double term = scale * (Dot(query, prototype.Embedding) + _options.Bonus) / temperature;
+            terms[prototype.Label] = Math.Max(terms.GetValueOrDefault(prototype.Label, double.NegativeInfinity), term);
+        }
+
+        return terms;
+    }
+
+    private static double LogAddExp(double a, double b)
+    {
+        if (double.IsNegativeInfinity(a))
+        {
+            return b;
+        }
+
+        if (double.IsNegativeInfinity(b))
+        {
+            return a;
+        }
+
+        double max = Math.Max(a, b);
+        return max + Math.Log(Math.Exp(a - max) + Math.Exp(b - max));
+    }
+
+    private static double Dot(float[] a, float[] b)
+    {
+        double sum = 0;
+        for (int i = 0; i < a.Length; i++)
+        {
+            sum += (double)a[i] * b[i];
+        }
+
+        return sum;
+    }
+
+    private static float[] Normalized(IReadOnlyList<float> vector)
+    {
+        double norm = Math.Sqrt(vector.Sum(v => (double)v * v));
+        return [.. vector.Select(v => norm > 0 ? (float)(v / norm) : 0f)];
+    }
+
+    private static NeuralSymbolClassifier? LoadBundled()
+    {
+        using Stream? model = typeof(NeuralShapeClassifier).Assembly.GetManifestResourceStream(ModelResource);
+        using Stream? metadata = typeof(NeuralShapeClassifier).Assembly.GetManifestResourceStream(MetadataResource);
+        return model is null || metadata is null ? null : new NeuralSymbolClassifier(model, metadata);
+    }
+
+    private sealed record Prototype(string Label, float[] Embedding);
+}

@@ -9,6 +9,7 @@ using MGR.App.Board;
 using MGR.Core.Commands;
 using MGR.Core.Documents;
 using MGR.Recognition;
+using MGR.Recognition.Neural;
 using MGR.Recognition.Profile;
 using MGR.Recognition.Shapes;
 
@@ -20,7 +21,7 @@ public partial class MainWindow : Window
     private RecognitionCoordinator _recognition = null!;
     private readonly IReadOnlyList<ShapeTemplate> _defaultTemplates = DefaultTemplates.Create();
     private HandwritingProfile _profile = LoadProfile();
-    private ShapeRecognizer _shapes;
+    private ISymbolClassifier _shapes;
 
     public MainWindow()
         : this(BoardFileSession.DefaultRecoveryPath)
@@ -32,7 +33,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         _session = new BoardFileSession(recoveryPath);
-        _shapes = _profile.CreateRecognizer(_defaultTemplates);
+        _shapes = CreateClassifier(_profile);
         UseDocument(new BoardDocument(), path: null);
         SetUpFiles();
         SetUpItems();
@@ -167,6 +168,13 @@ public partial class MainWindow : Window
         RedoButton.IsEnabled = _history.CanRedo;
     }
 
+    /// <summary>
+    /// Classificador de símbolos: o modelo neural com os exemplos pessoais; se o modelo não carregar,
+    /// o $Q com os exemplos padrão e os pessoais.
+    /// </summary>
+    private ISymbolClassifier CreateClassifier(HandwritingProfile profile) =>
+        (ISymbolClassifier?)NeuralShapeClassifier.CreateDefault()?.WithProfile(profile) ?? profile.CreateRecognizer(_defaultTemplates);
+
     /// <summary>Abre "Minha caligrafia"; opcionalmente já com um símbolo e um desenho para ensinar.</summary>
     internal void OpenHandwritingProfile(string? shapeClass = null, IReadOnlyList<IReadOnlyList<MGR.Core.Geometry.InkPoint>>? strokes = null)
     {
@@ -174,7 +182,7 @@ public partial class MainWindow : Window
         window.ProfileChanged += (_, profile) =>
         {
             _profile = profile;
-            _shapes = profile.CreateRecognizer(_defaultTemplates);
+            _shapes = CreateClassifier(profile);
             _recognition.UseRecognizer(new ExpressionRecognizer(_shapes));
         };
         window.Show(this);
@@ -210,8 +218,9 @@ public partial class MainWindow : Window
             IReadOnlyList<IReadOnlyList<MGR.Core.Geometry.InkPoint>> ink =
                 [.. symbol.Strokes.Select(document.FindStroke).OfType<MGR.Core.Ink.Stroke>().Select(s => (IReadOnlyList<MGR.Core.Geometry.InkPoint>)s.Points)];
 
-            IEnumerable<string> readings = ink.Count == 0 ? [] : _shapes.Classify(ink)
-                .SelectMany(c => ShapeMeanings.For(c.ShapeClass))
+            IEnumerable<string> readings = ink.Count == 0 ? [] : _shapes.ClassifyBatch([ink])[0]
+                .Where(c => !c.IsJunk)
+                .SelectMany(c => c.HasProbability ? [c.ShapeClass] : ShapeMeanings.For(c.ShapeClass))
                 .Prepend(symbol.Text == "x" ? "×" : symbol.Text == "×" ? "x" : symbol.Text)
                 .Where(m => m != symbol.Text && m != "—")
                 .Distinct()
@@ -232,7 +241,7 @@ public partial class MainWindow : Window
             }
 
             items.Add(Item(Text("Menu.RestoreInk"), () => _history.Execute(DocumentCommands.RestoreInk(document, symbol.Expression.Id))));
-            items.Add(Item(Text("Menu.Teach"), () => OpenHandwritingProfile(ShapeMeanings.ShapeOf(symbol.Text), ink)));
+            items.Add(Item(Text("Menu.Teach"), () => OpenHandwritingProfile(symbol.Text, ink)));
         }
 
         return items;

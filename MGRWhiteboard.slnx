@@ -13,5 +13,6 @@
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/MGR.InkRecorder/MGR.InkRecorder.csproj" />
+    <Project Path="tools/MGR.RecognitionBench/MGR.RecognitionBench.csproj" />
   </Folder>
 </Solution>

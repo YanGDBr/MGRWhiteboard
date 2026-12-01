@@ -37,6 +37,9 @@ SYNTHETIC_CLASSES = {
     "\\leftharpoondown": ("\\rightharpoonup", "rotate180"),
 }
 
+# Classes geradas por procedimento (não existem no HWRT): parênteses, "t" e "=" (dois traços "-" reais).
+PROCEDURAL_CLASSES = ("(", ")", "t", "=")
+
 JUNK = "<junk>"
 
 

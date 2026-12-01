@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json.Nodes;
 
@@ -13,7 +12,8 @@ public sealed class NeuralSymbolClassifierTests(ITestOutputHelper output)
     private const string ModelFile = "tiny-symbol-classifier.onnx";
     private const string MetadataFile = "tiny-symbol-classifier.json";
 
-    private static readonly string s_fixtureDirectory = CopyFixtureToOutput();
+    // O projeto de teste copia os arquivos do modelo sintético para a pasta de saída.
+    private static readonly string s_fixtureDirectory = Path.Combine(AppContext.BaseDirectory, "Neural");
 
     private static SymbolInput Empty => new([]);
     private static SymbolInput Dot => new([[new(7, 7, 0)]]);
@@ -52,7 +52,7 @@ public sealed class NeuralSymbolClassifierTests(ITestOutputHelper output)
         Assert.Equal(@"\to", result.Probabilities[0].Latex);
 
         SymbolClassification onlyJunk = Assert.Single(classifier.Classify([Vertical], new HashSet<string>()));
-        Assert.Equal(new SymbolProbability(3, "junk", "", true, 1.0), Assert.Single(onlyJunk.Probabilities));
+        Assert.Equal(new SymbolProbability(3, "junk", "", true, 1.0, -2), Assert.Single(onlyJunk.Probabilities));
         Assert.Equal(result.Embedding, onlyJunk.Embedding);
     }
 
@@ -146,6 +146,7 @@ public sealed class NeuralSymbolClassifierTests(ITestOutputHelper output)
         foreach (SymbolProbability candidate in result.Probabilities)
         {
             Assert.Equal(Math.Exp(logits[candidate.ClassIndex] / 2.0) / sum, candidate.Probability, 12);
+            Assert.Equal(logits[candidate.ClassIndex], candidate.Logit, 4);
         }
 
         Assert.Equal(128, result.Embedding.Count);
@@ -159,18 +160,4 @@ public sealed class NeuralSymbolClassifierTests(ITestOutputHelper output)
 
     private static NeuralSymbolClassifier OpenClassifier() => new(
         Path.Combine(s_fixtureDirectory, ModelFile), Path.Combine(s_fixtureDirectory, MetadataFile));
-
-    private static string CopyFixtureToOutput([CallerFilePath] string testSource = "")
-    {
-        // A lista de arquivos copiados pelo projeto só inclui o golden de pré-processamento.
-        string destination = Path.Combine(AppContext.BaseDirectory, "Neural");
-        string source = Path.GetDirectoryName(testSource)!;
-        if (Directory.Exists(source) && !string.Equals(source, destination, StringComparison.OrdinalIgnoreCase))
-        {
-            Directory.CreateDirectory(destination);
-            File.Copy(Path.Combine(source, ModelFile), Path.Combine(destination, ModelFile), overwrite: true);
-            File.Copy(Path.Combine(source, MetadataFile), Path.Combine(destination, MetadataFile), overwrite: true);
-        }
-        return destination;
-    }
 }

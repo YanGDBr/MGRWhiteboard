@@ -19,6 +19,8 @@
 
   <ItemGroup>
     <None Include="Neural\preprocess-golden.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Neural\tiny-symbol-classifier.onnx" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Neural\tiny-symbol-classifier.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 
 using MGR.Recognition;
 using MGR.Recognition.Evaluation;
+using MGR.Recognition.Neural;
 using MGR.Recognition.Profile;
 using MGR.Recognition.Shapes;
 
@@ -17,7 +18,11 @@ public sealed partial class MainWindow : Window
     private static readonly CultureInfo Portuguese = CultureInfo.GetCultureInfo("pt-BR");
     private readonly string _samplesDirectory = RecorderFiles.FindSamplesDirectory();
     // A pré-anotação usa a caligrafia cadastrada em "Minha caligrafia", como a lousa.
-    private readonly ShapeRecognizer _shapes = LoadProfile().CreateRecognizer(DefaultTemplates.Create());
+    private readonly ISymbolClassifier _shapes = CreateClassifier(LoadProfile());
+
+    /// <summary>Pré-anotação com o mesmo classificador do app: neural com o perfil, ou $Q se o modelo não carregar.</summary>
+    private static ISymbolClassifier CreateClassifier(HandwritingProfile profile) =>
+        (ISymbolClassifier?)NeuralShapeClassifier.CreateDefault()?.WithProfile(profile) ?? profile.CreateRecognizer(DefaultTemplates.Create());
 
     private static HandwritingProfile LoadProfile()
     {

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Compara os classificadores ($Q, neural, neural com perfil) nas escritas gravadas em data/samples. -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\MGR.Core\MGR.Core.csproj" />
+    <ProjectReference Include="..\..\src\MGR.Recognition\MGR.Recognition.csproj" />
+  </ItemGroup>
+
+</Project>

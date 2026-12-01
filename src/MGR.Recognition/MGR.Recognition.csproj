@@ -12,6 +12,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Modelo treinado em training/ (ver assets/models/README.md); embutido para funcionar offline em qualquer executável. -->
+    <EmbeddedResource Include="..\..\assets\models\symbol-classifier.onnx" LogicalName="MGR.Recognition.symbol-classifier.onnx" />
+    <EmbeddedResource Include="..\..\assets\models\symbol-classifier.json" LogicalName="MGR.Recognition.symbol-classifier.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="MGR.Recognition.Tests" />
     <InternalsVisibleTo Include="MGR.App.Tests" />
   </ItemGroup>
