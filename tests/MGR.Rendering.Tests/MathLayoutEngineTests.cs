@@ -48,6 +48,25 @@ public sealed class MathLayoutEngineTests
     }
 
     [Fact]
+    public void LetterStyleWithExceptionsOnlyChangesLetters()
+    {
+        var letters = new LetterStyle(GlyphStyle.Script) { Exceptions = System.Collections.Immutable.ImmutableDictionary<string, GlyphStyle>.Empty.Add("y", GlyphStyle.Upright) };
+        var row = new RowNode([
+            new SymbolNode("x", SymbolRole.Identifier, []),
+            new SymbolNode("y", SymbolRole.Identifier, []),
+            new SymbolNode("2", SymbolRole.Digit, []),
+        ]);
+
+        MathLayout layout = new MathLayoutEngine(new FixedMeasurer(), letters).Layout(row, 20);
+
+        Assert.Equal(GlyphStyle.Script, layout.Glyphs.Single(g => g.Text == "x").Style);
+        Assert.Equal(GlyphStyle.Upright, layout.Glyphs.Single(g => g.Text == "y").Style);
+        Assert.Equal(GlyphStyle.Upright, layout.Glyphs.Single(g => g.Text == "2").Style);
+        // A árvore continua guardando a letra simples.
+        Assert.Equal("x", layout.Glyphs.Single(g => g.Style == GlyphStyle.Script).Text);
+    }
+
+    [Fact]
     public void OperatorsGetSpaceAroundThem()
     {
         MathLayout tight = _engine.Layout(new RowNode([Symbol("2", SymbolRole.Digit), Symbol("3", SymbolRole.Digit)]), 40);

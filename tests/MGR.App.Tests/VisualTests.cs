@@ -57,6 +57,26 @@ public sealed class VisualTests
         });
 
     [Fact]
+    public Task PreferencesWindowRenders() =>
+        HeadlessApp.Session.Dispatch(
+            () =>
+            {
+                var window = new PreferencesWindow(new MGR.App.Settings.AppSettings { LetterStyle = MGR.Rendering.GlyphStyle.Script }) { Width = 560, Height = 640 };
+                window.Show();
+                window.UpdateLayout();
+                Dispatcher.UIThread.RunJobs();
+                string image = Path.Combine(AppContext.BaseDirectory, "artifacts", "preferences-window.png");
+                Directory.CreateDirectory(Path.GetDirectoryName(image)!);
+                using var bitmap = new RenderTargetBitmap(new PixelSize(560, 640));
+                bitmap.Render(window);
+                bitmap.Save(image, PngBitmapEncoderOptions.Default);
+                _output.WriteLine(image);
+                window.Close();
+                return true;
+            },
+            TestContext.Current.CancellationToken);
+
+    [Fact]
     public Task HandwritingWindowRenders() =>
         HeadlessApp.Session.Dispatch(
             () =>

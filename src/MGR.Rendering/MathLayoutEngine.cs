@@ -9,7 +9,7 @@ namespace MGR.Rendering;
 /// e setas). Variáveis saem em itálico, por estilo, sem mudar
 /// o símbolo guardado na árvore.
 /// </summary>
-public sealed class MathLayoutEngine(IGlyphMeasurer measurer)
+public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? letters = null)
 {
     private const double ScriptScale = 0.7;
     private const double SuperscriptRise = 0.45;
@@ -19,6 +19,7 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer)
     private const double RuleThickness = 0.06;
 
     private readonly IGlyphMeasurer _measurer = measurer ?? throw new ArgumentNullException(nameof(measurer));
+    private readonly LetterStyle _letters = letters ?? LetterStyle.Italic;
 
     public MathLayout Layout(MathNode root, double fontSize)
     {
@@ -39,7 +40,7 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer)
 
     private Box LayoutSymbol(SymbolNode symbol, double size)
     {
-        GlyphStyle style = symbol.Role == SymbolRole.Identifier ? GlyphStyle.Italic : GlyphStyle.Upright;
+        GlyphStyle style = symbol.Role == SymbolRole.Identifier ? _letters.For(symbol.Value) : GlyphStyle.Upright;
         GlyphExtent metrics = _measurer.Measure(symbol.Value, size, style);
         double space = symbol.Role switch
         {

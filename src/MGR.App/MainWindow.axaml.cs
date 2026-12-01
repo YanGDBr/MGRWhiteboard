@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Styling;
 
 using MGR.App.Board;
+using MGR.App.Settings;
 using MGR.Core.Commands;
 using MGR.Core.Documents;
 using MGR.Recognition;
@@ -21,6 +22,9 @@ public partial class MainWindow : Window
     private RecognitionCoordinator _recognition = null!;
     private readonly IReadOnlyList<ShapeTemplate> _defaultTemplates = DefaultTemplates.Create();
     private readonly string _profilePath;
+    private readonly string _settingsPath;
+    private AppSettings _settings;
+    private PreferencesWindow? _preferencesWindow;
     private HandwritingProfile _profile;
     private ISymbolClassifier _shapes;
     private HandwritingWindow? _profileWindow;
@@ -31,13 +35,15 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Janela com caminhos próprios para a cópia de recuperação e o perfil de caligrafia (os testes usam
-    /// arquivos temporários, para nunca mexer no perfil real da pessoa).
+    /// Janela com caminhos próprios para a cópia de recuperação, o perfil de caligrafia e as preferências
+    /// (os testes usam arquivos temporários, para nunca mexer nos arquivos reais da pessoa).
     /// </summary>
-    internal MainWindow(string recoveryPath, string? profilePath = null)
+    internal MainWindow(string recoveryPath, string? profilePath = null, string? settingsPath = null)
     {
         InitializeComponent();
         _session = new BoardFileSession(recoveryPath);
+        _settingsPath = settingsPath ?? AppSettingsStore.DefaultPath;
+        _settings = AppSettingsStore.Load(_settingsPath);
         _profilePath = profilePath ?? HandwritingProfileStore.DefaultPath;
         _profile = LoadProfile(_profilePath);
         _shapes = CreateClassifier(_profile);
@@ -45,6 +51,7 @@ public partial class MainWindow : Window
         SetUpFiles();
         SetUpItems();
         SetUpPen();
+        ApplyAppearance();
 
         FreePenButton.Click += (_, _) => SelectTool(BoardTool.FreePen);
         FormulaPenButton.Click += (_, _) => SelectTool(BoardTool.FormulaPen);
@@ -56,6 +63,7 @@ public partial class MainWindow : Window
         ConvertButton.Click += (_, _) => _recognition.ConvertNow();
         ThemeButton.Click += (_, _) => ToggleTheme();
         ProfileButton.Click += (_, _) => OpenHandwritingProfile();
+        PreferencesButton.Click += (_, _) => OpenPreferences();
         Board.SymbolContextRequested += (_, e) => ShowSymbolMenu(e);
 
         AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
@@ -71,7 +79,10 @@ public partial class MainWindow : Window
     {
         _recognition?.Stop();
         _history = new CommandHistory(document);
-        _recognition = new RecognitionCoordinator(_history, new ExpressionRecognizer(_shapes));
+        _recognition = new RecognitionCoordinator(_history, new ExpressionRecognizer(_shapes, _settings.RecognitionOptions))
+        {
+            IdleDelay = TimeSpan.FromSeconds(_settings.ConvertAfterSeconds),
+        };
         _recognition.StatusChanged += (_, message) => StatusText.Text = message;
         _history.Changed += (_, _) => UpdateCommands();
         _history.Document.Changed += (_, _) => UpdateTitle();
@@ -127,6 +138,9 @@ public partial class MainWindow : Window
                 break;
             case Key.Enter:
                 _recognition.ConvertNow();
+                break;
+            case Key.OemComma when ctrl:
+                OpenPreferences();
                 break;
             default:
                 return;
@@ -192,8 +206,12 @@ public partial class MainWindow : Window
     /// Classificador de símbolos: o modelo neural com os exemplos pessoais; se o modelo não carregar,
     /// o $Q com os exemplos padrão e os pessoais.
     /// </summary>
-    private ISymbolClassifier CreateClassifier(HandwritingProfile profile) =>
-        (ISymbolClassifier?)NeuralShapeClassifier.CreateDefault()?.WithProfile(profile) ?? profile.CreateRecognizer(_defaultTemplates);
+    private ISymbolClassifier CreateClassifier(HandwritingProfile profile)
+    {
+        // Com "Usar Minha caligrafia" desligado, só o modelo (ou os exemplos padrão do $Q).
+        HandwritingProfile used = _settings.UsePersonalProfile ? profile : HandwritingProfile.Empty;
+        return (ISymbolClassifier?)NeuralShapeClassifier.CreateDefault()?.WithProfile(used) ?? used.CreateRecognizer(_defaultTemplates);
+    }
 
     /// <summary>Abre "Minha caligrafia"; opcionalmente já com um símbolo e um desenho para ensinar.</summary>
     internal void OpenHandwritingProfile(string? shapeClass = null, IReadOnlyList<IReadOnlyList<MGR.Core.Geometry.InkPoint>>? strokes = null)
@@ -298,7 +316,8 @@ public partial class MainWindow : Window
     /// </summary>
     private void LearnFromCorrection(string reading, IReadOnlyList<IReadOnlyList<MGR.Core.Geometry.InkPoint>> ink)
     {
-        if (ink.Count == 0 || HandwritingWindow.RepertoireEntryFor(reading) is not { } entry
+        if (!_settings.LearnFromCorrections || !_settings.UsePersonalProfile
+            || ink.Count == 0 || HandwritingWindow.RepertoireEntryFor(reading) is not { } entry
             || NeuralShapeClassifier.LabelOf(entry) != reading)
         {
             return;
@@ -323,7 +342,66 @@ public partial class MainWindow : Window
     {
         _profile = profile;
         _shapes = CreateClassifier(profile);
-        _recognition.UseRecognizer(new ExpressionRecognizer(_shapes));
+        _recognition.UseRecognizer(new ExpressionRecognizer(_shapes, _settings.RecognitionOptions));
+    }
+
+    /// <summary>Preferências em uso (exposto para os testes de interface).</summary>
+    internal AppSettings Settings => _settings;
+
+    /// <summary>Abre as preferências (uma janela só); cada mudança vale na hora e é salva.</summary>
+    internal PreferencesWindow OpenPreferences()
+    {
+        if (_preferencesWindow is { } open)
+        {
+            open.Activate();
+            return open;
+        }
+
+        var window = new PreferencesWindow(_settings);
+        window.SettingsChanged += (_, settings) => UpdateSettings(settings, fromPreferences: true);
+        window.Closed += (_, _) => _preferencesWindow = null;
+        _preferencesWindow = window;
+        window.Show(this);
+        return window;
+    }
+
+    /// <summary>Salva e aplica as preferências: tema, letras, caneta, reconhecimento e tempo de conversão.</summary>
+    internal void UpdateSettings(AppSettings settings, bool fromPreferences = false)
+    {
+        AppSettings previous = _settings;
+        _settings = settings.Sanitized();
+        try
+        {
+            AppSettingsStore.Save(_settings, _settingsPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Sem conseguir gravar, as preferências valem só nesta sessão.
+        }
+
+        ApplyAppearance();
+        _recognition.IdleDelay = TimeSpan.FromSeconds(_settings.ConvertAfterSeconds);
+        if (previous.UsePersonalProfile != _settings.UsePersonalProfile || previous.Conversion != _settings.Conversion)
+        {
+            UseProfile(_profile);
+        }
+
+        if (!fromPreferences)
+        {
+            _preferencesWindow?.ShowSettings(_settings);
+        }
+    }
+
+    /// <summary>Tema e estilo das letras das preferências.</summary>
+    private void ApplyAppearance()
+    {
+        Application.Current!.RequestedThemeVariant = _settings.Theme switch
+        {
+            ThemeMode.Light => ThemeVariant.Light,
+            ThemeMode.Dark => ThemeVariant.Dark,
+            _ => ThemeVariant.Default,
+        };
+        Board.UseLetterStyle(new MGR.Rendering.LetterStyle(_settings.LetterStyle));
     }
 
     /// <summary>Perfil em uso (exposto para os testes de interface).</summary>
@@ -363,8 +441,7 @@ public partial class MainWindow : Window
 
     private void ToggleTheme()
     {
-        Application app = Application.Current!;
-        app.RequestedThemeVariant = ActualThemeVariant == ThemeVariant.Dark ? ThemeVariant.Light : ThemeVariant.Dark;
+        UpdateSettings(_settings with { Theme = ActualThemeVariant == ThemeVariant.Dark ? ThemeMode.Light : ThemeMode.Dark });
         Board.InvalidateVisual();
     }
 }

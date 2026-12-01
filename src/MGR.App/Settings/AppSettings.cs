@@ -1,0 +1,109 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+using MGR.Core.Ink;
+using MGR.Recognition.Layout;
+using MGR.Rendering;
+
+namespace MGR.App.Settings;
+
+/// <summary>Tema da interface.</summary>
+public enum ThemeMode
+{
+    /// <summary>Segue o tema claro ou escuro do Windows.</summary>
+    System,
+    Light,
+    Dark,
+}
+
+/// <summary>Quando a escrita é convertida.</summary>
+public enum ConversionMode
+{
+    /// <summary>Converte na hora; só rabiscos e leituras muito duvidosas ficam manuscritos.</summary>
+    Direct,
+
+    /// <summary>Converte só quando o reconhecimento está seguro; o resto vira sugestão.</summary>
+    AskWhenUnsure,
+}
+
+/// <summary>Preferências da pessoa, guardadas no computador (separadas das lousas e do perfil de caligrafia).</summary>
+public sealed record AppSettings
+{
+    public static AppSettings Default { get; } = new();
+
+    public ThemeMode Theme { get; init; } = ThemeMode.System;
+
+    public ConversionMode Conversion { get; init; } = ConversionMode.Direct;
+
+    /// <summary>Tempo parado até converter a escrita, em segundos.</summary>
+    public double ConvertAfterSeconds { get; init; } = 1.5;
+
+    /// <summary>Como as letras (variáveis) aparecem depois de convertidas.</summary>
+    public GlyphStyle LetterStyle { get; init; } = GlyphStyle.Italic;
+
+    /// <summary>Usar os exemplos de "Minha caligrafia" no reconhecimento.</summary>
+    public bool UsePersonalProfile { get; init; } = true;
+
+    /// <summary>Guardar cada correção de leitura como exemplo pessoal.</summary>
+    public bool LearnFromCorrections { get; init; } = true;
+
+    public uint PenColor { get; init; } = StrokeStyle.Default.ColorArgb;
+
+    public double PenWidth { get; init; } = StrokeStyle.Default.Width;
+
+    /// <summary>Limites do reconhecimento para o modo de conversão escolhido.</summary>
+    [JsonIgnore]
+    public RecognitionOptions RecognitionOptions => Conversion == ConversionMode.Direct
+        ? RecognitionOptions.Default
+        : RecognitionOptions.Default with { MinProbability = 0.9, MinProbabilityMargin = 0.3 };
+
+    /// <summary>Valores fora da faixa (arquivo editado à mão) voltam ao padrão.</summary>
+    public AppSettings Sanitized() => this with
+    {
+        ConvertAfterSeconds = double.IsFinite(ConvertAfterSeconds) ? Math.Clamp(ConvertAfterSeconds, 0.3, 10) : Default.ConvertAfterSeconds,
+        PenWidth = double.IsFinite(PenWidth) && PenWidth is > 0 and <= 20 ? PenWidth : Default.PenWidth,
+        Theme = Enum.IsDefined(Theme) ? Theme : Default.Theme,
+        Conversion = Enum.IsDefined(Conversion) ? Conversion : Default.Conversion,
+        LetterStyle = Enum.IsDefined(LetterStyle) ? LetterStyle : Default.LetterStyle,
+    };
+}
+
+/// <summary>Lê e grava as preferências em JSON, de forma atômica (temporário + substituição).</summary>
+public static class AppSettingsStore
+{
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
+    };
+
+    /// <summary>Local padrão: %AppData%\MGRWhiteboard\settings.json.</summary>
+    public static string DefaultPath =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MGRWhiteboard", "settings.json");
+
+    /// <summary>Preferências salvas; o padrão se o arquivo não existe ou não pode ser lido.</summary>
+    public static AppSettings Load(string path)
+    {
+        try
+        {
+            return File.Exists(path)
+                ? (JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), Options) ?? AppSettings.Default).Sanitized()
+                : AppSettings.Default;
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException or NotSupportedException)
+        {
+            // Preferências ilegíveis não podem impedir o uso da lousa.
+            return AppSettings.Default;
+        }
+    }
+
+    public static void Save(AppSettings settings, string path)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        string temporary = path + ".tmp";
+        File.WriteAllText(temporary, JsonSerializer.Serialize(settings, Options));
+        File.Move(temporary, path, overwrite: true);
+    }
+}

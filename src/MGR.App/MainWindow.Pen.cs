@@ -77,6 +77,7 @@ public partial class MainWindow
         }
 
         ActualThemeVariantChanged += (_, _) => UpdatePenSwatches();
+        Board.PenStyle = new StrokeStyle(_settings.PenColor, _settings.PenWidth);
         UpdatePenSwatches();
     }
 
@@ -85,6 +86,7 @@ public partial class MainWindow
     {
         Board.PenStyle = style;
         UpdatePenSwatches();
+        UpdateSettings(_settings with { PenColor = style.ColorArgb, PenWidth = style.Width });
     }
 
     private void UpdatePenSwatches()

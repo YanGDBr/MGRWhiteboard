@@ -30,6 +30,27 @@
   <sys:String x:Key="Status.Ready">Escreva com a caneta de fórmula. Espaço + arrastar move a lousa; a roda do mouse aplica zoom.</sys:String>
 
   <sys:String x:Key="Action.HandwritingProfile">Minha caligrafia</sys:String>
+  <sys:String x:Key="Action.Preferences">Preferências (Ctrl+,)</sys:String>
+  <sys:String x:Key="Prefs.Title">Preferências</sys:String>
+  <sys:String x:Key="Prefs.Appearance">Aparência</sys:String>
+  <sys:String x:Key="Prefs.Theme">Tema</sys:String>
+  <sys:String x:Key="Prefs.Theme.System">Seguir o Windows</sys:String>
+  <sys:String x:Key="Prefs.Theme.Light">Claro</sys:String>
+  <sys:String x:Key="Prefs.Theme.Dark">Escuro</sys:String>
+  <sys:String x:Key="Prefs.LetterStyle">Estilo das letras nas fórmulas</sys:String>
+  <sys:String x:Key="Prefs.LetterStyle.Italic">Itálico (padrão da matemática)</sys:String>
+  <sys:String x:Key="Prefs.LetterStyle.Upright">Reto</sys:String>
+  <sys:String x:Key="Prefs.LetterStyle.Script">Cursivo</sys:String>
+  <sys:String x:Key="Prefs.LetterStyle.Fraktur">Gótico</sys:String>
+  <sys:String x:Key="Prefs.LetterStyle.SansSerif">Sem serifa</sys:String>
+  <sys:String x:Key="Prefs.LetterStyleHint">Só muda a aparência: a fórmula continua guardando a mesma letra.</sys:String>
+  <sys:String x:Key="Prefs.Recognition">Reconhecimento</sys:String>
+  <sys:String x:Key="Prefs.Conversion">Quando converter a escrita</sys:String>
+  <sys:String x:Key="Prefs.Conversion.Direct">Converter direto (corrigir pelo clique direito)</sys:String>
+  <sys:String x:Key="Prefs.Conversion.AskWhenUnsure">Perguntar quando houver dúvida</sys:String>
+  <sys:String x:Key="Prefs.Delay">Converter depois de {0:0.##} s parado</sys:String>
+  <sys:String x:Key="Prefs.UseProfile">Usar Minha caligrafia no reconhecimento</sys:String>
+  <sys:String x:Key="Prefs.Learn">Aprender com as minhas correções (guardadas só neste computador)</sys:String>
 
   <!-- Minha caligrafia -->
   <sys:String x:Key="Profile.Title">Minha caligrafia</sys:String>

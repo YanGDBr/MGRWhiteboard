@@ -7,8 +7,36 @@ namespace MGR.Rendering;
 /// <summary>Estilo tipográfico de um glifo. É aparência, nunca significado.</summary>
 public enum GlyphStyle
 {
+    /// <summary>Reto (x).</summary>
     Upright,
+
+    /// <summary>Itálico matemático (𝑥), o padrão das variáveis.</summary>
     Italic,
+
+    /// <summary>Cursivo (𝓍).</summary>
+    Script,
+
+    /// <summary>Gótico (𝔵).</summary>
+    Fraktur,
+
+    /// <summary>Sem serifa (𝗑).</summary>
+    SansSerif,
+}
+
+/// <summary>
+/// Como as letras (variáveis) aparecem: um estilo geral e exceções por letra ("x" cursivo e o resto
+/// em itálico, por exemplo). Só muda o desenho; a árvore continua guardando a letra simples.
+/// </summary>
+public sealed record LetterStyle(GlyphStyle Default, ImmutableDictionary<string, GlyphStyle> Exceptions)
+{
+    public static LetterStyle Italic { get; } = new(GlyphStyle.Italic);
+
+    public LetterStyle(GlyphStyle @default)
+        : this(@default, ImmutableDictionary<string, GlyphStyle>.Empty.WithComparers(StringComparer.Ordinal))
+    {
+    }
+
+    public GlyphStyle For(string letter) => Exceptions.TryGetValue(letter, out GlyphStyle style) ? style : Default;
 }
 
 /// <summary>Medidas de um texto numa fonte; quem desenha (a interface) fornece a implementação.</summary>

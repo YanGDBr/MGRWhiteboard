@@ -74,6 +74,9 @@
         <Button x:Name="ThemeButton" Padding="6" ToolTip.Tip="{DynamicResource Action.Theme}">
           <Path Classes="icon" Data="{StaticResource Icon.Theme}" />
         </Button>
+        <Button x:Name="PreferencesButton" Padding="6" ToolTip.Tip="{DynamicResource Action.Preferences}">
+          <TextBlock Text="⚙" FontSize="17" Width="20" Height="20" TextAlignment="Center" />
+        </Button>
       </StackPanel>
     </Border>
     <Border x:Name="RecoveryBanner" DockPanel.Dock="Top" IsVisible="False" Padding="12,8" Background="#33E8A33D">

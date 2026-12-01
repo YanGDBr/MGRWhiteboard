@@ -1,0 +1,43 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="MGR.App.PreferencesWindow"
+        Title="{DynamicResource Prefs.Title}"
+        Icon="avares://MGRWhiteboard/Assets/mgrwhiteboard.ico"
+        Width="560" Height="640"
+        WindowStartupLocation="CenterOwner">
+  <ScrollViewer>
+    <StackPanel Margin="24" Spacing="16">
+      <TextBlock Text="{DynamicResource Prefs.Appearance}" FontSize="17" FontWeight="SemiBold" />
+
+      <StackPanel Spacing="6">
+        <TextBlock Text="{DynamicResource Prefs.Theme}" />
+        <ComboBox x:Name="ThemeBox" HorizontalAlignment="Stretch" />
+      </StackPanel>
+
+      <StackPanel Spacing="6">
+        <TextBlock Text="{DynamicResource Prefs.LetterStyle}" />
+        <ComboBox x:Name="LetterStyleBox" HorizontalAlignment="Stretch" />
+        <Border Padding="14,10" CornerRadius="6" BorderThickness="1"
+                BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+          <TextBlock x:Name="LetterPreview" FontFamily="avares://MGRWhiteboard/Assets/Fonts#STIX Two Math" FontSize="26" />
+        </Border>
+        <TextBlock Text="{DynamicResource Prefs.LetterStyleHint}" Opacity="0.7" TextWrapping="Wrap" FontSize="12" />
+      </StackPanel>
+
+      <TextBlock Text="{DynamicResource Prefs.Recognition}" FontSize="17" FontWeight="SemiBold" Margin="0,8,0,0" />
+
+      <StackPanel Spacing="6">
+        <TextBlock Text="{DynamicResource Prefs.Conversion}" />
+        <ComboBox x:Name="ConversionBox" HorizontalAlignment="Stretch" />
+      </StackPanel>
+
+      <StackPanel Spacing="6">
+        <TextBlock x:Name="DelayLabel" />
+        <Slider x:Name="DelaySlider" Minimum="0.5" Maximum="4" TickFrequency="0.25" IsSnapToTickEnabled="True" />
+      </StackPanel>
+
+      <CheckBox x:Name="ProfileCheck" Content="{DynamicResource Prefs.UseProfile}" />
+      <CheckBox x:Name="LearnCheck" Content="{DynamicResource Prefs.Learn}" />
+    </StackPanel>
+  </ScrollViewer>
+</Window>

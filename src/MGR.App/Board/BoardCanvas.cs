@@ -25,7 +25,7 @@ public sealed class BoardCanvas : Control
     private const double EraserRadius = 8;
 
     private readonly Viewport _viewport = new();
-    private readonly MathLayoutEngine _layoutEngine = new(new AvaloniaGlyphMeasurer());
+    private MathLayoutEngine _layoutEngine = new(new AvaloniaGlyphMeasurer());
     private readonly Dictionary<Guid, (MathLayout Layout, double FontSize)> _layoutCache = [];
     private readonly List<InkPoint> _currentPoints = [];
     private readonly HashSet<StrokeId> _erasing = [];
@@ -100,6 +100,14 @@ public sealed class BoardCanvas : Control
     private bool IsDark => ActualThemeVariant == ThemeVariant.Dark;
 
     private IBrush Background => new SolidColorBrush(IsDark ? Color.FromRgb(0x1B, 0x1F, 0x2A) : Color.FromRgb(0xFB, 0xFB, 0xF8));
+
+    /// <summary>Estilo das letras nas expressões convertidas (só a aparência; a árvore não muda).</summary>
+    public void UseLetterStyle(LetterStyle style)
+    {
+        _layoutEngine = new MathLayoutEngine(new AvaloniaGlyphMeasurer(), style);
+        _layoutCache.Clear();
+        InvalidateVisual();
+    }
 
     /// <summary>
     /// Cor e espessura dos próximos traços e formas. A cor padrão é a "tinta", que acompanha o tema
