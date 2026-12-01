@@ -15,6 +15,7 @@ Os ícones são desenhados à mão em SVG e usam a cor do texto do tema. Consult
 
 | Arquivo | Ferramenta |
 | --- | --- |
+| [menu.svg](menu.svg) | Menu do arquivo |
 | [file-new.svg](file-new.svg) | Nova lousa |
 | [file-open.svg](file-open.svg) | Abrir lousa |
 | [file-save.svg](file-save.svg) | Salvar lousa |
@@ -34,6 +35,8 @@ Os ícones são desenhados à mão em SVG e usam a cor do texto do tema. Consult
 | [handwriting-profile.svg](handwriting-profile.svg) | Minha caligrafia |
 | [image.svg](image.svg) | Colar imagem |
 | [text.svg](text.svg) | Texto digitado |
+| [typed-formula.svg](typed-formula.svg) | Fórmula digitada |
+| [zoom-fit.svg](zoom-fit.svg) | Ajustar a lousa à tela |
 | [zoom-in.svg](zoom-in.svg) | Ampliar |
 | [zoom-out.svg](zoom-out.svg) | Reduzir |
 | [theme.svg](theme.svg) | Alternar tema claro/escuro |
