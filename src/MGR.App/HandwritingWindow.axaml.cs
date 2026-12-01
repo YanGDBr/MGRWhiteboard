@@ -5,6 +5,7 @@ using Avalonia.Layout;
 
 using MGR.App.Board;
 using MGR.Core.Geometry;
+using MGR.Recognition.Neural;
 using MGR.Recognition.Profile;
 using MGR.Recognition.Shapes;
 
@@ -17,6 +18,24 @@ namespace MGR.App;
 /// </summary>
 public partial class HandwritingWindow : Window
 {
+    /// <summary>
+    /// Símbolos que só o modelo neural lê (letras, gregas, parênteses, relações): o rótulo é o próprio
+    /// símbolo. Ordem: minúsculas, maiúsculas, gregas e o resto.
+    /// </summary>
+    private static readonly string[] OtherSymbols =
+    [
+        .. NeuralShapeClassifier.Vocabulary
+            .Where(label => ShapeMeanings.ShapeOf(label) is null && label != "·")
+            .OrderBy(label => label switch
+            {
+                [>= 'a' and <= 'z'] => 0,
+                [>= 'A' and <= 'Z'] => 1,
+                [>= '\u0370' and <= '\u03FF'] => 2,
+                _ => 3,
+            })
+            .ThenBy(label => label, StringComparer.Ordinal),
+    ];
+
     private static readonly string[] Repertoire =
     [
         ShapeClasses.X,
@@ -28,13 +47,15 @@ public partial class HandwritingWindow : Window
         ShapeClasses.ArrowLeft,
         ShapeClasses.HarpoonRight,
         ShapeClasses.HarpoonLeft,
+        .. OtherSymbols,
     ];
 
     private readonly IReadOnlyList<ShapeTemplate> _defaults;
-    private readonly ShapeRecognizer _defaultRecognizer;
+    private readonly NeuralShapeClassifier? _neural = NeuralShapeClassifier.CreateDefault();
+    private readonly ISymbolClassifier _defaultRecognizer;
     private readonly string _profilePath;
     private HandwritingProfile _profile;
-    private ShapeRecognizer _profileRecognizer;
+    private ISymbolClassifier _profileRecognizer;
 
     // Necessário para o designer visual do Avalonia.
     public HandwritingWindow()
@@ -53,8 +74,8 @@ public partial class HandwritingWindow : Window
         _profile = profile ?? throw new ArgumentNullException(nameof(profile));
         _profilePath = profilePath;
         _defaults = defaults;
-        _defaultRecognizer = new ShapeRecognizer(defaults);
-        _profileRecognizer = profile.CreateRecognizer(defaults);
+        _defaultRecognizer = (ISymbolClassifier?)_neural ?? new ShapeRecognizer(defaults);
+        _profileRecognizer = CreateProfileRecognizer(profile);
 
         ShapeList.ItemsSource = Repertoire.Select(Label).ToList();
         ShapeList.SelectionChanged += (_, _) => ShowShape();
@@ -64,7 +85,14 @@ public partial class HandwritingWindow : Window
         ClearTestButton.Click += (_, _) => TestPad.Clear();
         SaveButton.Click += (_, _) => SaveSample();
 
-        ShapeList.SelectedIndex = Math.Max(0, Array.IndexOf(Repertoire, initialShape ?? ShapeClasses.X));
+        int initial = Array.IndexOf(Repertoire, initialShape ?? ShapeClasses.X);
+        if (initial < 0 && initialShape is not null)
+        {
+            // "Ensinar este símbolo" pode mandar o significado ("+") em vez da classe de forma ("plus").
+            initial = Array.IndexOf(Repertoire, ShapeMeanings.ShapeOf(initialShape) ?? initialShape);
+        }
+
+        ShapeList.SelectedIndex = Math.Max(0, initial);
         if (initialStrokes is not null)
         {
             TeachPad.SetStrokes(initialStrokes);
@@ -82,7 +110,13 @@ public partial class HandwritingWindow : Window
     private static string Format(string key, params object[] args) =>
         string.Format(CultureInfo.CurrentCulture, Text(key), args);
 
-    private static string Label(string shapeClass) => Text($"Shape.{shapeClass}");
+    /// <summary>Nome do símbolo na lista: a descrição dos recursos, ou o próprio símbolo quando não há.</summary>
+    private static string Label(string shapeClass) =>
+        Avalonia.Application.Current?.FindResource($"Shape.{shapeClass}") as string ?? shapeClass;
+
+    /// <summary>Mesmo classificador da lousa: o modelo neural com o perfil, ou o $Q se o modelo não carregar.</summary>
+    private ISymbolClassifier CreateProfileRecognizer(HandwritingProfile profile) =>
+        (ISymbolClassifier?)_neural?.WithProfile(profile) ?? profile.CreateRecognizer(_defaults);
 
     private static string Short(string shapeClass) => Label(shapeClass).Split(' ')[0];
 
@@ -132,10 +166,10 @@ public partial class HandwritingWindow : Window
             return;
         }
 
-        string Read(ShapeRecognizer recognizer)
+        string Read(ISymbolClassifier recognizer)
         {
-            var candidates = recognizer.Classify(TestPad.Strokes);
-            return candidates.IsEmpty ? Text("Profile.Nothing") : Short(candidates[0].ShapeClass);
+            string? best = recognizer.ClassifyBatch([TestPad.Strokes])[0].FirstOrDefault(c => !c.IsJunk).ShapeClass;
+            return best is null ? Text("Profile.Nothing") : Short(best);
         }
 
         TestText.Text = Format("Profile.TestResult", Read(_defaultRecognizer), Read(_profileRecognizer));
@@ -145,7 +179,7 @@ public partial class HandwritingWindow : Window
     {
         HandwritingProfileStore.Save(profile, _profilePath);
         _profile = profile;
-        _profileRecognizer = profile.CreateRecognizer(_defaults);
+        _profileRecognizer = CreateProfileRecognizer(profile);
         Instruction.Text = Format("Profile.Instruction", Short(SelectedShape), _profile.CountFor(SelectedShape));
         RefreshSamples();
         RunTest();

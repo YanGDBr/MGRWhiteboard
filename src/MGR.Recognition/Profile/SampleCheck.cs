@@ -2,12 +2,15 @@ using System.Collections.Immutable;
 
 using MGR.Core.Geometry;
 using MGR.Recognition.Layout;
+using MGR.Recognition.Neural;
 using MGR.Recognition.Shapes;
 
 namespace MGR.Recognition.Profile;
 
 /// <summary>Resultado da conferência de um exemplo novo antes de salvá-lo.</summary>
-/// <param name="RecognizedAs">Como o reconhecedor atual leria o desenho.</param>
+/// <param name="RecognizedAs">
+/// Como o reconhecedor atual leria o desenho: classe de forma no $Q ("plus"), significado no modelo neural ("+").
+/// </param>
 /// <param name="ConflictsWith">Outra forma parecida demais com o desenho (ou null se não há conflito).</param>
 /// <param name="Candidates">Leituras do reconhecedor atual, para mostrar na prévia.</param>
 public sealed record SampleCheckResult(string? RecognizedAs, string? ConflictsWith, ImmutableArray<ShapeCandidate> Candidates);
@@ -19,17 +22,30 @@ public sealed record SampleCheckResult(string? RecognizedAs, string? ConflictsWi
 public static class SampleCheck
 {
     public static SampleCheckResult Check(
-        ShapeRecognizer recognizer,
+        ISymbolClassifier recognizer,
         string intendedShape,
         IReadOnlyList<IReadOnlyList<InkPoint>> strokes,
         RecognitionOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(recognizer);
         options ??= RecognitionOptions.Default;
-        ImmutableArray<ShapeCandidate> candidates = recognizer.Classify(strokes);
-        if (candidates.IsEmpty)
+        ImmutableArray<ShapeCandidate> candidates = recognizer.ClassifyBatch([strokes])[0];
+        ShapeCandidate[] readings = [.. candidates.Where(c => !c.IsJunk)];
+        if (readings.Length == 0)
         {
             return new SampleCheckResult(null, null, candidates);
+        }
+
+        if (readings[0].HasProbability)
+        {
+            // Modelo neural: conflito quando outro símbolo fica a menos da folga exigida para converter.
+            string label = NeuralShapeClassifier.LabelOf(intendedShape);
+            double probability = readings.FirstOrDefault(c => c.ShapeClass == label).Probability;
+            string? conflict = readings
+                .Where(c => c.ShapeClass != label && c.Probability >= probability - options.MinProbabilityMargin)
+                .Select(c => c.ShapeClass)
+                .FirstOrDefault();
+            return new SampleCheckResult(readings[0].ShapeClass, conflict, candidates);
         }
 
         double intended = candidates.FirstOrDefault(c => c.ShapeClass == intendedShape).Distance;

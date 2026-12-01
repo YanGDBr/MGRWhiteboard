@@ -36,7 +36,7 @@
   <sys:String x:Key="Profile.SavedStatus">Exemplo salvo. O reconhecimento da lousa já usa a sua caligrafia.</sys:String>
 
   <!-- Nomes das formas do repertório -->
-  <sys:String x:Key="Shape.x">x  (incógnita x e multiplicação ×)</sys:String>
+  <sys:String x:Key="Shape.x">x  (variável; o × desenhado também é lido como x)</sys:String>
   <sys:String x:Key="Shape.hline">−  (menos e barra de fração)</sys:String>
   <sys:String x:Key="Shape.equals">=  (igual, num traço contínuo)</sys:String>
   <sys:String x:Key="Shape.plus">+  (mais)</sys:String>

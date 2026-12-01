@@ -72,6 +72,21 @@ public sealed class HandwritingProfileTests
         Assert.Equal(ShapeClasses.X, result.RecognizedAs);
     }
 
+    [Fact]
+    public void NeuralCheckReadsMeaningsAndFlagsAPlusTaughtAsX()
+    {
+        ISymbolClassifier neural = MGR.Recognition.Neural.NeuralShapeClassifier.CreateDefault()
+            ?? throw new InvalidOperationException("O modelo embutido não carregou.");
+        IReadOnlyList<IReadOnlyList<InkPoint>> plus = Ink([(50, 0), (50, 100)], [(0, 50), (100, 50)]);
+
+        SampleCheckResult asPlus = SampleCheck.Check(neural, ShapeClasses.Plus, plus);
+        SampleCheckResult asX = SampleCheck.Check(neural, ShapeClasses.X, plus);
+
+        Assert.Equal("+", asPlus.RecognizedAs);
+        Assert.Null(asPlus.ConflictsWith);
+        Assert.Equal("+", asX.ConflictsWith);
+    }
+
     private static IReadOnlyList<IReadOnlyList<InkPoint>> Ink(params (double X, double Y)[][] strokes)
     {
         long t = 0;
