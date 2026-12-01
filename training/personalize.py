@@ -48,7 +48,7 @@ def canon(label):
 
 def load(run: Path):
     state = torch.load(run / "model.pt", map_location="cpu")
-    model = SymbolNet(len(state["classes"]))
+    model = SymbolNet(len(state["classes"]), width=state.get("width", 1.0))
     model.load_state_dict(state["model"])
     model.eval()
     meta = json.loads((run / "symbol-classifier.json").read_text(encoding="utf-8"))

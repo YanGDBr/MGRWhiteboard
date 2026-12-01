@@ -63,9 +63,14 @@ def augment(strokes, rng: random.Random):
     matrix = np.array([[cos, -sin], [sin, cos]]) @ np.array([[sx, shear], [0, sy]])
     noise = rng.uniform(0, 0.012) * size
     keep = rng.uniform(0.55, 1.0)
+    # Ondulação lenta do mouse: a mão desvia suavemente ao longo do traço (até 2,5% do tamanho).
+    wobble = rng.uniform(0, 0.025) * size if rng.random() < 0.5 else 0.0
     out = []
     for s in strokes:
         s = (s - center) @ matrix.T
+        if wobble > 0 and len(s) > 3:
+            phase = np.linspace(0, rng.uniform(1, 3) * math.pi, len(s))
+            s = s + np.stack([np.sin(phase + rng.uniform(0, 6.3)), np.sin(phase + rng.uniform(0, 6.3))], 1) * wobble
         if len(s) > 2:
             mask = np.array([True] + [rng.random() < keep for _ in range(len(s) - 2)] + [True])
             s = s[mask]

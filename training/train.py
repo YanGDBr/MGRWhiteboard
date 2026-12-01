@@ -166,6 +166,7 @@ def main():
     parser.add_argument("--epochs", type=int, default=30)
     parser.add_argument("--batch", type=int, default=256)
     parser.add_argument("--workers", type=int, default=6)
+    parser.add_argument("--width", type=float, default=1.0, help="multiplica os canais do modelo (1 = v2)")
     parser.add_argument("--out", default=f"runs/{time.strftime('%Y%m%d-%H%M%S')}")
     args = parser.parse_args()
     out = ROOT / args.out
@@ -189,7 +190,7 @@ def main():
     val_dl = DataLoader(precompute(val_ds, out / "val.pt"), batch_size=1024)
     test_dl = DataLoader(precompute(test_ds, out / "test.pt"), batch_size=1024)
 
-    model = SymbolNet(len(classes)).to(device)
+    model = SymbolNet(len(classes), width=args.width).to(device)
     print(f"{len(classes)} classes, {len(train_ds)} treino, {len(val_ds)} validação, {len(test_ds)} teste, "
           f"{sum(p.numel() for p in model.parameters()) / 1e6:.2f}M parâmetros, {device}", flush=True)
     opt = torch.optim.AdamW(model.parameters(), lr=2e-3, weight_decay=1e-4)
@@ -218,7 +219,7 @@ def main():
         print(f"época {epoch + 1}/{args.epochs}: perda {total / count:.3f}, treino {correct / count:.3f}, "
               f"validação {val_acc:.3f} ({time.time() - start:.0f}s)", flush=True)
 
-    torch.save({"model": model.state_dict(), "classes": classes}, out / "model.pt")
+    torch.save({"model": model.state_dict(), "classes": classes, "width": args.width}, out / "model.pt")
     val_logits, val_labels = predict(model, val_dl, device)
     temperature = fit_temperature(val_logits, val_labels)
     test_logits, test_labels = predict(model, test_dl, device)
