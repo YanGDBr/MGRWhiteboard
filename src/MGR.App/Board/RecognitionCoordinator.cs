@@ -183,6 +183,14 @@ public sealed class RecognitionCoordinator
     public void AcceptSuggestion(RecognizedExpression suggestion)
     {
         ArgumentNullException.ThrowIfNull(suggestion);
+        // Um traço da sugestão foi apagado ou mudou depois que ela apareceu: ela não vale mais.
+        if (!BoardCanvas.IsLive(suggestion, Document))
+        {
+            Suggestions = [.. Suggestions.Where(s => s != suggestion)];
+            SuggestionsChanged?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
         _history.Execute(DocumentCommands.ApplyRecognition(Document, [suggestion.ToConverted()]));
         Suggestions = [.. Suggestions.Where(s => s != suggestion)];
         SuggestionsChanged?.Invoke(this, EventArgs.Empty);

@@ -55,6 +55,33 @@ public sealed class PreferencesTests
     }
 
     [Fact]
+    public Task UnreadableProfileIsBackedUpBeforeAnythingOverwritesIt() =>
+        HeadlessApp.Session.Dispatch(
+            () =>
+            {
+                string folder = Path.Combine(Path.GetTempPath(), $"mgr-profile-test-{Guid.NewGuid():N}");
+                Directory.CreateDirectory(folder);
+                try
+                {
+                    string profile = Path.Combine(folder, "handwriting-profile.json");
+                    File.WriteAllText(profile, "{ perfil corrompido");
+                    var window = new MainWindow(Path.Combine(folder, "recovery.mgrwb"), profile, Path.Combine(folder, "settings.json"));
+
+                    Assert.Empty(window.Profile.Samples);
+                    string backup = Assert.Single(Directory.GetFiles(folder, "handwriting-profile.json.ilegivel-*"));
+                    Assert.Equal("{ perfil corrompido", File.ReadAllText(backup));
+                    window.Close();
+                }
+                finally
+                {
+                    Directory.Delete(folder, recursive: true);
+                }
+
+                return true;
+            },
+            TestContext.Current.CancellationToken);
+
+    [Fact]
     public Task ChangingPreferencesAppliesAndSavesThem() =>
         BoardDriver.RunAsync(board =>
         {

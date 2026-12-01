@@ -16,7 +16,7 @@
       <SolidColorBrush x:Key="Accent" Color="#1E88E5" />
       <Color x:Key="Accent.Color">#1E88E5</Color>
       <SolidColorBrush x:Key="Text.Primary" Color="#1F2430" />
-      <SolidColorBrush x:Key="Text.Secondary" Color="#7A7F8A" />
+      <SolidColorBrush x:Key="Text.Secondary" Color="#5F6470" />
     </ResourceDictionary>
     <ResourceDictionary x:Key="Dark">
       <Color x:Key="Board.BackgroundColor">#141414</Color>

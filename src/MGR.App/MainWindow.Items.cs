@@ -134,7 +134,13 @@ public partial class MainWindow
 
     private void BeginTextEditing(Point boardPoint, TextItem? existing, bool formula = false)
     {
-        CommitTextEditing();
+        // Uma fórmula inválida continua em edição: não abre outra caixa por cima dela.
+        if (!CommitTextEditing())
+        {
+            _textEditor?.Focus();
+            return;
+        }
+
         _editingText = existing;
         _editingFormula = existing?.IsFormula ?? formula;
         _textOrigin = existing is null ? boardPoint : new Point(existing.Placement.Left, existing.Placement.Top);
@@ -173,12 +179,15 @@ public partial class MainWindow
         }
     }
 
-    /// <summary>Confirma o texto em edição: cria, altera ou (se ficou vazio) apaga o item.</summary>
-    internal void CommitTextEditing()
+    /// <summary>
+    /// Confirma o texto em edição: cria, altera ou (se ficou vazio) apaga o item. Falso se a fórmula
+    /// digitada é inválida: a caixa continua aberta e o aviso diz onde está o erro.
+    /// </summary>
+    internal bool CommitTextEditing()
     {
         if (_textEditor is null)
         {
-            return;
+            return true;
         }
 
         string text = (_textEditor.Text ?? string.Empty).TrimEnd();
@@ -188,11 +197,14 @@ public partial class MainWindow
         Bounds placement;
         if (formula && text.Length > 0)
         {
-            // Fórmula com erro: o editor continua aberto e a barra de status diz o que não foi entendido.
-            if (!MathTextParser.TryParse(text, out MathNode? node, out string? error) || node is null)
+            // O texto guardado é o que a pessoa edita: letras de alfabetos matemáticos coladas viram simples.
+            text = MathTextParser.NormalizeSource(text);
+            if (!MathTextParser.TryParse(text, out MathNode? node, out int errorPosition) || node is null)
             {
-                StatusText.Text = Format("Formula.Error", error ?? string.Empty);
-                return;
+                StatusText.Text = text.Length > MathTextParser.MaxLength
+                    ? Format("Formula.TooLong", MathTextParser.MaxLength)
+                    : Format("Formula.Error", errorPosition);
+                return false;
             }
 
             placement = Board.MeasureFormula(node, fontSize, _textOrigin);
@@ -218,6 +230,7 @@ public partial class MainWindow
         }
 
         Board.Focus();
+        return true;
     }
 
     private void CancelTextEditing()

@@ -4,7 +4,7 @@
         x:Class="MGR.App.MainWindow"
         Title="MGRWhiteboard"
         Icon="avares://MGRWhiteboard/Assets/mgrwhiteboard.ico"
-        Width="1280" Height="800"
+        Width="1280" Height="800" MinWidth="860" MinHeight="520"
         WindowStartupLocation="CenterScreen">
   <!--
     Redesign no estilo do AFFiNE: a lousa ocupa a janela inteira e tudo o mais flutua sobre ela.

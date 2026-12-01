@@ -174,7 +174,9 @@ public static class LayoutParser
         // (o "x" de "2x") é mais baixa, mas fica apoiada na mesma linha. Depois de uma letra, um índice
         // bem menor que ela também vale apoiado na linha (o "m" de "Vm", o "0" de "V0"); depois de um
         // algarismo, não: "2x" é coeficiente.
-        bool descends = u.Bottom > b.Bottom + (0.15 * b.Height);
+        // Algarismo quase nunca tem índice: depois dele, só vale um índice que desce bem abaixo da linha
+        // (um "x" escrito um pouco mais baixo em "2x" continua coeficiente).
+        bool descends = u.Bottom > b.Bottom + ((baseUnit.IsNumberLike ? 0.3 : 0.15) * b.Height);
         bool smallOnBaseline = !baseUnit.IsNumberLike && u.Height <= SmallSubscriptRatio * b.Height;
         if ((thin || u.Height <= 0.75 * b.Height)
             && u.CenterY > b.Bottom - (0.3 * b.Height) && u.Top > b.CenterY - (0.15 * b.Height)
@@ -220,7 +222,8 @@ public static class LayoutParser
             double height = unit.Bounds.Height;
             double[] tall = [.. items.Where(o => o != item && IsTallReference(o.Unit)).Select(o => o.Unit.Bounds.Height)];
             double[] small = [.. items.Where(o => o != item && IsSmallReference(o.Unit)).Select(o => o.Unit.Bounds.Height)];
-            double[] scripts = [.. item.Subscripts.Concat(item.Superscripts).Select(s => s.Bounds.Height)];
+            // Só o índice serve de referência: o expoente é pequeno em qualquer caixa (v² não vira V²).
+            double[] scripts = [.. item.Subscripts.Select(s => s.Bounds.Height)];
             bool upper = tall.Length > 0 ? height >= UppercaseOfTall * Median(tall)
                 : small.Length > 0 ? height >= UppercaseOfSmall * Median(small)
                 : scripts.Length > 0 && height >= UppercaseOfScript * scripts.Max();

@@ -3,11 +3,67 @@ using System.Text;
 
 namespace MGR.Core.Expressions;
 
+/// <summary>Fórmula digitada inválida; <see cref="Position"/> é a posição do erro, a partir de 1.</summary>
+public sealed class MathTextFormatException(int position, string message) : FormatException(message)
+{
+    public int Position { get; } = position;
+}
+
 /// <summary>Converte uma fórmula digitada em uma árvore semântica sem traços de origem.</summary>
 public static class MathTextParser
 {
-    /// <exception cref="FormatException">A fórmula é inválida. A mensagem indica a posição do erro, a partir de 1.</exception>
-    public static MathNode Parse(string text) => new Parser(text ?? string.Empty).Read();
+    /// <summary>
+    /// Tamanho máximo de uma fórmula digitada. Limita a profundidade da árvore (uma cadeia "1/1/1/…" vira
+    /// frações aninhadas), que o layout percorre recursivamente.
+    /// </summary>
+    public const int MaxLength = 400;
+
+    /// <exception cref="MathTextFormatException">A fórmula é inválida. A mensagem indica a posição do erro, a partir de 1.</exception>
+    public static MathNode Parse(string text)
+    {
+        text ??= string.Empty;
+        if (text.Length > MaxLength)
+        {
+            throw Error(MaxLength, "Fórmula longa demais");
+        }
+
+        return new Parser(text).Read();
+    }
+
+    /// <summary>Como <see cref="TryParse(string, out MathNode?, out string?)"/>, devolvendo só a posição do erro (a partir de 1).</summary>
+    public static bool TryParse(string text, out MathNode? node, out int errorPosition)
+    {
+        try
+        {
+            node = Parse(text);
+            errorPosition = 0;
+            return true;
+        }
+        catch (MathTextFormatException exception)
+        {
+            node = null;
+            errorPosition = exception.Position;
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Texto digitado com as letras dos alfabetos matemáticos (𝑥, 𝓍) trocadas pelas simples: é ele que é
+    /// guardado para edição, e o conteúdo nunca guarda esses caracteres.
+    /// </summary>
+    public static string NormalizeSource(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var result = new StringBuilder(text.Length);
+        foreach (Rune rune in text.EnumerateRunes())
+        {
+            string value = rune.ToString();
+            string plain = IsStyledLetter(rune) ? value.Normalize(NormalizationForm.FormKC) : value;
+            result.Append(plain);
+        }
+
+        return result.ToString();
+    }
 
     public static bool TryParse(string text, out MathNode? node, out string? error)
     {
@@ -25,8 +81,8 @@ public static class MathTextParser
         }
     }
 
-    private static FormatException Error(int position, string message) =>
-        new($"{message} (posição {position + 1}).");
+    private static MathTextFormatException Error(int position, string message) =>
+        new(position + 1, $"{message} (posição {position + 1}).");
 
     private static SymbolNode Symbol(string value) => new(value, SymbolRoles.Of(value), []);
 
@@ -208,15 +264,17 @@ public static class MathTextParser
         {
             '-' => "−",
             '*' => "·",
-            // Os estilos têm também letras legadas no bloco de símbolos semelhantes a letras.
-            >= 0x1D400 and <= 0x1D7FF or >= 0x1EE00 and <= 0x1EEBB
-                or 'ℼ' or 'ℽ' or 'ℾ' or 'ℿ' or 'ⅅ' or 'ⅆ' or 'ⅇ' or 'ⅈ' or 'ⅉ'
-                or 'ℂ' or 'ℊ' or 'ℋ' or 'ℌ' or 'ℍ' or 'ℎ' or 'ℐ' or 'ℑ'
-                or 'ℒ' or 'ℓ' or 'ℕ' or 'ℙ' or 'ℚ' or 'ℛ' or 'ℜ' or 'ℝ' or 'ℤ' or 'ℨ' or 'ℬ' or 'ℭ'
-                or 'ℯ' or 'ℰ' or 'ℱ' or 'ℳ' or 'ℴ' => Unstyle(rune, start),
+            _ when IsStyledLetter(rune) => Unstyle(rune, start),
             _ => rune.ToString(),
         };
     }
+
+    /// <summary>Letra de um alfabeto matemático (inclusive as legadas do bloco de símbolos semelhantes a letras).</summary>
+    private static bool IsStyledLetter(Rune rune) => rune.Value is >= 0x1D400 and <= 0x1D7FF or >= 0x1EE00 and <= 0x1EEBB
+        or 'ℼ' or 'ℽ' or 'ℾ' or 'ℿ' or 'ⅅ' or 'ⅆ' or 'ⅇ' or 'ⅈ' or 'ⅉ'
+        or 'ℂ' or 'ℊ' or 'ℋ' or 'ℌ' or 'ℍ' or 'ℎ' or 'ℐ' or 'ℑ'
+        or 'ℒ' or 'ℓ' or 'ℕ' or 'ℙ' or 'ℚ' or 'ℛ' or 'ℜ' or 'ℝ' or 'ℤ' or 'ℨ' or 'ℬ' or 'ℭ'
+        or 'ℯ' or 'ℰ' or 'ℱ' or 'ℳ' or 'ℴ';
 
     private static string Unstyle(Rune rune, int position)
     {

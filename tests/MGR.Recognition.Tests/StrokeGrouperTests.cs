@@ -74,6 +74,31 @@ public sealed class StrokeGrouperTests
     }
 
     [Fact]
+    public void CrossingStrokesReadAsJunkTogetherStaySeparate()
+    {
+        // Cada traço sozinho é uma leitura forte; juntos, o modelo vê um rabisco (lixo 77%).
+        Stroke stem = Dense(20, 0, 20, 40, 0);
+        Stroke bar = Dense(0, 20, 40, 20, 500);
+        var classifier = new ByStrokeCount(
+            single: [new ShapeCandidate("1", 0.05, false, 0.95), new ShapeCandidate("7", 3, false, 0.05)],
+            pair: [new ShapeCandidate(ShapeCandidate.Junk, 0.26, false, 0.77), new ShapeCandidate("+", 1.47, false, 0.23)]);
+
+        IReadOnlyList<SymbolHypothesis> result = new StrokeGrouper(classifier).Group([stem, bar], []);
+
+        Assert.Equal(2, result.Count);
+    }
+
+    private static Stroke Dense(double x1, double y1, double x2, double y2, long time) =>
+        Stroke.Create([.. Enumerable.Range(0, 21).Select(i => new InkPoint(x1 + ((x2 - x1) * i / 20), y1 + ((y2 - y1) * i / 20), time + i))], StrokeKind.Formula);
+
+    private sealed class ByStrokeCount(ShapeCandidate[] single, ShapeCandidate[] pair) : ISymbolClassifier
+    {
+        public IReadOnlyList<System.Collections.Immutable.ImmutableArray<ShapeCandidate>> ClassifyBatch(
+            IReadOnlyList<IReadOnlyList<IReadOnlyList<InkPoint>>> drawings) =>
+            [.. drawings.Select(d => d.Count == 1 ? [.. single] : System.Collections.Immutable.ImmutableArray.Create(pair))];
+    }
+
+    [Fact]
     public void StrokesCrossingInTheMiddleCountButStrokesTouchingAtATipDoNot()
     {
         Stroke slash = Line(0, 0, 40, 40, 0);

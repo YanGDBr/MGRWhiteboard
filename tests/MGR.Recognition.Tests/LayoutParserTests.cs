@@ -121,6 +121,18 @@ public sealed class LayoutParserTests
             Neural("s", 28, 2, 50, 40)));
 
     [Fact]
+    public void SmallLetterSlightlyLowerAfterADigitIsStillACoefficient() =>
+        Assert.Equal("2x", Parse(
+            Neural("2", 0, 0, 24, 40),
+            Neural("x", 28, 25, 44, 47)));
+
+    [Fact]
+    public void ExponentDoesNotMakeTheBaseUppercase() =>
+        Assert.Equal("v^{2}", Parse(
+            Neural("v", 0, 20, 20, 40),
+            Neural("2", 22, 8, 30, 18)));
+
+    [Fact]
     public void LetterAloneStaysLowercase() =>
         Assert.Equal("v=3", Parse(
             Neural("v", 0, 20, 20, 40),

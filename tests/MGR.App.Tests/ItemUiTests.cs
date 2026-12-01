@@ -66,6 +66,22 @@ public sealed class ItemUiTests
         });
 
     [Fact]
+    public Task ClickingElsewhereWithAnInvalidFormulaKeepsASingleEditor() =>
+        BoardDriver.RunAsync(board =>
+        {
+            board.Key(Key.M);
+            board.ClickOnBoard(new Point(120, 120));
+            board.Window.TextEditor!.Text = "x^";
+
+            board.ClickOnBoard(new Point(400, 260));
+
+            Assert.Single(board.Window.Overlay.Children.OfType<Avalonia.Controls.TextBox>());
+            Assert.Equal("x^", board.Window.TextEditor!.Text);
+            Assert.Empty(board.Window.History.Document.Items);
+            return Task.CompletedTask;
+        });
+
+    [Fact]
     public Task PastedImageCanBeResizedAndDeleted() =>
         BoardDriver.RunAsync(board =>
         {

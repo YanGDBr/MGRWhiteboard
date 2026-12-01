@@ -146,7 +146,7 @@ public partial class MainWindow : Window
             case Key.G when !ctrl:
                 SelectTool(BoardTool.Shapes);
                 break;
-            case Key.Enter:
+            case Key.Enter when e.Source is not Button:
                 _recognition.ConvertNow();
                 break;
             case Key.OemComma when ctrl:
@@ -182,7 +182,10 @@ public partial class MainWindow : Window
         TextButton.IsChecked = tool == BoardTool.Text;
         TypedFormulaButton.IsChecked = tool == BoardTool.TypedFormula;
         UpdatePenPanel(tool);
-        CommitTextEditing();
+        if (!CommitTextEditing())
+        {
+            CancelTextEditing();
+        }
         if (tool != BoardTool.Lasso)
         {
             Board.ClearSelection();
@@ -430,7 +433,9 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Sem conseguir gravar, as preferências valem só nesta sessão.
+            // Sem conseguir gravar, as preferências valem só nesta sessão; a pessoa precisa saber.
+            StatusText.Text = Text("Prefs.SaveFailed");
+            ShowToast();
         }
 
         ApplyAppearance();
@@ -488,7 +493,17 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or System.Text.Json.JsonException or UnauthorizedAccessException)
         {
-            // Um perfil ilegível não pode impedir o uso da lousa; os exemplos padrão continuam valendo.
+            // Um perfil ilegível (corrompido ou de uma versão mais nova) não pode impedir o uso da lousa, e
+            // também não pode ser perdido: guarda uma cópia antes que um exemplo novo grave por cima dele.
+            try
+            {
+                File.Copy(path, $"{path}.ilegivel-{DateTime.Now:yyyyMMdd-HHmmss}", overwrite: false);
+            }
+            catch (Exception copyError) when (copyError is IOException or UnauthorizedAccessException)
+            {
+                // Sem conseguir copiar, o arquivo original continua no lugar até o próximo exemplo salvo.
+            }
+
             return HandwritingProfile.Empty;
         }
     }

@@ -26,13 +26,15 @@ public sealed class BoardCanvas : Control
 
     private readonly Viewport _viewport = new();
     private MathLayoutEngine _layoutEngine = new(new AvaloniaGlyphMeasurer());
-    private readonly Dictionary<ItemId, (int Version, MathLayout? Layout)> _formulaCache = [];
+    private readonly Dictionary<ItemId, (TextItem Item, MathLayout? Layout)> _formulaCache = [];
     private readonly Dictionary<Guid, (MathLayout Layout, double FontSize)> _layoutCache = [];
     private readonly List<InkPoint> _currentPoints = [];
     private readonly HashSet<StrokeId> _erasing = [];
     private readonly HashSet<StrokeId> _selection = [];
     private readonly HashSet<ItemId> _selectedItems = [];
-    private readonly Dictionary<StrokeId, (int Version, StreamGeometry Geometry)> _geometryCache = [];
+    // Caches pela instância: traços e itens são imutáveis, e desfazer + editar pode repetir a versão
+    // com conteúdo diferente.
+    private readonly Dictionary<StrokeId, (Stroke Stroke, StreamGeometry Geometry)> _geometryCache = [];
     private readonly HashSet<ItemId> _erasingItems = [];
     private readonly Dictionary<string, Avalonia.Media.Imaging.Bitmap> _bitmaps = new(StringComparer.Ordinal);
     private bool _resizing;
@@ -87,6 +89,7 @@ public sealed class BoardCanvas : Control
         _selectedItems.Clear();
         _bitmaps.Clear();
         _geometryCache.Clear();
+        _formulaCache.Clear();
         _currentPoints.Clear();
         _drawing = false;
         history.Document.Changed += OnDocumentChanged;
@@ -146,15 +149,19 @@ public sealed class BoardCanvas : Control
         InvalidateVisual();
     }
 
-    // Fundo de pontos (como no AFFiNE): uma geometria com todos os pontos da área visível, refeita só
-    // quando a lousa anda, muda de zoom ou de tamanho.
-    private (Point Origin, double Scale, Size Size, StreamGeometry Geometry)? _dotGrid;
+    // Fundo de pontos (como no AFFiNE): uma geometria em coordenadas da lousa cobrindo a área visível
+    // com folga. Arrastar a lousa só move a geometria; ela é refeita ao sair da folga ou mudar o zoom.
+    private (Rect Area, double Scale, StreamGeometry Geometry)? _dotGrid;
 
     private const double DotSpacing = 24;
+    private const int MaxDotsPerAxis = 400;
 
     private void DrawDotGrid(DrawingContext context)
     {
-        if (_dotGrid is not { } grid || grid.Origin != _viewport.Origin || grid.Scale != _viewport.Scale || grid.Size != Bounds.Size)
+        Point topLeft = _viewport.ToBoard(new Point(0, 0));
+        Point bottomRight = _viewport.ToBoard(new Point(Bounds.Width, Bounds.Height));
+        var visible = new Rect(topLeft, bottomRight);
+        if (_dotGrid is not { } grid || grid.Scale != _viewport.Scale || !grid.Area.Contains(visible))
         {
             // Com zoom pequeno os pontos ficariam colados: o espaçamento dobra até ficar confortável.
             double spacing = DotSpacing;
@@ -163,17 +170,21 @@ public sealed class BoardCanvas : Control
                 spacing *= 2;
             }
 
+            Rect area = visible.Inflate(new Thickness(visible.Width / 2, visible.Height / 2));
+            double startX = Math.Floor(area.Left / spacing) * spacing;
+            double startY = Math.Floor(area.Top / spacing) * spacing;
+            // Contagem limitada: em coordenadas enormes, "x + espaçamento" poderia arredondar para "x".
+            int columns = (int)Math.Min(MaxDotsPerAxis, Math.Ceiling((area.Right - startX) / spacing) + 1);
+            int rows = (int)Math.Min(MaxDotsPerAxis, Math.Ceiling((area.Bottom - startY) / spacing) + 1);
+            double radius = 1.1 / _viewport.Scale;
             var geometry = new StreamGeometry();
             using (StreamGeometryContext g = geometry.Open())
             {
-                Point topLeft = _viewport.ToBoard(new Point(0, 0));
-                Point bottomRight = _viewport.ToBoard(new Point(Bounds.Width, Bounds.Height));
-                double radius = 1.1;
-                for (double x = Math.Floor(topLeft.X / spacing) * spacing; x <= bottomRight.X; x += spacing)
+                for (int i = 0; i < columns; i++)
                 {
-                    for (double y = Math.Floor(topLeft.Y / spacing) * spacing; y <= bottomRight.Y; y += spacing)
+                    for (int j = 0; j < rows; j++)
                     {
-                        Point center = _viewport.ToScreen(new Point(x, y));
+                        var center = new Point(startX + (i * spacing), startY + (j * spacing));
                         g.BeginFigure(new Point(center.X - radius, center.Y), true);
                         g.ArcTo(new Point(center.X + radius, center.Y), new Size(radius, radius), 0, false, SweepDirection.Clockwise);
                         g.ArcTo(new Point(center.X - radius, center.Y), new Size(radius, radius), 0, false, SweepDirection.Clockwise);
@@ -182,11 +193,14 @@ public sealed class BoardCanvas : Control
                 }
             }
 
-            grid = (_viewport.Origin, _viewport.Scale, Bounds.Size, geometry);
+            grid = (area, _viewport.Scale, geometry);
             _dotGrid = grid;
         }
 
-        context.DrawGeometry(new SolidColorBrush(ThemeColor("Board.DotColor", IsDark ? Color.FromRgb(0x2E, 0x2E, 0x31) : Color.FromRgb(0xD9, 0xD9, 0xDE))), null, grid.Geometry);
+        using (context.PushTransform(_viewport.Transform))
+        {
+            context.DrawGeometry(new SolidColorBrush(ThemeColor("Board.DotColor", IsDark ? Color.FromRgb(0x2E, 0x2E, 0x31) : Color.FromRgb(0xD9, 0xD9, 0xDE))), null, grid.Geometry);
+        }
     }
 
     /// <summary>Estilo das letras nas expressões convertidas (só a aparência; a árvore não muda).</summary>
@@ -601,7 +615,8 @@ public sealed class BoardCanvas : Control
             return;
         }
 
-        RecognizedExpression? suggestion = _recognition?.Suggestions.FirstOrDefault(s => s.InkBounds.Inflate(6).Contains(board.X, board.Y));
+        RecognizedExpression? suggestion = _recognition?.Suggestions.FirstOrDefault(s =>
+            s.InkBounds.Inflate(6).Contains(board.X, board.Y) && IsLive(s, Document));
         if (suggestion is not null)
         {
             SymbolContextRequested?.Invoke(this, new SymbolContextEventArgs(null, suggestion));
@@ -1061,9 +1076,9 @@ public sealed class BoardCanvas : Control
     /// <summary>Desenha um traço do documento reaproveitando a geometria enquanto a versão não muda.</summary>
     private void DrawCachedStroke(DrawingContext context, Stroke stroke, IBrush brush)
     {
-        if (!_geometryCache.TryGetValue(stroke.Id, out (int Version, StreamGeometry Geometry) cached) || cached.Version != stroke.Version)
+        if (!_geometryCache.TryGetValue(stroke.Id, out (Stroke Stroke, StreamGeometry Geometry) cached) || !ReferenceEquals(cached.Stroke, stroke))
         {
-            cached = (stroke.Version, InkGeometry.Build(stroke.Points, stroke.Style.Width, finished: true));
+            cached = (stroke, InkGeometry.Build(stroke.Points, stroke.Style.Width, finished: true));
             _geometryCache[stroke.Id] = cached;
         }
 
@@ -1113,15 +1128,15 @@ public sealed class BoardCanvas : Control
     /// <summary>Notação de uma fórmula digitada (reaproveitada enquanto o item não muda); nula se o texto não é uma fórmula válida.</summary>
     private MathLayout? FormulaLayout(TextItem item)
     {
-        if (_formulaCache.TryGetValue(item.Id, out (int Version, MathLayout? Layout) cached) && cached.Version == item.Version)
+        if (_formulaCache.TryGetValue(item.Id, out (TextItem Item, MathLayout? Layout) cached) && ReferenceEquals(cached.Item, item))
         {
             return cached.Layout;
         }
 
-        MathLayout? layout = MathTextParser.TryParse(item.Text, out MathNode? node, out _) && node is not null
+        MathLayout? layout = MathTextParser.TryParse(item.Text, out MathNode? node, out int _) && node is not null
             ? _layoutEngine.Layout(node, item.FontSize)
             : null;
-        _formulaCache[item.Id] = (item.Version, layout);
+        _formulaCache[item.Id] = (item, layout);
         return layout;
     }
 
@@ -1132,13 +1147,18 @@ public sealed class BoardCanvas : Control
         return new Bounds(topLeft.X, topLeft.Y, topLeft.X + layout.Width, topLeft.Y + layout.Ascent + layout.Descent);
     }
 
+    /// <summary>A sugestão ainda corresponde ao documento: nenhum traço dela foi apagado, alterado ou convertido.</summary>
+    internal static bool IsLive(RecognizedExpression suggestion, BoardDocument? document) =>
+        document is not null && suggestion.Symbols.SelectMany(s => s.Strokes)
+            .All(s => ReferenceEquals(document.FindStroke(s.Id), s) && document.ExpressionFor(s.Id) is null);
+
     /// <summary>
     /// Sugestão em dúvida: contorno tracejado âmbar em volta do manuscrito e, acima dele, uma etiqueta
     /// arredondada com a leitura proposta (clique direito para aceitar ou manter à mão).
     /// </summary>
     private void DrawSuggestion(DrawingContext context, RecognizedExpression suggestion, BoardDocument document)
     {
-        if (suggestion.Symbols.SelectMany(s => s.Strokes).Any(s => document.FindStroke(s.Id) is null || document.ExpressionFor(s.Id) is not null))
+        if (!IsLive(suggestion, document))
         {
             return;
         }
@@ -1227,6 +1247,11 @@ public sealed class BoardCanvas : Control
         foreach (StrokeId id in _geometryCache.Keys.Where(id => document.FindStroke(id) is null).ToList())
         {
             _geometryCache.Remove(id);
+        }
+
+        foreach (ItemId id in _formulaCache.Keys.Where(id => document.FindItem(id) is null).ToList())
+        {
+            _formulaCache.Remove(id);
         }
     }
 }

@@ -4,6 +4,27 @@ namespace MGR.Core.Tests;
 
 public sealed class MathTextParserTests
 {
+    [Fact]
+    public void VeryLongFormulaIsRejectedInsteadOfNestingWithoutLimit()
+    {
+        string chain = string.Join("/", Enumerable.Repeat("1", 5000));
+
+        Assert.False(MathTextParser.TryParse(chain, out MathNode? node, out int position));
+        Assert.Null(node);
+        Assert.Equal(MathTextParser.MaxLength + 1, position);
+    }
+
+    [Fact]
+    public void ErrorPositionIsReportedForTheInterface()
+    {
+        Assert.False(MathTextParser.TryParse("x^", out _, out int position));
+        Assert.Equal(3, position);
+    }
+
+    [Fact]
+    public void StyledMathLettersAreStoredAsPlainLetters() =>
+        Assert.Equal("x^2 + y", MathTextParser.NormalizeSource("𝑥^2 + 𝓎"));
+
     [Theory]
     [InlineData("x^2 + 2x = 3", "x^{2}+2x=3")]
     [InlineData("N_2 + 3H_2 <=> 2NH_3", "N_{2}+3H_{2}⇌2NH_{3}")]
@@ -137,7 +158,7 @@ public sealed class MathTextParserTests
     [InlineData("x}", 2)]
     public void ReportsTheErrorPositionWithBothEntryPoints(string input, int position)
     {
-        FormatException exception = Assert.Throws<FormatException>(() => MathTextParser.Parse(input));
+        FormatException exception = Assert.Throws<MathTextFormatException>(() => MathTextParser.Parse(input));
         Assert.Contains($"posição {position})", exception.Message, StringComparison.Ordinal);
 
         Assert.False(MathTextParser.TryParse(input, out MathNode? node, out string? error));
