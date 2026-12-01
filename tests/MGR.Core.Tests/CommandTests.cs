@@ -1,6 +1,7 @@
 using MGR.Core.Commands;
 using MGR.Core.Documents;
 using MGR.Core.Expressions;
+using MGR.Core.Geometry;
 using MGR.Core.Ink;
 
 using static MGR.Core.Tests.TestInk;
@@ -145,6 +146,44 @@ public sealed class CommandTests
 
         Assert.Same(_document.DecisionFor(stem.Id), _document.DecisionFor(two.Id));
         Assert.NotSame(_document.DecisionFor(bar.Id), _document.DecisionFor(stem.Id));
+    }
+
+    [Fact]
+    public void MovingAStrokeComparesInkNotBoxes()
+    {
+        // O contorno envolve o vizinho (caixa a distância zero), mas a tinta mais próxima é a do traço curto.
+        Stroke contour = Polyline((0, 0), (100, 0), (100, 100), (0, 100), (0, 0));
+        Stroke close = Polyline((53, 50), (60, 50));
+        Stroke neighbor = Polyline((50, 49), (51, 51));
+        foreach (Stroke s in new[] { contour, close, neighbor })
+        {
+            _history.Execute(DocumentCommands.AddStroke(s));
+        }
+
+        _history.Execute(DocumentCommands.MoveStrokeToNeighbor(_document, [contour.Id, close.Id], [neighbor.Id]));
+
+        Assert.Same(_document.DecisionFor(neighbor.Id), _document.DecisionFor(close.Id));
+        Assert.NotSame(_document.DecisionFor(neighbor.Id), _document.DecisionFor(contour.Id));
+    }
+
+    private static Stroke Polyline(params (double X, double Y)[] corners)
+    {
+        // Pontos a cada unidade, como a captura do mouse.
+        var points = new List<InkPoint>();
+        long t = 0;
+        for (int i = 1; i < corners.Length; i++)
+        {
+            (double x1, double y1) = corners[i - 1];
+            (double x2, double y2) = corners[i];
+            int steps = Math.Max(1, (int)Math.Ceiling(Math.Max(Math.Abs(x2 - x1), Math.Abs(y2 - y1))));
+            for (int k = 0; k < steps; k++)
+            {
+                points.Add(new InkPoint(x1 + ((x2 - x1) * k / steps), y1 + ((y2 - y1) * k / steps), t++));
+            }
+        }
+
+        points.Add(new InkPoint(corners[^1].X, corners[^1].Y, t));
+        return Stroke.Create(points, StrokeKind.Formula);
     }
 
     [Fact]

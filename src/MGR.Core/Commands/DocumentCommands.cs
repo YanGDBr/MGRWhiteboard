@@ -209,8 +209,8 @@ public static class DocumentCommands
             throw new ArgumentException("O símbolo precisa de ao menos dois traços e o vizinho de ao menos um.", nameof(from));
         }
 
-        Bounds neighbor = to.Select(document.FindStroke).OfType<Stroke>().Aggregate(Bounds.Empty, (b, s) => b.Union(s.Bounds));
-        StrokeId moved = from.MinBy(id => document.FindStroke(id)?.Bounds.DistanceTo(neighbor) ?? double.PositiveInfinity);
+        Stroke[] neighbor = [.. to.Select(document.FindStroke).OfType<Stroke>()];
+        StrokeId moved = from.MinBy(id => document.FindStroke(id) is { } stroke ? InkDistance(stroke, neighbor) : double.PositiveInfinity);
         return Decide(
             document,
             [
@@ -218,6 +218,24 @@ public static class DocumentCommands
                 new SymbolDecision([.. to, moved], SymbolDecisionKind.Group),
             ],
             "Passar traço ao vizinho");
+    }
+
+    /// <summary>Menor distância entre pontos de um traço e os de outros (a caixa de um contorno engoliria o vizinho).</summary>
+    private static double InkDistance(Stroke stroke, IReadOnlyList<Stroke> others)
+    {
+        double best = double.PositiveInfinity;
+        foreach (InkPoint p in stroke.Points)
+        {
+            foreach (Stroke other in others)
+            {
+                foreach (InkPoint q in other.Points)
+                {
+                    best = Math.Min(best, ((p.X - q.X) * (p.X - q.X)) + ((p.Y - q.Y) * (p.Y - q.Y)));
+                }
+            }
+        }
+
+        return Math.Sqrt(best);
     }
 
     /// <summary>Fixa a leitura escolhida pela pessoa para os traços de um símbolo.</summary>

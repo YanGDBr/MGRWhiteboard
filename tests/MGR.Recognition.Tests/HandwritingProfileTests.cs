@@ -87,6 +87,24 @@ public sealed class HandwritingProfileTests
         Assert.Equal("+", asX.ConflictsWith);
     }
 
+    [Fact]
+    public void ScribbleReadAsJunkIsNothingRecognized()
+    {
+        var junkFirst = new FixedClassifier([new ShapeCandidate(ShapeCandidate.Junk, 0.01, false, 0.99), new ShapeCandidate("x", 4.6, false, 0.01)]);
+
+        SampleCheckResult result = SampleCheck.Check(junkFirst, ShapeClasses.X, Ink([(0, 0), (100, 100)]));
+
+        Assert.Null(result.RecognizedAs);
+        Assert.Null(result.ConflictsWith);
+        Assert.Equal(2, result.Candidates.Length);
+    }
+
+    private sealed class FixedClassifier(System.Collections.Immutable.ImmutableArray<ShapeCandidate> candidates) : ISymbolClassifier
+    {
+        public IReadOnlyList<System.Collections.Immutable.ImmutableArray<ShapeCandidate>> ClassifyBatch(
+            IReadOnlyList<IReadOnlyList<IReadOnlyList<InkPoint>>> drawings) => [.. drawings.Select(_ => candidates)];
+    }
+
     private static IReadOnlyList<IReadOnlyList<InkPoint>> Ink(params (double X, double Y)[][] strokes)
     {
         long t = 0;

@@ -350,7 +350,7 @@ public sealed class StrokeGrouper
             // "7" cortado em "1" e "−") podem ter leituras boas sozinhas; o desconto por cruzamento evita isso.
             double best = hypothesis.Candidates.Where(c => !c.IsJunk).Select(c => c.Probability).DefaultIfEmpty(0).Max();
             double neural = -Math.Log(Math.Max(best, 1e-6)) + _options.NeuralSymbolPenalty;
-            return allCross ? neural - _options.NeuralCrossingBonus : neural;
+            return allCross && best >= _options.NeuralCrossingMinProbability ? neural - _options.NeuralCrossingBonus : neural;
         }
 
         // Leituras muito ruins custam o mesmo que o limite, para não decidirem o agrupamento sozinhas.

@@ -59,6 +59,12 @@ public sealed record RecognitionOptions
     public double NeuralCrossingBonus { get; init; } = 1.5;
 
     /// <summary>
+    /// Com o modelo neural: o desconto por cruzamento só vale se a melhor leitura do grupo tiver ao menos
+    /// esta probabilidade. Sem isso, um "1" e um "−" que só se tocam virariam um grupo duvidoso.
+    /// </summary>
+    public double NeuralCrossingMinProbability { get; init; } = 0.5;
+
+    /// <summary>
     /// Razão mínima entre a distância do segundo candidato e a do primeiro. Abaixo dela, as duas
     /// leituras são parecidas demais e o símbolo fica em dúvida.
     /// </summary>

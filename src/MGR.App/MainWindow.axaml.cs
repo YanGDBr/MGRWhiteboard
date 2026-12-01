@@ -22,6 +22,7 @@ public partial class MainWindow : Window
     private readonly IReadOnlyList<ShapeTemplate> _defaultTemplates = DefaultTemplates.Create();
     private HandwritingProfile _profile = LoadProfile();
     private ISymbolClassifier _shapes;
+    private HandwritingWindow? _profileWindow;
 
     public MainWindow()
         : this(BoardFileSession.DefaultRecoveryPath)
@@ -179,6 +180,14 @@ public partial class MainWindow : Window
     /// <summary>Abre "Minha caligrafia"; opcionalmente já com um símbolo e um desenho para ensinar.</summary>
     internal void OpenHandwritingProfile(string? shapeClass = null, IReadOnlyList<IReadOnlyList<MGR.Core.Geometry.InkPoint>>? strokes = null)
     {
+        // Uma janela só: duas cópias do perfil abertas ao mesmo tempo apagariam os exemplos uma da outra.
+        if (_profileWindow is { } open)
+        {
+            open.Teach(shapeClass, strokes);
+            open.Activate();
+            return;
+        }
+
         var window = new HandwritingWindow(_profile, HandwritingProfileStore.DefaultPath, _defaultTemplates, shapeClass, strokes);
         window.ProfileChanged += (_, profile) =>
         {
@@ -186,6 +195,8 @@ public partial class MainWindow : Window
             _shapes = CreateClassifier(profile);
             _recognition.UseRecognizer(new ExpressionRecognizer(_shapes));
         };
+        window.Closed += (_, _) => _profileWindow = null;
+        _profileWindow = window;
         window.Show(this);
     }
 
@@ -253,7 +264,11 @@ public partial class MainWindow : Window
             }
 
             items.Add(Item(Text("Menu.RestoreInk"), () => _history.Execute(DocumentCommands.RestoreInk(document, symbol.Expression.Id))));
-            items.Add(Item(Text("Menu.Teach"), () => OpenHandwritingProfile(symbol.Text, ink)));
+            // Só símbolos que existem em "Minha caligrafia" (o ponto da multiplicação é reconhecido pela forma).
+            if (HandwritingWindow.RepertoireEntryFor(symbol.Text) is not null)
+            {
+                items.Add(Item(Text("Menu.Teach"), () => OpenHandwritingProfile(symbol.Text, ink)));
+            }
         }
 
         return items;

@@ -83,6 +83,43 @@ public sealed class NeuralShapeClassifierTests
     }
 
     [Fact]
+    public void OnlyTheClosestSampleOfASymbolCounts()
+    {
+        HandwritingProfile one = HandwritingProfile.Empty.Add(PersonalSample.Create("7", s_vertical));
+        HandwritingProfile two = one.Add(PersonalSample.Create("7", s_horizontal));
+
+        double withOne = new NeuralShapeClassifier(s_tiny, s_strong).WithProfile(one).ClassifyBatch([s_vertical])[0][0].Probability;
+        double withTwo = new NeuralShapeClassifier(s_tiny, s_strong).WithProfile(two).ClassifyBatch([s_vertical])[0][0].Probability;
+
+        Assert.Equal(withOne, withTwo, 9);
+    }
+
+    [Fact]
+    public void DrawingWithoutPointsHasNoReading()
+    {
+        var classifier = new NeuralShapeClassifier(s_tiny);
+
+        IReadOnlyList<ImmutableArray<ShapeCandidate>> results = classifier.ClassifyBatch([[], [[]], s_vertical]);
+
+        Assert.Empty(results[0]);
+        Assert.Empty(results[1]);
+        Assert.NotEmpty(results[2]);
+    }
+
+    [Fact]
+    public void CorruptModelLoadsAsNullSoTheAppUsesQ()
+    {
+        using var model = new MemoryStream([1, 2, 3, 4, 5]);
+        using FileStream metadata = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Neural", "tiny-symbol-classifier.json"));
+
+        Assert.Null(NeuralShapeClassifier.TryLoad(model, metadata));
+    }
+
+    [Fact]
+    public void InvalidOptionsAreRejected() =>
+        Assert.Throws<ArgumentException>(() => new NeuralShapeClassifier(s_tiny, new PersonalizationOptions { Bonus = double.NaN }));
+
+    [Fact]
     public void EmptyProfileRemovesPersonalSamples()
     {
         HandwritingProfile profile = HandwritingProfile.Empty.Add(PersonalSample.Create("7", s_vertical));

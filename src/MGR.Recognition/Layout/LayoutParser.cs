@@ -227,7 +227,7 @@ public static class LayoutParser
         _ when label.All(char.IsLetter) => SymbolRole.Identifier,
         "=" or "<" or ">" or "≤" or "≥" or "≠" => SymbolRole.Relation,
         "→" or "←" or "⇀" or "↽" or "⇒" or Equilibrium => SymbolRole.Arrow,
-        "(" or ")" or "[" or "]" or "∞" => SymbolRole.Other,
+        "(" or ")" or "[" or "]" or "∞" or "Σ" => SymbolRole.Other,
         _ => SymbolRole.Operator,
     };
 
@@ -409,7 +409,8 @@ public static class LayoutParser
         /// </summary>
         public bool IsOperatorShape => ForcedLabel is { } label
             ? RoleOf(label) is SymbolRole.Operator or SymbolRole.Relation or SymbolRole.Arrow
-            : Shape is not null && OperatorShapes.Contains(Shape);
+            : Shape is not null && (OperatorShapes.Contains(Shape)
+                || RoleOf(Shape) is SymbolRole.Operator or SymbolRole.Relation or SymbolRole.Arrow);
 
         public bool CanCarryScripts => Node is null && !IsOperatorShape;
 
@@ -437,8 +438,9 @@ public static class LayoutParser
                 bool flat = Bounds.Height < 0.25 * Bounds.Width;
                 if (!Candidates.IsEmpty && Candidates[0].HasProbability)
                 {
-                    // Modelo neural: "−" entre as leituras com alguma probabilidade.
-                    return flat && Candidates.Any(c => ShapeOf(c.ShapeClass) == ShapeClasses.HorizontalLine
+                    // Modelo neural: um traço só, com "−" entre as leituras com alguma probabilidade
+                    // (dois traços achatados são um "=", nunca uma barra).
+                    return flat && Strokes.Length == 1 && Candidates.Any(c => ShapeOf(c.ShapeClass) == ShapeClasses.HorizontalLine
                         && c.Probability >= MinBarProbability);
                 }
 

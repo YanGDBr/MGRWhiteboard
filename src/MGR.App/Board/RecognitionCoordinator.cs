@@ -77,6 +77,20 @@ public sealed class RecognitionCoordinator
     {
         _recognizer = recognizer ?? throw new ArgumentNullException(nameof(recognizer));
         _recognizerGeneration++;
+
+        // As sugestões na tela foram lidas pelo reconhecedor antigo (antes do exemplo novo): lê de novo.
+        // A região pendente da escrita em andamento é preservada.
+        Bounds pending = _pending;
+        foreach (RecognizedExpression suggestion in Suggestions.ToList())
+        {
+            Start(suggestion.InkBounds);
+        }
+
+        _pending = pending;
+        if (!_pending.IsEmpty && !_gestureActive)
+        {
+            _idleTimer.Start();
+        }
     }
 
     /// <summary>A pessoa encostou a caneta: escrever longe da região pendente a converte.</summary>

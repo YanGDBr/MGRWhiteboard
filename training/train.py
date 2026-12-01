@@ -41,13 +41,20 @@ def split_users(seed=0, fraction=0.1):
 
 
 def precompute(dataset, cache: Path):
-    """Validação e teste sem aumento: calcula as entradas uma vez (com processos auxiliares) e guarda."""
+    """
+    Validação e teste sem aumento: calcula as entradas uma vez (com processos auxiliares) e guarda.
+    O cache guarda a lista de classes e o tamanho do conjunto; se mudaram, é refeito (os índices dos
+    rótulos dependem da ordem das classes).
+    """
+    key = (list(dataset.classes), len(dataset))
     if cache.exists():
-        image, traj, extra, y = torch.load(cache)
-    else:
-        parts = list(DataLoader(dataset, batch_size=1024, num_workers=6))
-        image, traj, extra, y = (torch.cat([p[k] for p in parts]) for k in range(4))
-        torch.save((image, traj, extra, y), cache)
+        saved = torch.load(cache)
+        if len(saved) == 5 and saved[4] == key:
+            return torch.utils.data.TensorDataset(*saved[:4])
+        print(f"cache {cache.name} de outra configuração: refazendo", flush=True)
+    parts = list(DataLoader(dataset, batch_size=1024, num_workers=6))
+    image, traj, extra, y = (torch.cat([p[k] for p in parts]) for k in range(4))
+    torch.save((image, traj, extra, y, key), cache)
     return torch.utils.data.TensorDataset(image, traj, extra, y)
 
 

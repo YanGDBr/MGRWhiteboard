@@ -27,12 +27,19 @@ import torch.nn.functional as F
 import preprocess as P
 from labels import JUNK, app_label
 from model import SymbolNet
-from train import APP_SYMBOLS, PROFILE_LABELS
+from train import PROFILE_LABELS
 
 ROOT = Path(__file__).resolve().parent
-# Mesmas junções de NeuralShapeClassifier.Merges.
+# Mesmo vocabulário e mesmas junções de NeuralShapeClassifier (C#): as medições valem para o app.
+VOCABULARY = set("0123456789") | set("abcdefghijkmnpqrstuvwxyz") | set("ABDEFGHJLMNQRTY") | {
+    "α", "β", "δ", "Δ", "θ", "λ", "μ", "π", "ρ", "σ", "Σ", "ω",
+    "+", "−", "=", "·", "±", "/", "<", ">", "≤", "≥", "≠", "∞",
+    "→", "←", "⇀", "↽", "⇌", "⇒", "(", ")", "[", "]"}
 MERGES = {"×": "x", "X": "x", "C": "c", "K": "k", "P": "p", "S": "s", "U": "u", "V": "v", "W": "w", "Z": "z",
-          "o": "0", "O": "0", "l": "1", "I": "1", "|": "1"}
+          "o": "0", "O": "0", "l": "1", "I": "1", "|": "1", "\\Sigma": "Σ"}
+ELIGIBLE = VOCABULARY | set(MERGES)
+# Classe de forma do $Q → significado (ShapeMeanings.For); outras entradas do perfil já são o próprio símbolo.
+SHAPE_MEANINGS = {**PROFILE_LABELS, "equals": "=", "dot": "·"}
 
 
 def canon(label):
@@ -51,8 +58,8 @@ def load(run: Path):
 def profile_samples():
     path = Path(os.environ["APPDATA"]) / "MGRWhiteboard" / "handwriting-profile.json"
     samples = json.loads(path.read_text(encoding="utf-8"))["samples"]
-    return [(PROFILE_LABELS[s["shape"]], [[(p[0], p[1]) for p in st] for st in s["strokes"]])
-            for s in samples if s["shape"] in PROFILE_LABELS]
+    return [(canon(SHAPE_MEANINGS.get(s["shape"], s["shape"])), [[(p[0], p[1]) for p in st] for st in s["strokes"]])
+            for s in samples]
 
 
 def recorded_symbols():
@@ -67,6 +74,8 @@ def recorded_symbols():
 
 @torch.no_grad()
 def embed(model, samples):
+    if not samples:
+        return np.zeros((0, model.weight.shape[1]), dtype=np.float32)
     feats = [P.features(st) for _, st in samples]
     image = torch.from_numpy(np.stack([f[0] for f in feats]))
     traj = torch.from_numpy(np.stack([f[1] for f in feats]))
@@ -78,8 +87,8 @@ def embed(model, samples):
 @torch.no_grad()
 def hwrt_app_test(model, run: Path, labels):
     """Embeddings das amostras de teste do HWRT só dos símbolos do app (cache de train.py)."""
-    image, traj, extra, y = torch.load(run / "test.pt")
-    keep = torch.tensor([labels[k] in APP_SYMBOLS for k in y.tolist()])
+    image, traj, extra, y = torch.load(run / "test.pt")[:4]
+    keep = torch.tensor([labels[k] in ELIGIBLE for k in y.tolist()])
     _, emb = model(image[keep], traj[keep], extra[keep])
     return emb.numpy(), [labels[k] for k in y[keep].tolist()]
 
@@ -90,7 +99,7 @@ class Personalized:
         self.temperature = temperature
         self.scale = float(model.scale.detach())
         self.weight = F.normalize(model.weight.detach(), dim=1).numpy()
-        self.allowed = np.array([lab in APP_SYMBOLS or lab == JUNK for lab in labels])
+        self.allowed = np.array([lab in ELIGIBLE or lab == JUNK for lab in labels])
         self.prototypes = prototypes  # [(rótulo, embedding)]
         self.bonus = bonus
 
@@ -140,7 +149,7 @@ def main():
     p_emb = embed(model, profile)
     recorded = recorded_symbols()
     r_truth = [lab for lab, _ in recorded]
-    r_emb = embed(model, recorded) if recorded else np.zeros((0, p_emb.shape[1]), dtype=np.float32)
+    r_emb = embed(model, recorded)
     t_emb, t_truth = hwrt_app_test(model, run, labels)
     prototypes = list(zip(p_truth, p_emb))
 

@@ -4,6 +4,7 @@ using System.Collections.Immutable;
 using MGR.Core.Geometry;
 using MGR.Recognition.Profile;
 using MGR.Recognition.Shapes;
+using Microsoft.ML.OnnxRuntime;
 
 namespace MGR.Recognition.Neural;
 
@@ -66,6 +67,7 @@ public sealed class NeuralShapeClassifier : ISymbolClassifier
         ["C"] = "c", ["K"] = "k", ["P"] = "p", ["S"] = "s", ["U"] = "u", ["V"] = "v", ["W"] = "w", ["Z"] = "z",
         ["o"] = "0", ["O"] = "0",
         ["l"] = "1", ["I"] = "1", ["|"] = "1",
+        [@"\Sigma"] = "Σ",
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     private static readonly FrozenSet<string> s_eligible = Vocabulary.Union(Merges.Keys).ToFrozenSet(StringComparer.Ordinal);
@@ -83,6 +85,11 @@ public sealed class NeuralShapeClassifier : ISymbolClassifier
     private NeuralShapeClassifier(NeuralSymbolClassifier model, ImmutableArray<Prototype> prototypes, PersonalizationOptions options)
     {
         _model = model ?? throw new ArgumentNullException(nameof(model));
+        if (!double.IsFinite(options.Bonus) || options.Scale is { } scale && (!double.IsFinite(scale) || scale <= 0))
+        {
+            throw new ArgumentException("Bônus deve ser finito e escala, positiva.", nameof(options));
+        }
+
         _prototypes = prototypes;
         _options = options;
     }
@@ -133,8 +140,19 @@ public sealed class NeuralShapeClassifier : ISymbolClassifier
             return [];
         }
 
-        IReadOnlyList<SymbolClassification> results = _model.Classify([.. drawings.Select(d => new SymbolInput(d))], s_eligible);
-        return [.. results.Select(Candidates)];
+        // Desenho sem pontos não tem leitura (o modelo inventaria uma para a imagem vazia).
+        int[] inked = [.. Enumerable.Range(0, drawings.Count).Where(i => drawings[i].Any(s => s.Count > 0))];
+        IReadOnlyList<SymbolClassification> results = inked.Length == 0
+            ? []
+            : _model.Classify([.. inked.Select(i => new SymbolInput(drawings[i]))], s_eligible);
+        var candidates = new ImmutableArray<ShapeCandidate>[drawings.Count];
+        Array.Fill(candidates, []);
+        for (int k = 0; k < inked.Length; k++)
+        {
+            candidates[inked[k]] = Candidates(results[k]);
+        }
+
+        return candidates;
     }
 
     /// <summary>
@@ -178,7 +196,10 @@ public sealed class NeuralShapeClassifier : ISymbolClassifier
         ];
     }
 
-    /// <summary>Para cada símbolo do perfil, o termo do exemplo mais parecido: escala × (cosseno + bônus) / temperatura.</summary>
+    /// <summary>
+    /// Para cada símbolo do perfil, o termo do exemplo mais parecido: escala × (cosseno + bônus) / temperatura.
+    /// Vale só o mais parecido (máximo, não soma): muitos exemplos de um símbolo não o tornam mais provável.
+    /// </summary>
     private Dictionary<string, double> Personal(IReadOnlyList<float> embedding, double temperature)
     {
         var terms = new Dictionary<string, double>(StringComparer.Ordinal);
@@ -235,7 +256,20 @@ public sealed class NeuralShapeClassifier : ISymbolClassifier
     {
         using Stream? model = typeof(NeuralShapeClassifier).Assembly.GetManifestResourceStream(ModelResource);
         using Stream? metadata = typeof(NeuralShapeClassifier).Assembly.GetManifestResourceStream(MetadataResource);
-        return model is null || metadata is null ? null : new NeuralSymbolClassifier(model, metadata);
+        return model is null || metadata is null ? null : TryLoad(model, metadata);
+    }
+
+    /// <summary>Carrega um modelo; nulo se o arquivo estiver corrompido ou fora do contrato (o app usa o $Q).</summary>
+    internal static NeuralSymbolClassifier? TryLoad(Stream model, Stream metadata)
+    {
+        try
+        {
+            return new NeuralSymbolClassifier(model, metadata);
+        }
+        catch (Exception e) when (e is OnnxRuntimeException or InvalidDataException or System.Text.Json.JsonException or IOException)
+        {
+            return null;
+        }
     }
 
     private sealed record Prototype(string Label, float[] Embedding);

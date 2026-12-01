@@ -85,17 +85,28 @@ public partial class HandwritingWindow : Window
         ClearTestButton.Click += (_, _) => TestPad.Clear();
         SaveButton.Click += (_, _) => SaveSample();
 
-        int initial = Array.IndexOf(Repertoire, initialShape ?? ShapeClasses.X);
-        if (initial < 0 && initialShape is not null)
-        {
-            // "Ensinar este símbolo" pode mandar o significado ("+") em vez da classe de forma ("plus").
-            initial = Array.IndexOf(Repertoire, ShapeMeanings.ShapeOf(initialShape) ?? initialShape);
-        }
+        Teach(initialShape, initialStrokes);
+    }
 
-        ShapeList.SelectedIndex = Math.Max(0, initial);
-        if (initialStrokes is not null)
+    /// <summary>
+    /// Entrada da lista para um símbolo da lousa: a própria entrada, a classe de forma do significado
+    /// ("+" → "plus") ou a barra de fração ("—", desenhada como "−"). Nulo se o símbolo não pode ser ensinado.
+    /// </summary>
+    internal static string? RepertoireEntryFor(string symbol)
+    {
+        ArgumentNullException.ThrowIfNull(symbol);
+        string? entry = symbol == "—" ? ShapeClasses.HorizontalLine : ShapeMeanings.ShapeOf(symbol) ?? symbol;
+        return Array.IndexOf(Repertoire, entry) >= 0 ? entry : Array.IndexOf(Repertoire, symbol) >= 0 ? symbol : null;
+    }
+
+    /// <summary>Seleciona o símbolo e, se houver, coloca o desenho na área de ensinar (janela já aberta ou nova).</summary>
+    internal void Teach(string? symbol, IReadOnlyList<IReadOnlyList<InkPoint>>? strokes)
+    {
+        string? entry = symbol is null ? null : RepertoireEntryFor(symbol);
+        ShapeList.SelectedIndex = Math.Max(0, Array.IndexOf(Repertoire, entry ?? ShapeClasses.X));
+        if (entry is not null && strokes is not null)
         {
-            TeachPad.SetStrokes(initialStrokes);
+            TeachPad.SetStrokes(strokes);
         }
     }
 

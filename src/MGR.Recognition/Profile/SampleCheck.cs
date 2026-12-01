@@ -31,8 +31,9 @@ public static class SampleCheck
         options ??= RecognitionOptions.Default;
         ImmutableArray<ShapeCandidate> candidates = recognizer.ClassifyBatch([strokes])[0];
         ShapeCandidate[] readings = [.. candidates.Where(c => !c.IsJunk)];
-        if (readings.Length == 0)
+        if (readings.Length == 0 || candidates[0].IsJunk)
         {
+            // Rabisco (lixo em primeiro lugar): nada seria reconhecido; as leituras ficam em Candidates.
             return new SampleCheckResult(null, null, candidates);
         }
 
