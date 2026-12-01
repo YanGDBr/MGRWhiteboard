@@ -1,0 +1,31 @@
+<!--
+  Cores do redesign (referência: AFFiNE). A lousa ocupa a janela; ferramentas ficam em painéis
+  flutuantes com borda fina, cantos arredondados e sombra suave. Cada cor tem versão clara e escura.
+-->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <Color x:Key="Board.BackgroundColor">#FAFAFA</Color>
+      <Color x:Key="Board.DotColor">#D9D9DE</Color>
+      <SolidColorBrush x:Key="Floating.Background" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="Floating.Border" Color="#E6E6EA" />
+      <SolidColorBrush x:Key="Tool.Hover" Color="#F1F1F4" />
+      <SolidColorBrush x:Key="Tool.Checked" Color="#E6F1FC" />
+      <SolidColorBrush x:Key="Accent" Color="#1E88E5" />
+      <SolidColorBrush x:Key="Text.Primary" Color="#1F2430" />
+      <SolidColorBrush x:Key="Text.Secondary" Color="#7A7F8A" />
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Dark">
+      <Color x:Key="Board.BackgroundColor">#141414</Color>
+      <Color x:Key="Board.DotColor">#2E2E31</Color>
+      <SolidColorBrush x:Key="Floating.Background" Color="#1F1F1F" />
+      <SolidColorBrush x:Key="Floating.Border" Color="#323236" />
+      <SolidColorBrush x:Key="Tool.Hover" Color="#2C2C30" />
+      <SolidColorBrush x:Key="Tool.Checked" Color="#1C3248" />
+      <SolidColorBrush x:Key="Accent" Color="#4AA8F0" />
+      <SolidColorBrush x:Key="Text.Primary" Color="#E8EBF2" />
+      <SolidColorBrush x:Key="Text.Secondary" Color="#8E929C" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

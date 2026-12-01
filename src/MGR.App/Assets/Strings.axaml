@@ -30,10 +30,19 @@
   <sys:String x:Key="Action.Redo">Refazer (Ctrl+Y)</sys:String>
   <sys:String x:Key="Action.ConvertNow">Converter agora (Enter)</sys:String>
   <sys:String x:Key="Action.Theme">Alternar tema claro/escuro</sys:String>
-  <sys:String x:Key="Status.Ready">Escreva com a caneta de fórmula. Espaço + arrastar move a lousa; a roda do mouse aplica zoom.</sys:String>
+  <sys:String x:Key="Status.Ready">Escreva com a caneta de fórmula · Espaço + arrastar move a lousa · roda do mouse: zoom</sys:String>
 
   <sys:String x:Key="Action.HandwritingProfile">Minha caligrafia</sys:String>
   <sys:String x:Key="Action.Preferences">Preferências (Ctrl+,)</sys:String>
+  <sys:String x:Key="Action.Menu">Arquivo</sys:String>
+  <sys:String x:Key="Menu.New">Nova lousa</sys:String>
+  <sys:String x:Key="Menu.Open">Abrir…</sys:String>
+  <sys:String x:Key="Menu.Save">Salvar</sys:String>
+  <sys:String x:Key="Menu.SaveAs">Salvar como…</sys:String>
+  <sys:String x:Key="Action.ZoomFit">Ajustar à tela (Shift+1)</sys:String>
+  <sys:String x:Key="Action.ZoomIn">Ampliar (Ctrl+=)</sys:String>
+  <sys:String x:Key="Action.ZoomOut">Reduzir (Ctrl+-)</sys:String>
+  <sys:String x:Key="Action.ZoomReset">Voltar a 100% (Ctrl+0)</sys:String>
   <sys:String x:Key="Prefs.Title">Preferências</sys:String>
   <sys:String x:Key="Prefs.Appearance">Aparência</sys:String>
   <sys:String x:Key="Prefs.Theme">Tema</sys:String>
@@ -113,9 +122,6 @@
   <sys:String x:Key="File.OpenFailed">Não foi possível abrir a lousa: {0}</sys:String>
   <sys:String x:Key="File.SaveFailed">Não foi possível salvar a lousa: {0}</sys:String>
   <sys:String x:Key="File.AutosaveFailed">A cópia de recuperação não pôde ser gravada: {0}</sys:String>
-  <sys:String x:Key="Action.New">Nova lousa (Ctrl+N)</sys:String>
-  <sys:String x:Key="Action.Open">Abrir lousa (Ctrl+O)</sys:String>
-  <sys:String x:Key="Action.Save">Salvar lousa (Ctrl+S; Ctrl+Shift+S para salvar como)</sys:String>
   <sys:String x:Key="Unsaved.Message">Esta lousa tem alterações que ainda não foram salvas. Deseja salvá-las?</sys:String>
   <sys:String x:Key="Unsaved.Save">Salvar</sys:String>
   <sys:String x:Key="Unsaved.Discard">Não salvar</sys:String>

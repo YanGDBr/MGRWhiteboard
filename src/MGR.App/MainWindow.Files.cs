@@ -23,9 +23,10 @@ public partial class MainWindow
 
     private void SetUpFiles()
     {
-        NewButton.Click += (_, _) => _ = NewBoardAsync();
-        OpenButton.Click += (_, _) => _ = OpenAsync();
-        SaveButton.Click += (_, _) => _ = SaveAsync();
+        NewMenuItem.Click += (_, _) => _ = NewBoardAsync();
+        OpenMenuItem.Click += (_, _) => _ = OpenAsync();
+        SaveMenuItem.Click += (_, _) => _ = SaveAsync();
+        SaveAsMenuItem.Click += (_, _) => _ = SaveAsync(saveAs: true);
         _autosaveTimer.Tick += (_, _) => AutosaveNow();
         _autosaveTimer.Start();
         RecoverButton.Click += (_, _) => RecoverFromAutosave();
@@ -67,6 +68,7 @@ public partial class MainWindow
     {
         string name = _session.FileName ?? Text("File.Untitled");
         Title = $"{(_session.IsDirty ? "• " : string.Empty)}{name} — MGRWhiteboard";
+        DocumentTitle.Text = (_session.IsDirty ? "• " : string.Empty) + name;
     }
 
     internal async Task NewBoardAsync()

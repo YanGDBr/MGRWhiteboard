@@ -100,7 +100,94 @@ public sealed class BoardCanvas : Control
 
     private bool IsDark => ActualThemeVariant == ThemeVariant.Dark;
 
-    private IBrush Background => new SolidColorBrush(IsDark ? Color.FromRgb(0x1B, 0x1F, 0x2A) : Color.FromRgb(0xFB, 0xFB, 0xF8));
+    private IBrush Background => new SolidColorBrush(ThemeColor("Board.BackgroundColor", IsDark ? Color.FromRgb(0x14, 0x14, 0x14) : Color.FromRgb(0xFA, 0xFA, 0xFA)));
+
+    /// <summary>Cor do tema atual (Assets/Theme.axaml), ou a reserva se o recurso não existir.</summary>
+    private Color ThemeColor(string key, Color fallback) =>
+        this.TryFindResource(key, ActualThemeVariant, out object? value) && value is Color color ? color : fallback;
+
+    /// <summary>Escala da lousa mudou (zoom pela roda ou pelos botões).</summary>
+    public event EventHandler? ScaleChanged;
+
+    /// <summary>Zoom em torno do centro da área visível.</summary>
+    public void ZoomBy(double factor)
+    {
+        _viewport.ZoomAt(new Point(Bounds.Width / 2, Bounds.Height / 2), factor);
+        AfterZoom();
+    }
+
+    /// <summary>Volta a 100%, mantendo o centro da área visível.</summary>
+    public void ResetZoom() => ZoomBy(1 / _viewport.Scale);
+
+    /// <summary>Enquadra tudo o que há na lousa (sem passar de 100%); lousa vazia volta a 100%.</summary>
+    public void FitToContent()
+    {
+        BoardDocument? document = Document;
+        MGR.Core.Geometry.Bounds content = document is null ? MGR.Core.Geometry.Bounds.Empty : document.Strokes.Select(s => s.Bounds)
+            .Concat(document.Expressions.Select(e => e.InkBounds))
+            .Concat(document.Items.Select(i => i.Bounds))
+            .Aggregate(MGR.Core.Geometry.Bounds.Empty, (all, b) => all.Union(b));
+        if (content.IsEmpty)
+        {
+            ResetZoom();
+            return;
+        }
+
+        _viewport.Fit(new Rect(content.Left, content.Top, Math.Max(1, content.Width), Math.Max(1, content.Height)), Bounds.Size, FitMargin);
+        AfterZoom();
+    }
+
+    private const double FitMargin = 80;
+
+    private void AfterZoom()
+    {
+        _dotGrid = null;
+        ScaleChanged?.Invoke(this, EventArgs.Empty);
+        InvalidateVisual();
+    }
+
+    // Fundo de pontos (como no AFFiNE): uma geometria com todos os pontos da área visível, refeita só
+    // quando a lousa anda, muda de zoom ou de tamanho.
+    private (Point Origin, double Scale, Size Size, StreamGeometry Geometry)? _dotGrid;
+
+    private const double DotSpacing = 24;
+
+    private void DrawDotGrid(DrawingContext context)
+    {
+        if (_dotGrid is not { } grid || grid.Origin != _viewport.Origin || grid.Scale != _viewport.Scale || grid.Size != Bounds.Size)
+        {
+            // Com zoom pequeno os pontos ficariam colados: o espaçamento dobra até ficar confortável.
+            double spacing = DotSpacing;
+            while (spacing * _viewport.Scale < 14)
+            {
+                spacing *= 2;
+            }
+
+            var geometry = new StreamGeometry();
+            using (StreamGeometryContext g = geometry.Open())
+            {
+                Point topLeft = _viewport.ToBoard(new Point(0, 0));
+                Point bottomRight = _viewport.ToBoard(new Point(Bounds.Width, Bounds.Height));
+                double radius = 1.1;
+                for (double x = Math.Floor(topLeft.X / spacing) * spacing; x <= bottomRight.X; x += spacing)
+                {
+                    for (double y = Math.Floor(topLeft.Y / spacing) * spacing; y <= bottomRight.Y; y += spacing)
+                    {
+                        Point center = _viewport.ToScreen(new Point(x, y));
+                        g.BeginFigure(new Point(center.X - radius, center.Y), true);
+                        g.ArcTo(new Point(center.X + radius, center.Y), new Size(radius, radius), 0, false, SweepDirection.Clockwise);
+                        g.ArcTo(new Point(center.X - radius, center.Y), new Size(radius, radius), 0, false, SweepDirection.Clockwise);
+                        g.EndFigure(true);
+                    }
+                }
+            }
+
+            grid = (_viewport.Origin, _viewport.Scale, Bounds.Size, geometry);
+            _dotGrid = grid;
+        }
+
+        context.DrawGeometry(new SolidColorBrush(ThemeColor("Board.DotColor", IsDark ? Color.FromRgb(0x2E, 0x2E, 0x31) : Color.FromRgb(0xD9, 0xD9, 0xDE))), null, grid.Geometry);
+    }
 
     /// <summary>Estilo das letras nas expressões convertidas (só a aparência; a árvore não muda).</summary>
     public void UseLetterStyle(LetterStyle style)
@@ -126,6 +213,7 @@ public sealed class BoardCanvas : Control
     public override void Render(DrawingContext context)
     {
         context.FillRectangle(Background, new Rect(Bounds.Size));
+        DrawDotGrid(context);
         BoardDocument? document = Document;
         if (document is null)
         {
@@ -456,7 +544,7 @@ public sealed class BoardCanvas : Control
     {
         base.OnPointerWheelChanged(e);
         _viewport.ZoomAt(e.GetPosition(this), Math.Pow(1.12, e.Delta.Y));
-        InvalidateVisual();
+        AfterZoom();
         e.Handled = true;
     }
 

@@ -6,97 +6,142 @@
         Icon="avares://MGRWhiteboard/Assets/mgrwhiteboard.ico"
         Width="1280" Height="800"
         WindowStartupLocation="CenterScreen">
-  <DockPanel>
-    <Border DockPanel.Dock="Top" Padding="8,6" BorderThickness="0,0,0,1"
-            BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
-      <StackPanel Orientation="Horizontal" Spacing="4">
-        <Button x:Name="NewButton" Padding="6" ToolTip.Tip="{DynamicResource Action.New}">
-          <Path Classes="icon" Data="{StaticResource Icon.FileNew}" />
-        </Button>
-        <Button x:Name="OpenButton" Padding="6" ToolTip.Tip="{DynamicResource Action.Open}">
-          <Path Classes="icon" Data="{StaticResource Icon.FileOpen}" />
-        </Button>
-        <Button x:Name="SaveButton" Padding="6" ToolTip.Tip="{DynamicResource Action.Save}">
-          <Path Classes="icon" Data="{StaticResource Icon.FileSave}" />
-        </Button>
-        <Border Width="1" Margin="6,4" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
-        <ToggleButton x:Name="FreePenButton" Padding="6" ToolTip.Tip="{DynamicResource Tool.FreePen}">
-          <Path Classes="icon" Data="{StaticResource Icon.PenFree}" />
-        </ToggleButton>
-        <ToggleButton x:Name="FormulaPenButton" Padding="6" ToolTip.Tip="{DynamicResource Tool.FormulaPen}">
-          <Path Classes="icon" Data="{StaticResource Icon.PenFormula}" />
-        </ToggleButton>
-        <ToggleButton x:Name="ShapesButton" Padding="6" ToolTip.Tip="{DynamicResource Tool.Shapes}">
-          <Path Classes="icon" Data="{StaticResource Icon.Shapes}" />
-        </ToggleButton>
-        <ToggleButton x:Name="LassoButton" Padding="6" ToolTip.Tip="{DynamicResource Tool.Lasso}">
-          <Path Classes="icon" Data="{StaticResource Icon.Lasso}" />
-        </ToggleButton>
-        <ToggleButton x:Name="TextButton" Padding="6" ToolTip.Tip="{DynamicResource Tool.Text}">
-          <Path Classes="icon" Data="{StaticResource Icon.Text}" />
-        </ToggleButton>
-        <ToggleButton x:Name="TypedFormulaButton" Padding="6" ToolTip.Tip="{DynamicResource Tool.TypedFormula}">
-          <TextBlock Text="Σ" FontSize="17" Width="20" Height="20" TextAlignment="Center" />
-        </ToggleButton>
-        <Button x:Name="PasteImageButton" Padding="6" ToolTip.Tip="{DynamicResource Action.PasteImage}">
-          <Path Classes="icon" Data="{StaticResource Icon.Image}" />
-        </Button>
-        <ToggleButton x:Name="EraserButton" Padding="6" ToolTip.Tip="{DynamicResource Tool.Eraser}">
-          <Path Classes="icon" Data="{StaticResource Icon.Eraser}" />
-        </ToggleButton>
-        <Button x:Name="PenStyleButton" Padding="6" ToolTip.Tip="{DynamicResource Action.PenStyle}">
-          <Grid Width="20" Height="20">
-            <Ellipse x:Name="PenSwatch" Width="14" Height="14" />
-          </Grid>
+  <!--
+    Redesign no estilo do AFFiNE: a lousa ocupa a janela inteira e tudo o mais flutua sobre ela.
+    Topo à esquerda: menu de arquivo e título. Topo à direita: caligrafia, tema e preferências.
+    Embaixo, no centro: ferramentas, com o painel de cor e espessura acima quando há caneta ativa.
+    Embaixo à esquerda: zoom. No topo, no centro: avisos que somem sozinhos.
+  -->
+  <Panel>
+    <board:BoardCanvas x:Name="Board" />
+    <!-- Camada para a caixa de digitação de texto e de fórmula, sobre a lousa. -->
+    <Canvas x:Name="Overlay" />
+
+    <Border Classes="floating" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12">
+      <StackPanel Orientation="Horizontal" Spacing="2">
+        <Button x:Name="MenuButton" Classes="tool" ToolTip.Tip="{DynamicResource Action.Menu}">
+          <Path Classes="icon" Data="{StaticResource Icon.Menu}" />
           <Button.Flyout>
-            <Flyout Placement="BottomEdgeAlignedLeft">
-              <StackPanel Spacing="8" MinWidth="200">
-                <TextBlock Text="{DynamicResource Pen.Color}" FontWeight="SemiBold" />
-                <WrapPanel x:Name="PenColors" />
-                <TextBlock Text="{DynamicResource Pen.Width}" FontWeight="SemiBold" />
-                <StackPanel x:Name="PenWidths" Orientation="Horizontal" Spacing="4" />
-              </StackPanel>
-            </Flyout>
+            <MenuFlyout Placement="BottomEdgeAlignedLeft">
+              <MenuItem x:Name="NewMenuItem" Header="{DynamicResource Menu.New}" InputGesture="Ctrl+N">
+                <MenuItem.Icon>
+                  <Path Classes="icon" Data="{StaticResource Icon.FileNew}" />
+                </MenuItem.Icon>
+              </MenuItem>
+              <MenuItem x:Name="OpenMenuItem" Header="{DynamicResource Menu.Open}" InputGesture="Ctrl+O">
+                <MenuItem.Icon>
+                  <Path Classes="icon" Data="{StaticResource Icon.FileOpen}" />
+                </MenuItem.Icon>
+              </MenuItem>
+              <MenuItem x:Name="SaveMenuItem" Header="{DynamicResource Menu.Save}" InputGesture="Ctrl+S">
+                <MenuItem.Icon>
+                  <Path Classes="icon" Data="{StaticResource Icon.FileSave}" />
+                </MenuItem.Icon>
+              </MenuItem>
+              <MenuItem x:Name="SaveAsMenuItem" Header="{DynamicResource Menu.SaveAs}" InputGesture="Ctrl+Shift+S" />
+            </MenuFlyout>
           </Button.Flyout>
         </Button>
-        <Border Width="1" Margin="6,4" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
-        <Button x:Name="UndoButton" Padding="6" ToolTip.Tip="{DynamicResource Action.Undo}">
-          <Path Classes="icon" Data="{StaticResource Icon.Undo}" />
-        </Button>
-        <Button x:Name="RedoButton" Padding="6" ToolTip.Tip="{DynamicResource Action.Redo}">
-          <Path Classes="icon" Data="{StaticResource Icon.Redo}" />
-        </Button>
-        <Border Width="1" Margin="6,4" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
-        <Button x:Name="ConvertButton" Padding="6" ToolTip.Tip="{DynamicResource Action.ConvertNow}">
-          <Path Classes="icon" Data="{StaticResource Icon.ConvertNow}" />
-        </Button>
-        <Border Width="1" Margin="6,4" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
-        <Button x:Name="ProfileButton" Padding="6" ToolTip.Tip="{DynamicResource Action.HandwritingProfile}">
+        <TextBlock x:Name="DocumentTitle" Classes="toolText" FontWeight="SemiBold" Margin="6,0,12,0" MaxWidth="360"
+                   TextTrimming="CharacterEllipsis" />
+      </StackPanel>
+    </Border>
+
+    <Border Classes="floating" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12">
+      <StackPanel Orientation="Horizontal" Spacing="2">
+        <Button x:Name="ProfileButton" Classes="tool" ToolTip.Tip="{DynamicResource Action.HandwritingProfile}">
           <Path Classes="icon" Data="{StaticResource Icon.HandwritingProfile}" />
         </Button>
-        <Button x:Name="ThemeButton" Padding="6" ToolTip.Tip="{DynamicResource Action.Theme}">
+        <Button x:Name="ThemeButton" Classes="tool" ToolTip.Tip="{DynamicResource Action.Theme}">
           <Path Classes="icon" Data="{StaticResource Icon.Theme}" />
         </Button>
-        <Button x:Name="PreferencesButton" Padding="6" ToolTip.Tip="{DynamicResource Action.Preferences}">
-          <TextBlock Text="⚙" FontSize="17" Width="20" Height="20" TextAlignment="Center" />
+        <Button x:Name="PreferencesButton" Classes="tool" ToolTip.Tip="{DynamicResource Action.Preferences}">
+          <Path Classes="icon" Data="{StaticResource Icon.Settings}" />
         </Button>
       </StackPanel>
     </Border>
-    <Border x:Name="RecoveryBanner" DockPanel.Dock="Top" IsVisible="False" Padding="12,8" Background="#33E8A33D">
+
+    <Border x:Name="RecoveryBanner" Classes="floating" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="12,64,12,12"
+            Padding="14,8" IsVisible="False">
       <StackPanel Orientation="Horizontal" Spacing="12">
-        <TextBlock Text="{DynamicResource Recovery.Message}" VerticalAlignment="Center" />
+        <TextBlock Text="{DynamicResource Recovery.Message}" Classes="toolText" />
         <Button x:Name="RecoverButton" Content="{DynamicResource Recovery.Recover}" Classes="accent" />
         <Button x:Name="DiscardRecoveryButton" Content="{DynamicResource Recovery.Discard}" />
       </StackPanel>
     </Border>
-    <Border DockPanel.Dock="Bottom" Padding="10,4" BorderThickness="0,1,0,0"
-            BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
-      <TextBlock x:Name="StatusText" Text="{DynamicResource Status.Ready}" FontSize="12" Opacity="0.8" />
+
+    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,16" Spacing="8">
+      <Border x:Name="PenPanel" Classes="floating" HorizontalAlignment="Center" Padding="6,4">
+        <StackPanel Orientation="Horizontal" Spacing="4">
+          <StackPanel x:Name="PenWidths" Orientation="Horizontal" Spacing="2" />
+          <Border Classes="separator" />
+          <StackPanel x:Name="PenColors" Orientation="Horizontal" Spacing="2" />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="floating" HorizontalAlignment="Center">
+        <StackPanel Orientation="Horizontal" Spacing="2">
+          <ToggleButton x:Name="LassoButton" Classes="tool" ToolTip.Tip="{DynamicResource Tool.Lasso}">
+            <Path Classes="icon" Data="{StaticResource Icon.Lasso}" />
+          </ToggleButton>
+          <Border Classes="separator" />
+          <ToggleButton x:Name="FormulaPenButton" Classes="tool" ToolTip.Tip="{DynamicResource Tool.FormulaPen}">
+            <Path Classes="icon" Data="{StaticResource Icon.PenFormula}" />
+          </ToggleButton>
+          <ToggleButton x:Name="FreePenButton" Classes="tool" ToolTip.Tip="{DynamicResource Tool.FreePen}">
+            <Path Classes="icon" Data="{StaticResource Icon.PenFree}" />
+          </ToggleButton>
+          <ToggleButton x:Name="ShapesButton" Classes="tool" ToolTip.Tip="{DynamicResource Tool.Shapes}">
+            <Path Classes="icon" Data="{StaticResource Icon.Shapes}" />
+          </ToggleButton>
+          <ToggleButton x:Name="EraserButton" Classes="tool" ToolTip.Tip="{DynamicResource Tool.Eraser}">
+            <Path Classes="icon" Data="{StaticResource Icon.Eraser}" />
+          </ToggleButton>
+          <Border Classes="separator" />
+          <ToggleButton x:Name="TypedFormulaButton" Classes="tool" ToolTip.Tip="{DynamicResource Tool.TypedFormula}">
+            <Path Classes="icon" Data="{StaticResource Icon.TypedFormula}" />
+          </ToggleButton>
+          <ToggleButton x:Name="TextButton" Classes="tool" ToolTip.Tip="{DynamicResource Tool.Text}">
+            <Path Classes="icon" Data="{StaticResource Icon.Text}" />
+          </ToggleButton>
+          <Button x:Name="PasteImageButton" Classes="tool" ToolTip.Tip="{DynamicResource Action.PasteImage}">
+            <Path Classes="icon" Data="{StaticResource Icon.Image}" />
+          </Button>
+          <Border Classes="separator" />
+          <Button x:Name="UndoButton" Classes="tool" ToolTip.Tip="{DynamicResource Action.Undo}">
+            <Path Classes="icon" Data="{StaticResource Icon.Undo}" />
+          </Button>
+          <Button x:Name="RedoButton" Classes="tool" ToolTip.Tip="{DynamicResource Action.Redo}">
+            <Path Classes="icon" Data="{StaticResource Icon.Redo}" />
+          </Button>
+          <Border Classes="separator" />
+          <Button x:Name="ConvertButton" Classes="tool" ToolTip.Tip="{DynamicResource Action.ConvertNow}">
+            <Path Classes="icon" Data="{StaticResource Icon.ConvertNow}" />
+          </Button>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+
+    <Border Classes="floating" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12">
+      <StackPanel Orientation="Horizontal" Spacing="2">
+        <Button x:Name="ZoomFitButton" Classes="tool" ToolTip.Tip="{DynamicResource Action.ZoomFit}">
+          <Path Classes="icon" Data="{StaticResource Icon.ZoomFit}" />
+        </Button>
+        <Button x:Name="ZoomOutButton" Classes="tool" ToolTip.Tip="{DynamicResource Action.ZoomOut}">
+          <Path Classes="icon" Data="{StaticResource Icon.ZoomOut}" />
+        </Button>
+        <Button x:Name="ZoomResetButton" Classes="tool" MinWidth="52" ToolTip.Tip="{DynamicResource Action.ZoomReset}">
+          <TextBlock x:Name="ZoomText" Classes="toolText" Text="100%" />
+        </Button>
+        <Button x:Name="ZoomInButton" Classes="tool" ToolTip.Tip="{DynamicResource Action.ZoomIn}">
+          <Path Classes="icon" Data="{StaticResource Icon.ZoomIn}" />
+        </Button>
+      </StackPanel>
     </Border>
-    <Grid>
-      <board:BoardCanvas x:Name="Board" />
-      <!-- Camada para a caixa de digitação de texto, sobre a lousa. -->
-      <Canvas x:Name="Overlay" />
-    </Grid>
-  </DockPanel>
+
+    <Border x:Name="StatusToast" Classes="floating" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="220,12"
+            Padding="14,8" MaxWidth="560" IsVisible="False">
+      <TextBlock x:Name="StatusText" Text="{DynamicResource Status.Ready}" Classes="toolText" TextWrapping="Wrap" />
+    </Border>
+  </Panel>
 </Window>

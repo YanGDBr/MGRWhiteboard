@@ -64,6 +64,12 @@ public partial class MainWindow : Window
         ThemeButton.Click += (_, _) => ToggleTheme();
         ProfileButton.Click += (_, _) => OpenHandwritingProfile();
         PreferencesButton.Click += (_, _) => OpenPreferences();
+        ZoomInButton.Click += (_, _) => Board.ZoomBy(1.25);
+        ZoomOutButton.Click += (_, _) => Board.ZoomBy(0.8);
+        ZoomResetButton.Click += (_, _) => Board.ResetZoom();
+        ZoomFitButton.Click += (_, _) => Board.FitToContent();
+        Board.ScaleChanged += (_, _) => ZoomText.Text = $"{Math.Round(Board.ViewScale * 100)}%";
+        SetUpToast();
         Board.SymbolContextRequested += (_, e) => ShowSymbolMenu(e);
 
         AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
@@ -83,7 +89,11 @@ public partial class MainWindow : Window
         {
             IdleDelay = TimeSpan.FromSeconds(_settings.ConvertAfterSeconds),
         };
-        _recognition.StatusChanged += (_, message) => StatusText.Text = message;
+        _recognition.StatusChanged += (_, message) =>
+        {
+            StatusText.Text = message;
+            ShowToast();
+        };
         _history.Changed += (_, _) => UpdateCommands();
         _history.Document.Changed += (_, _) => UpdateTitle();
         Board.Attach(_history, _recognition);
@@ -142,6 +152,18 @@ public partial class MainWindow : Window
             case Key.OemComma when ctrl:
                 OpenPreferences();
                 break;
+            case Key.D0 or Key.NumPad0 when ctrl:
+                Board.ResetZoom();
+                break;
+            case Key.OemPlus or Key.Add when ctrl:
+                Board.ZoomBy(1.25);
+                break;
+            case Key.OemMinus or Key.Subtract when ctrl:
+                Board.ZoomBy(0.8);
+                break;
+            case Key.D1 when shift:
+                Board.FitToContent();
+                break;
             default:
                 return;
         }
@@ -159,6 +181,7 @@ public partial class MainWindow : Window
         ShapesButton.IsChecked = tool == BoardTool.Shapes;
         TextButton.IsChecked = tool == BoardTool.Text;
         TypedFormulaButton.IsChecked = tool == BoardTool.TypedFormula;
+        UpdatePenPanel(tool);
         CommitTextEditing();
         if (tool != BoardTool.Lasso)
         {
@@ -344,6 +367,36 @@ public partial class MainWindow : Window
         _profile = profile;
         _shapes = CreateClassifier(profile);
         _recognition.UseRecognizer(new ExpressionRecognizer(_shapes, _settings.RecognitionOptions));
+    }
+
+    private readonly Avalonia.Threading.DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(4.5) };
+
+    /// <summary>
+    /// Avisos (conversões, arquivos, erros) aparecem num cartão no canto e somem sozinhos, em vez de
+    /// ocupar uma barra de status fixa.
+    /// </summary>
+    private void SetUpToast()
+    {
+        _toastTimer.Tick += (_, _) =>
+        {
+            _toastTimer.Stop();
+            StatusToast.IsVisible = false;
+        };
+        StatusText.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TextBlock.TextProperty)
+            {
+                ShowToast();
+            }
+        };
+        Opened += (_, _) => ShowToast();
+    }
+
+    private void ShowToast()
+    {
+        StatusToast.IsVisible = !string.IsNullOrWhiteSpace(StatusText.Text);
+        _toastTimer.Stop();
+        _toastTimer.Start();
     }
 
     /// <summary>Preferências em uso (exposto para os testes de interface).</summary>

@@ -20,7 +20,8 @@ public sealed class SelectionTests
             double leftBefore = board.Window.History.Document.Expressions.Single().InkBounds.Left;
 
             board.Key(Key.L);
-            board.DragOnBoard(new Point(20, 20), new Point(400, 20), new Point(400, 300), new Point(20, 300), new Point(20, 21));
+            // O laço começa fora do painel flutuante do menu (no canto superior esquerdo da lousa).
+            board.DragOnBoard(new Point(5, 5), new Point(400, 5), new Point(400, 300), new Point(5, 300), new Point(5, 6));
             Assert.Equal(3, board.Window.Board.Selection.Count);
 
             Point inside = board.Window.Board.GlyphCenters().First().Center;

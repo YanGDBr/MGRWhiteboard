@@ -1,13 +1,16 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
-using Avalonia.Layout;
 using Avalonia.Media;
 
+using MGR.App.Board;
 using MGR.Core.Ink;
 
 namespace MGR.App;
 
-/// <summary>Escolha de cor e espessura da caneta (vale para as canetas e para as formas).</summary>
+/// <summary>
+/// Painel de caneta (acima da barra de ferramentas, visível com as canetas e as formas): espessuras como
+/// bolinhas de tamanho crescente e cores como bolinhas; a escolhida ganha um anel.
+/// </summary>
 public partial class MainWindow
 {
     /// <summary>Cores oferecidas: a tinta do tema e cores que aparecem bem nos dois temas.</summary>
@@ -28,52 +31,32 @@ public partial class MainWindow
         ("Pen.Width.Thick", 4.5),
     ];
 
-    private readonly List<Shape> _themedSwatches = [];
+    private readonly List<(Button Button, Shape Dot, uint Argb)> _colorSwatches = [];
+    private readonly List<(Button Button, Shape Dot, double Width)> _widthSwatches = [];
 
     private void SetUpPen()
     {
+        foreach ((string key, double width) in PenWidthChoices)
+        {
+            double diameter = 4 + (width * 1.6);
+            var dot = new Ellipse { Width = diameter, Height = diameter };
+            var swatch = new Button { Content = dot };
+            swatch.Classes.Add("swatch");
+            ToolTip.SetTip(swatch, Text(key));
+            swatch.Click += (_, _) => SetPenStyle(Board.PenStyle with { Width = width });
+            PenWidths.Children.Add(swatch);
+            _widthSwatches.Add((swatch, dot, width));
+        }
+
         foreach ((string key, uint argb) in PenColorChoices)
         {
-            var dot = new Ellipse { Width = 18, Height = 18, Tag = argb };
-            var swatch = new Button
-            {
-                Padding = new Avalonia.Thickness(4),
-                Margin = new Avalonia.Thickness(0, 0, 4, 4),
-                Content = dot,
-            };
+            var dot = new Ellipse { Width = 16, Height = 16 };
+            var swatch = new Button { Content = dot };
+            swatch.Classes.Add("swatch");
             ToolTip.SetTip(swatch, Text(key));
             swatch.Click += (_, _) => SetPenStyle(Board.PenStyle with { ColorArgb = argb });
             PenColors.Children.Add(swatch);
-            _themedSwatches.Add(dot);
-        }
-
-        foreach ((string key, double width) in PenWidthChoices)
-        {
-            var line = new Rectangle
-            {
-                Width = 32,
-                Height = width,
-                RadiusX = width / 2,
-                RadiusY = width / 2,
-                Tag = StrokeStyle.Default.ColorArgb,
-                HorizontalAlignment = HorizontalAlignment.Center,
-            };
-            var choice = new Button
-            {
-                Padding = new Avalonia.Thickness(8, 6),
-                Content = new StackPanel
-                {
-                    Spacing = 4,
-                    Children =
-                    {
-                        line,
-                        new TextBlock { Text = Text(key), FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center },
-                    },
-                },
-            };
-            choice.Click += (_, _) => SetPenStyle(Board.PenStyle with { Width = width });
-            PenWidths.Children.Add(choice);
-            _themedSwatches.Add(line);
+            _colorSwatches.Add((swatch, dot, argb));
         }
 
         ActualThemeVariantChanged += (_, _) => UpdatePenSwatches();
@@ -89,18 +72,25 @@ public partial class MainWindow
         UpdateSettings(_settings with { PenColor = style.ColorArgb, PenWidth = style.Width });
     }
 
+    /// <summary>O painel só aparece com as ferramentas que desenham: canetas e formas.</summary>
+    private void UpdatePenPanel(BoardTool tool) =>
+        PenPanel.IsVisible = tool is BoardTool.FreePen or BoardTool.FormulaPen or BoardTool.Shapes;
+
     private void UpdatePenSwatches()
     {
-        foreach (Shape swatch in _themedSwatches)
+        StrokeStyle pen = Board.PenStyle;
+        foreach ((Button button, Shape dot, uint argb) in _colorSwatches)
         {
-            swatch.Fill = SwatchBrush((uint)swatch.Tag!);
+            dot.Fill = SwatchBrush(argb);
+            button.Classes.Set("selected", argb == pen.ColorArgb);
         }
 
-        // A bolinha da barra mostra a cor e cresce com a espessura escolhida.
-        PenSwatch.Fill = SwatchBrush(Board.PenStyle.ColorArgb);
-        double size = 8 + (Board.PenStyle.Width * 2);
-        PenSwatch.Width = size;
-        PenSwatch.Height = size;
+        // As espessuras aparecem na cor escolhida.
+        foreach ((Button button, Shape dot, double width) in _widthSwatches)
+        {
+            dot.Fill = SwatchBrush(pen.ColorArgb);
+            button.Classes.Set("selected", Math.Abs(width - pen.Width) < 0.01);
+        }
     }
 
     /// <summary>A tinta é mostrada na cor do tema atual; as outras cores, como são.</summary>
