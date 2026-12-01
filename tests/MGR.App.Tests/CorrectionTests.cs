@@ -39,8 +39,9 @@ public sealed class CorrectionTests
             MGR.Core.Ink.Stroke bar = plus.Single(s => s != stem);
             MGR.Core.Ink.Stroke two = document.Strokes.OrderBy(s => s.StartTimeMs).Last();
 
-            // Agrupamento errado: o traço vertical do "+" foi junto com o "2".
+            // Agrupamento errado: o traço vertical do "+" foi junto com o "2" e convertido como "2".
             board.Window.History.Execute(MGR.Core.Commands.DocumentCommands.Regroup(document, [[bar.Id], [stem.Id, two.Id]]));
+            board.Window.History.Execute(MGR.Core.Commands.DocumentCommands.ChooseReading(document, [stem.Id, two.Id], "2"));
             board.Key(Key.Enter);
             await board.SettleAsync();
             Avalonia.Point wrong = board.Window.Board.GlyphCenters().MaxBy(g => g.Center.X).Center;
