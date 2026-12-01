@@ -99,8 +99,13 @@ public sealed class InkPad : Control
             return;
         }
 
-        Point p = e.GetPosition(this);
-        _current.Add(new InkPoint(p.X, p.Y, (long)e.Timestamp));
+        // Mesma captura da lousa: todos os pontos intermediários do evento, para que os exemplos
+        // pessoais tenham a mesma densidade de pontos da escrita que eles vão reconhecer.
+        foreach (PointerPoint point in e.GetIntermediatePoints(this))
+        {
+            _current.Add(new InkPoint(point.Position.X, point.Position.Y, (long)e.Timestamp));
+        }
+
         InvalidateVisual();
     }
 

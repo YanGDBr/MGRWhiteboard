@@ -101,6 +101,12 @@ public sealed class BoardCanvas : Control
 
     private IBrush Background => new SolidColorBrush(IsDark ? Color.FromRgb(0x1B, 0x1F, 0x2A) : Color.FromRgb(0xFB, 0xFB, 0xF8));
 
+    /// <summary>
+    /// Cor e espessura dos próximos traços e formas. A cor padrão é a "tinta", que acompanha o tema
+    /// (escura no claro, clara no escuro); as outras cores são desenhadas como foram escolhidas.
+    /// </summary>
+    public StrokeStyle PenStyle { get; set; } = StrokeStyle.Default;
+
     private IBrush InkBrush => new SolidColorBrush(IsDark ? Color.FromRgb(0xE8, 0xEB, 0xF2) : Color.FromRgb(0x1F, 0x24, 0x30));
 
     private IBrush MutedBrush => new SolidColorBrush(IsDark ? Color.FromArgb(0x99, 0xE8, 0xEB, 0xF2) : Color.FromArgb(0x88, 0x1F, 0x24, 0x30));
@@ -181,7 +187,7 @@ public sealed class BoardCanvas : Control
 
             if (_drawing && _currentPoints.Count > 0)
             {
-                DrawStroke(context, _currentPoints, StrokeStyle.Default, InkBrush);
+                DrawStroke(context, _currentPoints, PenStyle, BrushFor(PenStyle));
             }
         }
     }
@@ -267,6 +273,36 @@ public sealed class BoardCanvas : Control
         InvalidateVisual();
     }
 
+    /// <summary>
+    /// Acrescenta ao traço os pontos intermediários que o sistema juntou neste evento: com o mouse
+    /// rápido, um evento pode trazer vários pontos, e só o último deixaria o traço anguloso. Os
+    /// horários são distribuídos entre o ponto anterior e o deste evento.
+    /// </summary>
+    private void AddDrawnPoints(PointerEventArgs e)
+    {
+        IReadOnlyList<PointerPoint> points = e.GetIntermediatePoints(this);
+        double minStep = 0.75 / _viewport.Scale;
+        long previousTime = _currentPoints[^1].TimestampMs;
+        long time = Math.Max(previousTime, (long)e.Timestamp);
+        bool added = false;
+        for (int i = 0; i < points.Count; i++)
+        {
+            Point at = _viewport.ToBoard(points[i].Position);
+            InkPoint last = _currentPoints[^1];
+            if (Math.Abs(at.X - last.X) + Math.Abs(at.Y - last.Y) >= minStep)
+            {
+                long stamp = previousTime + ((time - previousTime) * (i + 1) / points.Count);
+                _currentPoints.Add(new InkPoint(at.X, at.Y, stamp));
+                added = true;
+            }
+        }
+
+        if (added)
+        {
+            InvalidateVisual();
+        }
+    }
+
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
@@ -307,13 +343,7 @@ public sealed class BoardCanvas : Control
 
         if (_drawing)
         {
-            InkPoint last = _currentPoints[^1];
-            double minStep = 0.75 / _viewport.Scale;
-            if (Math.Abs(board.X - last.X) + Math.Abs(board.Y - last.Y) >= minStep)
-            {
-                _currentPoints.Add(new InkPoint(board.X, board.Y, (long)e.Timestamp));
-                InvalidateVisual();
-            }
+            AddDrawnPoints(e);
         }
         else if (Tool == BoardTool.Eraser && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
         {
@@ -348,7 +378,7 @@ public sealed class BoardCanvas : Control
                 return;
             }
 
-            Stroke stroke = Stroke.Create(drawn, CurrentKind);
+            Stroke stroke = Stroke.Create(drawn, CurrentKind, PenStyle);
             _history.Execute(DocumentCommands.AddStroke(stroke));
             if (stroke.Kind == StrokeKind.Formula)
             {
@@ -777,7 +807,7 @@ public sealed class BoardCanvas : Control
         }
 
         BoardDocument document = _history.Document;
-        StrokeStyle style = StrokeStyle.Default;
+        StrokeStyle style = PenStyle;
         if (_lastLine is { } last && document.FindItem(last.Id) is ShapeItem { Kind: ShapeKind.Line }
             && drawn[0].TimestampMs - last.EndTimeMs < 2000)
         {
@@ -801,7 +831,7 @@ public sealed class BoardCanvas : Control
         }
 
         _lastLine = null;
-        _history.Execute(DocumentCommands.AddStroke(Stroke.Create(drawn, StrokeKind.Free)));
+        _history.Execute(DocumentCommands.AddStroke(Stroke.Create(drawn, StrokeKind.Free, PenStyle)));
     }
 
     private static ShapeItem ToShapeItem(FittedShape fitted, StrokeStyle style) =>
@@ -1029,7 +1059,8 @@ public sealed class BoardCanvas : Control
         string Text,
         IReadOnlyList<StrokeId> Strokes,
         IReadOnlyList<StrokeId>? NextStrokes,
-        double Distance);
+        double Distance,
+        IReadOnlyList<StrokeId>? PreviousStrokes = null);
 
     /// <summary>Símbolos de expressões convertidas a até <paramref name="radius"/> do ponto (distância 0 = em cima).</summary>
     internal IEnumerable<SymbolTarget> SymbolTargets(Point board, double radius)
@@ -1051,7 +1082,8 @@ public sealed class BoardCanvas : Control
                 if (distance <= radius)
                 {
                     IReadOnlyList<StrokeId>? next = i + 1 < parts.Count ? parts[i + 1].Strokes : null;
-                    yield return new SymbolTarget(expression, parts[i].Text, parts[i].Strokes, next, distance);
+                    IReadOnlyList<StrokeId>? previous = i > 0 ? parts[i - 1].Strokes : null;
+                    yield return new SymbolTarget(expression, parts[i].Text, parts[i].Strokes, next, distance, previous);
                 }
             }
         }

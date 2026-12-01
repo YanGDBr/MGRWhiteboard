@@ -122,6 +122,32 @@ public sealed class CommandTests
     }
 
     [Fact]
+    public void MovingAStrokeToTheNeighborTakesTheClosestOneAndUndoes()
+    {
+        Stroke bar = Line(0, 5, 10, 5);
+        Stroke stem = Line(5, 0, 5, 10);
+        Stroke two = Line(20, 0, 30, 10);
+        foreach (Stroke s in new[] { bar, stem, two })
+        {
+            _history.Execute(DocumentCommands.AddStroke(s));
+        }
+
+        // Agrupamento errado: o traço vertical do "+" foi junto com o "2".
+        _history.Execute(DocumentCommands.Regroup(_document, [[bar.Id], [stem.Id, two.Id]]));
+
+        _history.Execute(DocumentCommands.MoveStrokeToNeighbor(_document, [stem.Id, two.Id], [bar.Id]));
+
+        Assert.Same(_document.DecisionFor(bar.Id), _document.DecisionFor(stem.Id));
+        Assert.NotSame(_document.DecisionFor(stem.Id), _document.DecisionFor(two.Id));
+        Assert.Equal(SymbolDecisionKind.Group, _document.DecisionFor(two.Id)?.Kind);
+
+        _history.Undo();
+
+        Assert.Same(_document.DecisionFor(stem.Id), _document.DecisionFor(two.Id));
+        Assert.NotSame(_document.DecisionFor(bar.Id), _document.DecisionFor(stem.Id));
+    }
+
+    [Fact]
     public void ExecutingAfterUndoClearsRedo()
     {
         _history.Execute(DocumentCommands.AddStroke(Line(0, 0, 1, 1)));

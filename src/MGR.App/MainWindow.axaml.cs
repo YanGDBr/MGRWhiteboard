@@ -37,6 +37,7 @@ public partial class MainWindow : Window
         UseDocument(new BoardDocument(), path: null);
         SetUpFiles();
         SetUpItems();
+        SetUpPen();
 
         FreePenButton.Click += (_, _) => SelectTool(BoardTool.FreePen);
         FormulaPenButton.Click += (_, _) => SelectTool(BoardTool.FormulaPen);
@@ -238,6 +239,17 @@ public partial class MainWindow : Window
             if (symbol.NextStrokes is { } next)
             {
                 items.Add(Item(Text("Menu.MergeNext"), () => Correct(DocumentCommands.MergeStrokes(document, [.. symbol.Strokes, .. next]), area)));
+            }
+
+            // Um traço que foi parar no símbolo errado volta para o vizinho mais próximo dele.
+            if (symbol.Strokes.Count >= 2 && symbol.NextStrokes is { Count: > 0 } following)
+            {
+                items.Add(Item(Text("Menu.MoveStrokeToNext"), () => Correct(DocumentCommands.MoveStrokeToNeighbor(document, symbol.Strokes, following), area)));
+            }
+
+            if (symbol.Strokes.Count >= 2 && symbol.PreviousStrokes is { Count: > 0 } preceding)
+            {
+                items.Add(Item(Text("Menu.MoveStrokeToPrevious"), () => Correct(DocumentCommands.MoveStrokeToNeighbor(document, symbol.Strokes, preceding), area)));
             }
 
             items.Add(Item(Text("Menu.RestoreInk"), () => _history.Execute(DocumentCommands.RestoreInk(document, symbol.Expression.Id))));

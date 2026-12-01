@@ -41,6 +41,21 @@
         <ToggleButton x:Name="EraserButton" Padding="6" ToolTip.Tip="{DynamicResource Tool.Eraser}">
           <Path Classes="icon" Data="{StaticResource Icon.Eraser}" />
         </ToggleButton>
+        <Button x:Name="PenStyleButton" Padding="6" ToolTip.Tip="{DynamicResource Action.PenStyle}">
+          <Grid Width="20" Height="20">
+            <Ellipse x:Name="PenSwatch" Width="14" Height="14" />
+          </Grid>
+          <Button.Flyout>
+            <Flyout Placement="BottomEdgeAlignedLeft">
+              <StackPanel Spacing="8" MinWidth="200">
+                <TextBlock Text="{DynamicResource Pen.Color}" FontWeight="SemiBold" />
+                <WrapPanel x:Name="PenColors" />
+                <TextBlock Text="{DynamicResource Pen.Width}" FontWeight="SemiBold" />
+                <StackPanel x:Name="PenWidths" Orientation="Horizontal" Spacing="4" />
+              </StackPanel>
+            </Flyout>
+          </Button.Flyout>
+        </Button>
         <Border Width="1" Margin="6,4" Background="{DynamicResource SystemControlForegroundBaseLowBrush}" />
         <Button x:Name="UndoButton" Padding="6" ToolTip.Tip="{DynamicResource Action.Undo}">
           <Path Classes="icon" Data="{StaticResource Icon.Undo}" />

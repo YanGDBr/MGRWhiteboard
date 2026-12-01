@@ -7,6 +7,18 @@
   <sys:String x:Key="Tool.Eraser">Borracha (E)</sys:String>
   <sys:String x:Key="Tool.Text">Texto digitado: clique na lousa para escrever; clique num texto para editar (T)</sys:String>
   <sys:String x:Key="Action.PasteImage">Colar imagem (Ctrl+V)</sys:String>
+  <sys:String x:Key="Action.PenStyle">Cor e espessura da caneta</sys:String>
+  <sys:String x:Key="Pen.Color">Cor</sys:String>
+  <sys:String x:Key="Pen.Width">Espessura</sys:String>
+  <sys:String x:Key="Pen.Color.Ink">Tinta (acompanha o tema)</sys:String>
+  <sys:String x:Key="Pen.Color.Blue">Azul</sys:String>
+  <sys:String x:Key="Pen.Color.Red">Vermelho</sys:String>
+  <sys:String x:Key="Pen.Color.Green">Verde</sys:String>
+  <sys:String x:Key="Pen.Color.Orange">Laranja</sys:String>
+  <sys:String x:Key="Pen.Color.Purple">Roxo</sys:String>
+  <sys:String x:Key="Pen.Width.Thin">Fina</sys:String>
+  <sys:String x:Key="Pen.Width.Medium">Média</sys:String>
+  <sys:String x:Key="Pen.Width.Thick">Grossa</sys:String>
   <sys:String x:Key="Paste.Nothing">Não há imagem na área de transferência.</sys:String>
   <sys:String x:Key="Paste.Invalid">A imagem copiada não pôde ser lida.</sys:String>
   <sys:String x:Key="Tool.Shapes">Formas: desenhe uma reta, seta, círculo, retângulo ou triângulo e ele fica regular (G)</sys:String>
@@ -60,6 +72,8 @@
   <sys:String x:Key="Menu.RestoreInk">Restaurar manuscrito</sys:String>
   <sys:String x:Key="Menu.SplitStrokes">Separar traços deste símbolo</sys:String>
   <sys:String x:Key="Menu.MergeNext">Unir com o próximo símbolo</sys:String>
+  <sys:String x:Key="Menu.MoveStrokeToNext">Passar um traço para o próximo símbolo</sys:String>
+  <sys:String x:Key="Menu.MoveStrokeToPrevious">Passar um traço para o símbolo anterior</sys:String>
   <sys:String x:Key="Menu.Teach">Ensinar este símbolo…</sys:String>
   <sys:String x:Key="Menu.AcceptSuggestion">Aceitar sugestão: {0}</sys:String>
   <sys:String x:Key="Menu.KeepInk">Manter manuscrito</sys:String>

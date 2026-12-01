@@ -28,6 +28,30 @@ public sealed class CorrectionTests
         });
 
     [Fact]
+    public Task StrokeGroupedWithTheWrongSymbolGoesBackToItsNeighbor() =>
+        BoardDriver.RunAsync(async board =>
+        {
+            board.Write(ShapeClasses.Plus, 0, 6, 24);
+            board.Write(ShapeClasses.Digit(2), 34, 0, 30);
+            MGR.Core.Documents.BoardDocument document = board.Window.History.Document;
+            MGR.Core.Ink.Stroke[] plus = [.. document.Strokes.OrderBy(s => s.StartTimeMs).Take(2)];
+            MGR.Core.Ink.Stroke stem = plus.MaxBy(s => s.Bounds.Height)!;
+            MGR.Core.Ink.Stroke bar = plus.Single(s => s != stem);
+            MGR.Core.Ink.Stroke two = document.Strokes.OrderBy(s => s.StartTimeMs).Last();
+
+            // Agrupamento errado: o traço vertical do "+" foi junto com o "2".
+            board.Window.History.Execute(MGR.Core.Commands.DocumentCommands.Regroup(document, [[bar.Id], [stem.Id, two.Id]]));
+            board.Key(Key.Enter);
+            await board.SettleAsync();
+            Avalonia.Point wrong = board.Window.Board.GlyphCenters().MaxBy(g => g.Center.X).Center;
+
+            BoardDriver.Choose(board.RightClickMenu(wrong), "Passar um traço para o símbolo anterior");
+            await board.SettleAsync();
+
+            Assert.Equal(["+2"], board.Expressions());
+        });
+
+    [Fact]
     public Task RestoreInkKeepsTheManuscriptEvenAfterConvertNow() =>
         BoardDriver.RunAsync(async board =>
         {
