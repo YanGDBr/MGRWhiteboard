@@ -167,6 +167,7 @@ def main():
     parser.add_argument("--batch", type=int, default=256)
     parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--width", type=float, default=1.0, help="multiplica os canais do modelo (1 = v2)")
+    parser.add_argument("--resume", action="store_true", help="continua do último checkpoint.pt da pasta de saída")
     parser.add_argument("--out", default=f"runs/{time.strftime('%Y%m%d-%H%M%S')}")
     args = parser.parse_args()
     out = ROOT / args.out
@@ -198,7 +199,21 @@ def main():
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=2e-3, total_steps=steps, pct_start=0.1)
     scaler = torch.amp.GradScaler(enabled=device.type == "cuda")
 
-    for epoch in range(args.epochs):
+    # Retomada: um treino longo interrompido (sessão fechada, queda de energia) continua da última época salva.
+    checkpoint = out / "checkpoint.pt"
+    first_epoch = 0
+    if args.resume and checkpoint.exists():
+        state = torch.load(checkpoint, map_location=device)
+        if state["classes"] != classes or state["width"] != args.width or state["epochs"] != args.epochs:
+            raise SystemExit("checkpoint.pt é de outra configuração (classes, largura ou épocas)")
+        model.load_state_dict(state["model"])
+        opt.load_state_dict(state["optimizer"])
+        sched.load_state_dict(state["scheduler"])
+        scaler.load_state_dict(state["scaler"])
+        first_epoch = state["epoch"]
+        print(f"retomando depois da época {first_epoch}", flush=True)
+
+    for epoch in range(first_epoch, args.epochs):
         model.train()
         start, total, correct, count = time.time(), 0.0, 0, 0
         for image, traj, extra, y in train_dl:
@@ -218,6 +233,10 @@ def main():
         val_acc = (val_logits.argmax(1) == val_labels).float().mean().item()
         print(f"época {epoch + 1}/{args.epochs}: perda {total / count:.3f}, treino {correct / count:.3f}, "
               f"validação {val_acc:.3f} ({time.time() - start:.0f}s)", flush=True)
+        torch.save({"model": model.state_dict(), "optimizer": opt.state_dict(), "scheduler": sched.state_dict(),
+                    "scaler": scaler.state_dict(), "epoch": epoch + 1, "classes": classes, "width": args.width,
+                    "epochs": args.epochs}, checkpoint.with_suffix(".tmp"))
+        checkpoint.with_suffix(".tmp").replace(checkpoint)
 
     torch.save({"model": model.state_dict(), "classes": classes, "width": args.width}, out / "model.pt")
     val_logits, val_labels = predict(model, val_dl, device)
