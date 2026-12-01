@@ -30,6 +30,9 @@
   <sys:String x:Key="Action.Redo">Refazer (Ctrl+Y)</sys:String>
   <sys:String x:Key="Action.ConvertNow">Converter agora (Enter)</sys:String>
   <sys:String x:Key="Action.Theme">Alternar tema claro/escuro</sys:String>
+  <sys:String x:Key="Recognition.Converted">Convertido: {0}</sys:String>
+  <sys:String x:Key="Recognition.Uncertain">Em dúvida, mantido como manuscrito: {0} (clique direito para aceitar)</sys:String>
+  <sys:String x:Key="Recognition.Failed">Falha no reconhecimento: {0}</sys:String>
   <sys:String x:Key="Status.Ready">Escreva com a caneta de fórmula · Espaço + arrastar move a lousa · roda do mouse: zoom</sys:String>
 
   <sys:String x:Key="Action.HandwritingProfile">Minha caligrafia</sys:String>

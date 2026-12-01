@@ -1,3 +1,4 @@
+using Avalonia.Controls;
 using Avalonia.Threading;
 
 using MGR.Core.Commands;
@@ -260,7 +261,7 @@ public sealed class RecognitionCoordinator
         if (task.IsFaulted)
         {
             LastOutcome = "falha: " + task.Exception?.GetBaseException();
-            StatusChanged?.Invoke(this, $"Falha no reconhecimento: {task.Exception?.GetBaseException().Message}");
+            StatusChanged?.Invoke(this, Format("Recognition.Failed", task.Exception?.GetBaseException().Message ?? string.Empty));
             return;
         }
 
@@ -291,14 +292,14 @@ public sealed class RecognitionCoordinator
 
         if (confident.Count > 0)
         {
-            StatusChanged?.Invoke(this, "Convertido: " + string.Join("   ", confident.Select(e => MGR.Rendering.ReadableText.Format(e.Root))));
+            StatusChanged?.Invoke(this, Format("Recognition.Converted", string.Join("   ", confident.Select(e => MGR.Rendering.ReadableText.Format(e.Root)))));
         }
 
         RemoveSuggestionsIn(snapshot.Area);
         if (uncertain.Count > 0)
         {
             Suggestions = [.. Suggestions, .. uncertain];
-            StatusChanged?.Invoke(this, "Em dúvida, mantido como manuscrito: " + string.Join("   ", uncertain.Select(e => MGR.Rendering.ReadableText.Format(e.Root))));
+            StatusChanged?.Invoke(this, Format("Recognition.Uncertain", string.Join("   ", uncertain.Select(e => MGR.Rendering.ReadableText.Format(e.Root)))));
         }
 
         LastOutcome = $"aplicada: {confident.Count} convertidas, {uncertain.Count} em dúvida";
@@ -327,4 +328,8 @@ public sealed class RecognitionCoordinator
             .All(stroke => Document.FindStroke(stroke.Id) == stroke && Document.ExpressionFor(stroke.Id) is null))];
         SuggestionsChanged?.Invoke(this, EventArgs.Empty);
     }
+
+    private static string Format(string key, string value) =>
+        string.Format(System.Globalization.CultureInfo.CurrentCulture,
+            Avalonia.Application.Current?.FindResource(key) as string ?? key + " {0}", value);
 }

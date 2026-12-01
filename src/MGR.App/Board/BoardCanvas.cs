@@ -208,7 +208,11 @@ public sealed class BoardCanvas : Control
 
     private IBrush MutedBrush => new SolidColorBrush(IsDark ? Color.FromArgb(0x99, 0xE8, 0xEB, 0xF2) : Color.FromArgb(0x88, 0x1F, 0x24, 0x30));
 
-    private static IBrush AccentBrush => new SolidColorBrush(Color.FromRgb(0xE8, 0xA3, 0x3D));
+    /// <summary>Destaque de seleção e prévias: o azul do tema (Assets/Theme.axaml).</summary>
+    private IBrush AccentBrush => new SolidColorBrush(ThemeColor("Accent.Color", IsDark ? Color.FromRgb(0x4A, 0xA8, 0xF0) : Color.FromRgb(0x1E, 0x88, 0xE5)));
+
+    /// <summary>Âmbar das sugestões em dúvida: diferente da seleção, para indicar que falta confirmar.</summary>
+    private static readonly Color DoubtColor = Color.FromRgb(0xE8, 0xA3, 0x3D);
 
     public override void Render(DrawingContext context)
     {
@@ -1128,19 +1132,28 @@ public sealed class BoardCanvas : Control
         return new Bounds(topLeft.X, topLeft.Y, topLeft.X + layout.Width, topLeft.Y + layout.Ascent + layout.Descent);
     }
 
-    private static void DrawSuggestion(DrawingContext context, RecognizedExpression suggestion, BoardDocument document)
+    /// <summary>
+    /// Sugestão em dúvida: contorno tracejado âmbar em volta do manuscrito e, acima dele, uma etiqueta
+    /// arredondada com a leitura proposta (clique direito para aceitar ou manter à mão).
+    /// </summary>
+    private void DrawSuggestion(DrawingContext context, RecognizedExpression suggestion, BoardDocument document)
     {
         if (suggestion.Symbols.SelectMany(s => s.Strokes).Any(s => document.FindStroke(s.Id) is null || document.ExpressionFor(s.Id) is not null))
         {
             return;
         }
 
-        Bounds b = suggestion.InkBounds.Inflate(6);
-        var pen = new Pen(AccentBrush, 1.2, dashStyle: DashStyle.Dash);
-        context.DrawRectangle(null, pen, new Rect(b.Left, b.Top, b.Width, b.Height), 4, 4);
+        var doubt = new SolidColorBrush(DoubtColor);
+        double scale = _viewport.Scale;
+        Bounds b = suggestion.InkBounds.Inflate(6 / scale);
+        context.DrawRectangle(null, new Pen(doubt, 1.2 / scale, dashStyle: DashStyle.Dash), new Rect(b.Left, b.Top, b.Width, b.Height), 6 / scale, 6 / scale);
 
-        FormattedText label = AvaloniaGlyphMeasurer.Format("? " + ReadableText.Format(suggestion.Root), 13, GlyphStyle.Upright, AccentBrush);
-        context.DrawText(label, new Point(b.Left, b.Top - label.Height - 2));
+        // Etiqueta com tamanho constante na tela, qualquer que seja o zoom.
+        FormattedText label = AvaloniaGlyphMeasurer.Format("? " + ReadableText.Format(suggestion.Root), 13 / scale, GlyphStyle.Upright, InkBrush);
+        double padX = 8 / scale, padY = 3 / scale;
+        var chip = new Rect(b.Left, b.Top - label.Height - (2 * padY) - (4 / scale), label.Width + (2 * padX), label.Height + (2 * padY));
+        context.DrawRectangle(new SolidColorBrush(ThemeColor("Board.BackgroundColor", Colors.White)), new Pen(doubt, 1.2 / scale), chip, 8 / scale, 8 / scale);
+        context.DrawText(label, new Point(chip.Left + padX, chip.Top + padY));
     }
 
     /// <summary>Símbolo desenhado de uma expressão convertida (glifo ou barra de fração) perto de um ponto.</summary>
