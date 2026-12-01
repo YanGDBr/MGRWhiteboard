@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 
+using MGR.Core.Expressions;
 using MGR.Recognition;
 using MGR.Recognition.Evaluation;
 using MGR.Recognition.Neural;
@@ -122,8 +123,18 @@ public sealed partial class MainWindow : Window
     {
         ShowWriting();
         Pad.Clear();
-        Target.Text = CurrentPrompt;
-        Expected.Text = CurrentPrompt;
+        // O roteiro pode ser escrito como se digita ("x^2 + 2x = 3"): a tela mostra a fórmula legível
+        // (x² + 2x = 3) e a estrutura esperada fica no formato que o avaliador compara (x^{2}+2x=3).
+        if (!IsScribblePrompt && MathTextParser.TryParse(CurrentPrompt, out MathNode? node, out int _) && node is not null)
+        {
+            Target.Text = MGR.Rendering.ReadableText.Format(node);
+            Expected.Text = MathText.Format(node);
+        }
+        else
+        {
+            Target.Text = CurrentPrompt;
+            Expected.Text = CurrentPrompt;
+        }
         Progress.Text = string.Format(Portuguese, _progressFormat, _promptIndex + 1, _prompts.Count);
     }
 

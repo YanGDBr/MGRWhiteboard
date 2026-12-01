@@ -1,0 +1,70 @@
+0
+1
+2
+3
+4
+5
+6
+7
+8
+9
+a
+b
+g
+q
+s
+t
+u
+v
+y
+z
+V
+S
+C
+N
+H
+Δ
+α
+θ
+π
+λ
+μ
+ρ
+ω
+x^2 + 2x = 3
+y = ax + b
+(a + b)^2
+x_1 + x_2 = 5
+2(x - 1) = 4
+a^2 + b^2 = c^2
+1/2 + 1/3
+(x + 1)/(x - 1)
+f(x) = 3x^2 - 5
+3x - 7 <= 2
+x != 0
+4y = 8
+z^3 - 8 = 0
+2*3 = 6
+k = m/n
+v = Δs/Δt
+V_m = Δs/Δt
+V = V_0 + a*t
+F = m*a
+E = m*c^2
+p = m*v
+s = s_0 + v*t
+a = Δv/Δt
+P = U*i
+ρ = m/V
+ω = 2π/T
+λ = v/f
+N_2 + 3H_2 <=> 2NH_3
+H_2O
+CO_2
+2H_2 + O_2 -> 2H_2O
+NaCl
+CH_4 + 2O_2 -> CO_2 + 2H_2O
+CaCO_3
+Fe_2O_3
+rabisco
+rabisco

@@ -16,6 +16,24 @@ using MGR.Recognition.Shapes;
 // Convertida = todas as expressões confiáveis (o app trocaria o manuscrito sem perguntar).
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 string root = FindRoot();
+
+// --roteiro: confere data/samples/prompts.txt (forma esperada de cada alvo ou o erro), sem medir nada.
+if (args.Contains("--roteiro"))
+{
+    string script = Path.Combine(root, "data", "samples", "prompts.txt");
+    int bad = 0;
+    foreach (string line in File.ReadLines(script).Select(l => l.Trim()).Where(l => l.Length > 0))
+    {
+        bool ok = line == "rabisco" || MathTextParser.TryParse(line, out _, out int _);
+        bad += ok ? 0 : 1;
+        string shown = line == "rabisco" ? "(rabisco)" : ok ? MathText.Format(MathTextParser.Parse(line)) : "NÃO ENTENDIDO";
+        Console.WriteLine($"{line,-32} → {shown}");
+    }
+
+    Console.WriteLine(bad == 0 ? "roteiro ok" : $"{bad} linha(s) com erro");
+    return;
+}
+
 bool details = args.Contains("--detalhes");
 string[] paths = [.. args.Where(a => !a.StartsWith("--", StringComparison.Ordinal))];
 string directory = paths.Length > 0 ? paths[0] : Path.Combine(root, "data", "samples", "train");
