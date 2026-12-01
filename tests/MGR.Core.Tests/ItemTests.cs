@@ -103,10 +103,12 @@ public sealed class ItemTests
         var removed = new ImageItem(ItemId.New(), ImageItem.KeyFor(other, "png"), new Bounds(0, 0, 10, 10));
         var text = new TextItem(ItemId.New(), "Ácido + base", new Bounds(0, 60, 120, 80), 18, 0xFF336699);
         var arrow = new ShapeItem(ItemId.New(), ShapeKind.Arrow, [(0, 100), (90, 100)], new StrokeStyle(0xFFE8A33D, 3));
+        var formula = new TextItem(ItemId.New(), "x^2 + 2x = 3", new Bounds(0, 120, 90, 150), 28, 0xFF000000, isFormula: true);
         _history.Execute(DocumentCommands.AddItem(image, Png));
         _history.Execute(DocumentCommands.AddItem(removed, other));
         _history.Execute(DocumentCommands.AddItem(text));
         _history.Execute(DocumentCommands.AddItem(arrow));
+        _history.Execute(DocumentCommands.AddItem(formula));
         _history.Execute(DocumentCommands.EraseSelection(_document, [], [removed.Id]));
 
         using var stream = new MemoryStream();
@@ -120,7 +122,9 @@ public sealed class ItemTests
         stream.Position = 0;
         BoardDocument loaded = BoardFile.Read(stream);
 
-        Assert.Equal([image.Id, text.Id, arrow.Id], loaded.Items.Select(i => i.Id));
+        Assert.Equal([image.Id, text.Id, arrow.Id, formula.Id], loaded.Items.Select(i => i.Id));
+        Assert.False(((TextItem)loaded.FindItem(text.Id)!).IsFormula);
+        Assert.True(((TextItem)loaded.FindItem(formula.Id)!).IsFormula);
         Assert.Equal(Png, loaded.Images[image.ImageKey]);
         var loadedText = (TextItem)loaded.FindItem(text.Id)!;
         Assert.Equal(("Ácido + base", 18.0, 0xFF336699u), (loadedText.Text, loadedText.FontSize, loadedText.ColorArgb));

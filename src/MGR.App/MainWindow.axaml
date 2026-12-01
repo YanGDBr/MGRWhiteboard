@@ -35,6 +35,9 @@
         <ToggleButton x:Name="TextButton" Padding="6" ToolTip.Tip="{DynamicResource Tool.Text}">
           <Path Classes="icon" Data="{StaticResource Icon.Text}" />
         </ToggleButton>
+        <ToggleButton x:Name="TypedFormulaButton" Padding="6" ToolTip.Tip="{DynamicResource Tool.TypedFormula}">
+          <TextBlock Text="Σ" FontSize="17" Width="20" Height="20" TextAlignment="Center" />
+        </ToggleButton>
         <Button x:Name="PasteImageButton" Padding="6" ToolTip.Tip="{DynamicResource Action.PasteImage}">
           <Path Classes="icon" Data="{StaticResource Icon.Image}" />
         </Button>

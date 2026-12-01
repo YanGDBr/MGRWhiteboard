@@ -45,6 +45,27 @@ public sealed class ItemUiTests
         });
 
     [Fact]
+    public Task TypedFormulaBecomesNotationAndInvalidTextKeepsTheEditorOpen() =>
+        BoardDriver.RunAsync(board =>
+        {
+            board.Key(Key.M);
+            board.ClickOnBoard(new Point(120, 120));
+            board.Window.TextEditor!.Text = "x^";
+            board.Window.CommitTextEditing();
+            Assert.NotNull(board.Window.TextEditor);
+            Assert.Empty(board.Window.History.Document.Items);
+
+            board.Window.TextEditor!.Text = "N_2 + 3H_2 <=> 2NH_3";
+            board.Window.CommitTextEditing();
+
+            TextItem formula = Assert.IsType<TextItem>(Assert.Single(board.Window.History.Document.Items));
+            Assert.True(formula.IsFormula);
+            Assert.True(formula.Placement.Width > 80);
+            _output.WriteLine(board.Snapshot("typed-formula.png"));
+            return Task.CompletedTask;
+        });
+
+    [Fact]
     public Task PastedImageCanBeResizedAndDeleted() =>
         BoardDriver.RunAsync(board =>
         {

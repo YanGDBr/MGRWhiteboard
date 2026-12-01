@@ -158,6 +158,7 @@ public partial class MainWindow : Window
         LassoButton.IsChecked = tool == BoardTool.Lasso;
         ShapesButton.IsChecked = tool == BoardTool.Shapes;
         TextButton.IsChecked = tool == BoardTool.Text;
+        TypedFormulaButton.IsChecked = tool == BoardTool.TypedFormula;
         CommitTextEditing();
         if (tool != BoardTool.Lasso)
         {

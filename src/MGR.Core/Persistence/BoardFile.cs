@@ -222,6 +222,11 @@ public static class BoardFile
                 json["placement"] = BoundsToJson(text.Placement);
                 json["fontSize"] = text.FontSize;
                 json["color"] = text.ColorArgb;
+                if (text.IsFormula)
+                {
+                    json["formula"] = true;
+                }
+
                 break;
             case ShapeItem shape:
                 json["type"] = "shape";
@@ -244,7 +249,9 @@ public static class BoardFile
         return (string?)json["type"] switch
         {
             "image" => new ImageItem(id, (string)json["image"]!, BoundsFromJson(json["placement"]), version),
-            "text" => new TextItem(id, (string)json["text"]!, BoundsFromJson(json["placement"]), (double)json["fontSize"]!, (uint)json["color"]!, version),
+            "text" => new TextItem(
+                id, (string)json["text"]!, BoundsFromJson(json["placement"]), (double)json["fontSize"]!, (uint)json["color"]!, version,
+                isFormula: (bool?)json["formula"] ?? false),
             "shape" => new ShapeItem(
                 id,
                 Enum.Parse<ShapeKind>((string)json["kind"]!),

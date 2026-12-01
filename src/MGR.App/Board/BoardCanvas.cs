@@ -26,6 +26,7 @@ public sealed class BoardCanvas : Control
 
     private readonly Viewport _viewport = new();
     private MathLayoutEngine _layoutEngine = new(new AvaloniaGlyphMeasurer());
+    private readonly Dictionary<ItemId, (int Version, MathLayout? Layout)> _formulaCache = [];
     private readonly Dictionary<Guid, (MathLayout Layout, double FontSize)> _layoutCache = [];
     private readonly List<InkPoint> _currentPoints = [];
     private readonly HashSet<StrokeId> _erasing = [];
@@ -106,6 +107,7 @@ public sealed class BoardCanvas : Control
     {
         _layoutEngine = new MathLayoutEngine(new AvaloniaGlyphMeasurer(), style);
         _layoutCache.Clear();
+        _formulaCache.Clear();
         InvalidateVisual();
     }
 
@@ -231,10 +233,11 @@ public sealed class BoardCanvas : Control
         Point board = _viewport.ToBoard(screen);
         e.Pointer.Capture(this);
         _lastPointerBoard = board;
-        if (Tool == BoardTool.Text)
+        if (Tool is BoardTool.Text or BoardTool.TypedFormula)
         {
+            // Clicar num texto ou numa fórmula digitada edita o item, cada um no seu modo.
             TextItem? hit = Document?.Items.OfType<TextItem>().LastOrDefault(t => t.Placement.Inflate(4 / _viewport.Scale).Contains(board.X, board.Y));
-            TextRequested?.Invoke(this, new TextRequestEventArgs(board, hit));
+            TextRequested?.Invoke(this, new TextRequestEventArgs(board, hit, hit?.IsFormula ?? Tool == BoardTool.TypedFormula));
             e.Handled = true;
             return;
         }
@@ -704,7 +707,15 @@ public sealed class BoardCanvas : Control
                 break;
             case TextItem text:
                 IBrush brush = overrideBrush ?? (text.ColorArgb == StrokeStyle.Default.ColorArgb ? InkBrush : new SolidColorBrush(Color.FromUInt32(text.ColorArgb)));
-                context.DrawText(TextLayout.Format(text.Text, text.FontSize, brush), new Point(text.Placement.Left, text.Placement.Top));
+                if (text.IsFormula && FormulaLayout(text) is { } formula)
+                {
+                    DrawLayout(context, formula, new Point(text.Placement.Left, text.Placement.Top + formula.Ascent), _ => brush);
+                }
+                else
+                {
+                    context.DrawText(TextLayout.Format(text.Text, text.FontSize, brush), new Point(text.Placement.Left, text.Placement.Top));
+                }
+
                 break;
             case ShapeItem shape:
                 DrawShape(context, shape, overrideBrush ?? BrushFor(shape.Style));
@@ -988,19 +999,45 @@ public sealed class BoardCanvas : Control
     private void DrawExpression(DrawingContext context, ConvertedExpression expression, IBrush? color = null)
     {
         (MathLayout layout, _) = LayoutFor(expression);
-        Point origin = LayoutOrigin(expression, layout);
+        DrawLayout(context, layout, LayoutOrigin(expression, layout),
+            strokes => strokes.Any(_erasing.Contains) ? MutedBrush : color ?? InkBrush);
+    }
+
+    /// <summary>Desenha glifos e barras de uma notação; a cor de cada parte vem dos traços de origem.</summary>
+    private static void DrawLayout(DrawingContext context, MathLayout layout, Point origin, Func<IReadOnlyCollection<StrokeId>, IBrush> brushFor)
+    {
         foreach (PlacedGlyph glyph in layout.Glyphs)
         {
-            IBrush brush = glyph.SourceStrokes.Any(_erasing.Contains) ? MutedBrush : color ?? InkBrush;
-            FormattedText text = AvaloniaGlyphMeasurer.Format(glyph.Text, glyph.FontSize, glyph.Style, brush);
+            FormattedText text = AvaloniaGlyphMeasurer.Format(glyph.Text, glyph.FontSize, glyph.Style, brushFor(glyph.SourceStrokes));
             context.DrawText(text, new Point(origin.X + glyph.X, origin.Y + glyph.BaselineY - text.Baseline));
         }
 
         foreach (PlacedRule rule in layout.Rules)
         {
-            IBrush brush = rule.SourceStrokes.Any(_erasing.Contains) ? MutedBrush : color ?? InkBrush;
-            context.FillRectangle(brush, new Rect(origin.X + rule.X, origin.Y + rule.Y, rule.Width, rule.Thickness));
+            context.FillRectangle(brushFor(rule.SourceStrokes), new Rect(origin.X + rule.X, origin.Y + rule.Y, rule.Width, rule.Thickness));
         }
+    }
+
+    /// <summary>Notação de uma fórmula digitada (reaproveitada enquanto o item não muda); nula se o texto não é uma fórmula válida.</summary>
+    private MathLayout? FormulaLayout(TextItem item)
+    {
+        if (_formulaCache.TryGetValue(item.Id, out (int Version, MathLayout? Layout) cached) && cached.Version == item.Version)
+        {
+            return cached.Layout;
+        }
+
+        MathLayout? layout = MathTextParser.TryParse(item.Text, out MathNode? node, out _) && node is not null
+            ? _layoutEngine.Layout(node, item.FontSize)
+            : null;
+        _formulaCache[item.Id] = (item.Version, layout);
+        return layout;
+    }
+
+    /// <summary>Área que uma fórmula digitada ocupa a partir do canto superior esquerdo (para criar o item).</summary>
+    internal Bounds MeasureFormula(MathNode formula, double fontSize, Point topLeft)
+    {
+        MathLayout layout = _layoutEngine.Layout(formula, fontSize);
+        return new Bounds(topLeft.X, topLeft.Y, topLeft.X + layout.Width, topLeft.Y + layout.Ascent + layout.Descent);
     }
 
     private static void DrawSuggestion(DrawingContext context, RecognizedExpression suggestion, BoardDocument document)
@@ -1107,10 +1144,12 @@ public sealed class SymbolContextEventArgs : EventArgs
     public RecognizedExpression? Suggestion { get; }
 }
 
-/// <summary>Clique da ferramenta de texto: onde foi e qual texto foi atingido (se algum).</summary>
-public sealed class TextRequestEventArgs(Point boardPoint, TextItem? existing) : EventArgs
+/// <summary>Clique da ferramenta de texto ou de fórmula: onde foi, qual item foi atingido e em que modo editar.</summary>
+public sealed class TextRequestEventArgs(Point boardPoint, TextItem? existing, bool formula = false) : EventArgs
 {
     public Point BoardPoint { get; } = boardPoint;
 
     public TextItem? Existing { get; } = existing;
+
+    public bool Formula { get; } = formula;
 }

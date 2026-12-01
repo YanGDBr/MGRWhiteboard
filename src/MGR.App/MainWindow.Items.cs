@@ -7,6 +7,7 @@ using Avalonia.Platform.Storage;
 
 using MGR.App.Board;
 using MGR.Core.Commands;
+using MGR.Core.Expressions;
 using MGR.Core.Geometry;
 using MGR.Core.Ink;
 using MGR.Core.Items;
@@ -17,6 +18,8 @@ namespace MGR.App;
 public partial class MainWindow
 {
     private const double DefaultTextSize = 20;
+    private const double DefaultFormulaSize = 28;
+    private bool _editingFormula;
     private static readonly string[] ImageExtensions = [".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp"];
 
     private TextBox? _textEditor;
@@ -26,8 +29,9 @@ public partial class MainWindow
     private void SetUpItems()
     {
         TextButton.Click += (_, _) => SelectTool(BoardTool.Text);
+        TypedFormulaButton.Click += (_, _) => SelectTool(BoardTool.TypedFormula);
         PasteImageButton.Click += (_, _) => _ = PasteAsync();
-        Board.TextRequested += (_, e) => BeginTextEditing(e.BoardPoint, e.Existing);
+        Board.TextRequested += (_, e) => BeginTextEditing(e.BoardPoint, e.Existing, e.Formula);
     }
 
     /// <summary>Atalhos de itens; devolve verdadeiro se tratou a tecla.</summary>
@@ -48,6 +52,12 @@ public partial class MainWindow
         if (!ctrl && e.Key == Key.T)
         {
             SelectTool(BoardTool.Text);
+            return true;
+        }
+
+        if (!ctrl && e.Key == Key.M)
+        {
+            SelectTool(BoardTool.TypedFormula);
             return true;
         }
 
@@ -122,19 +132,21 @@ public partial class MainWindow
         return true;
     }
 
-    private void BeginTextEditing(Point boardPoint, TextItem? existing)
+    private void BeginTextEditing(Point boardPoint, TextItem? existing, bool formula = false)
     {
         CommitTextEditing();
         _editingText = existing;
+        _editingFormula = existing?.IsFormula ?? formula;
         _textOrigin = existing is null ? boardPoint : new Point(existing.Placement.Left, existing.Placement.Top);
-        double fontSize = (existing?.FontSize ?? DefaultTextSize) * Board.ViewScale;
+        double fontSize = (existing?.FontSize ?? (_editingFormula ? DefaultFormulaSize : DefaultTextSize)) * Board.ViewScale;
         Point screen = Board.BoardToScreen(_textOrigin);
 
         _textEditor = new TextBox
         {
             Text = existing?.Text ?? string.Empty,
             FontSize = fontSize,
-            AcceptsReturn = true,
+            AcceptsReturn = !_editingFormula,
+            PlaceholderText = _editingFormula ? Text("Formula.Watermark") : null,
             MinWidth = 120,
             Padding = new Thickness(2),
             Background = Avalonia.Media.Brushes.Transparent,
@@ -171,13 +183,30 @@ public partial class MainWindow
 
         string text = (_textEditor.Text ?? string.Empty).TrimEnd();
         TextItem? existing = _editingText;
-        CloseTextEditor();
+        bool formula = _editingFormula;
+        double fontSize = existing?.FontSize ?? (formula ? DefaultFormulaSize : DefaultTextSize);
+        Bounds placement;
+        if (formula && text.Length > 0)
+        {
+            // Fórmula com erro: o editor continua aberto e a barra de status diz o que não foi entendido.
+            if (!MathTextParser.TryParse(text, out MathNode? node, out string? error) || node is null)
+            {
+                StatusText.Text = Format("Formula.Error", error ?? string.Empty);
+                return;
+            }
 
-        double fontSize = existing?.FontSize ?? DefaultTextSize;
-        Bounds placement = TextLayout.Measure(text, fontSize, _textOrigin.X, _textOrigin.Y);
+            placement = Board.MeasureFormula(node, fontSize, _textOrigin);
+            StatusText.Text = Text("Status.Ready");
+        }
+        else
+        {
+            placement = TextLayout.Measure(text, fontSize, _textOrigin.X, _textOrigin.Y);
+        }
+
+        CloseTextEditor();
         if (existing is null && text.Length > 0)
         {
-            _history.Execute(DocumentCommands.AddItem(new TextItem(ItemId.New(), text, placement, fontSize, StrokeStyle.Default.ColorArgb)));
+            _history.Execute(DocumentCommands.AddItem(new TextItem(ItemId.New(), text, placement, fontSize, StrokeStyle.Default.ColorArgb, isFormula: formula)));
         }
         else if (existing is not null && text.Length == 0)
         {

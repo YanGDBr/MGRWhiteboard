@@ -7,6 +7,9 @@
   <sys:String x:Key="Tool.Eraser">Borracha (E)</sys:String>
   <sys:String x:Key="Tool.Text">Texto digitado: clique na lousa para escrever; clique num texto para editar (T)</sys:String>
   <sys:String x:Key="Action.PasteImage">Colar imagem (Ctrl+V)</sys:String>
+  <sys:String x:Key="Tool.TypedFormula">Fórmula digitada: clique e digite, por exemplo x^2 + 2x = 3, v = Δs/Δt ou N_2 + 3H_2 &lt;=&gt; 2NH_3 (M)</sys:String>
+  <sys:String x:Key="Formula.Watermark">x^2 + 2x = 3</sys:String>
+  <sys:String x:Key="Formula.Error">Não entendi a fórmula: {0}</sys:String>
   <sys:String x:Key="Action.PenStyle">Cor e espessura da caneta</sys:String>
   <sys:String x:Key="Pen.Color">Cor</sys:String>
   <sys:String x:Key="Pen.Width">Espessura</sys:String>

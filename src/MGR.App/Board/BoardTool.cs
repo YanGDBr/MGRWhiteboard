@@ -20,4 +20,7 @@ public enum BoardTool
 
     /// <summary>Texto digitado: clicar cria uma caixa de texto; clicar num texto o edita.</summary>
     Text,
+
+    /// <summary>Fórmula digitada: como o texto, mas o que se digita ("x^2 + 1") vira notação matemática.</summary>
+    TypedFormula,
 }

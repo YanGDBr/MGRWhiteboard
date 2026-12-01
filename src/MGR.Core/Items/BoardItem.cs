@@ -73,7 +73,7 @@ public sealed class ImageItem : BoardItem
 /// <summary>Texto digitado. A área é medida pela interface ao criar ou editar.</summary>
 public sealed class TextItem : BoardItem
 {
-    public TextItem(ItemId id, string text, Bounds placement, double fontSize, uint colorArgb, int version = 1)
+    public TextItem(ItemId id, string text, Bounds placement, double fontSize, uint colorArgb, int version = 1, bool isFormula = false)
         : base(id, version)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -82,9 +82,16 @@ public sealed class TextItem : BoardItem
         Placement = placement;
         FontSize = fontSize;
         ColorArgb = colorArgb;
+        IsFormula = isFormula;
     }
 
     public string Text { get; }
+
+    /// <summary>
+    /// Fórmula digitada ("x^2 + 2x = 3"): o texto é a fonte e é desenhado como notação matemática.
+    /// Guardar a fonte, e não a árvore, deixa a pessoa editar o que digitou.
+    /// </summary>
+    public bool IsFormula { get; }
 
     public Bounds Placement { get; }
 
@@ -96,9 +103,9 @@ public sealed class TextItem : BoardItem
 
     /// <summary>Redimensionar escala o tamanho da fonte pela escala vertical.</summary>
     public override BoardItem Transform(Transform2D transform) =>
-        new TextItem(Id, Text, transform.Apply(Placement), FontSize * Math.Abs(transform.ScaleY), ColorArgb, Version + 1);
+        new TextItem(Id, Text, transform.Apply(Placement), FontSize * Math.Abs(transform.ScaleY), ColorArgb, Version + 1, IsFormula);
 
-    public TextItem WithText(string text, Bounds placement) => new(Id, text, placement, FontSize, ColorArgb, Version + 1);
+    public TextItem WithText(string text, Bounds placement) => new(Id, text, placement, FontSize, ColorArgb, Version + 1, IsFormula);
 }
 
 /// <summary>Tipos de forma geométrica editável.</summary>
