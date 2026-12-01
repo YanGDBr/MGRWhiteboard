@@ -8,6 +8,7 @@ import numpy as np
 import torch
 from torch.utils.data import Dataset
 
+import fastfeatures as FF
 import preprocess as P
 from labels import JUNK, PROCEDURAL_CLASSES, SYNTHETIC_CLASSES, app_label
 
@@ -225,8 +226,8 @@ class SymbolDataset(Dataset):
                 strokes = _merge(a, b, rng, overlap=kind < 0.7)
             if self.train:
                 strokes = augment(strokes, rng)
-        lists = _to_lists(strokes)
-        image = render_fast(lists)
-        trajectory = P.resample_trajectory(lists)
-        extra = P.extras(lists)
+        # Versões vetorizadas, idênticas à referência (fastfeatures.check_fast_features).
+        image = FF.render(strokes)
+        trajectory = FF.trajectory(strokes)
+        extra = P.extras(_to_lists(strokes))
         return torch.from_numpy(image), torch.from_numpy(trajectory), torch.from_numpy(extra), label
