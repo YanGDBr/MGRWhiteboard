@@ -30,13 +30,15 @@ public sealed class ConfirmDialog : Window
         discardButton.Click += (_, _) => Close(UnsavedChoice.Discard);
         cancelButton.Click += (_, _) => Close(UnsavedChoice.Cancel);
 
+        // Mesmo visual das outras janelas do redesign: fundo da página e a mensagem em destaque.
+        Bind(BackgroundProperty, this.GetResourceObservable("Page.Background"));
         Content = new StackPanel
         {
-            Margin = new Thickness(20),
-            Spacing = 16,
+            Margin = new Thickness(22, 20),
+            Spacing = 18,
             Children =
             {
-                new TextBlock { Text = message, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
+                new TextBlock { Text = message, TextWrapping = Avalonia.Media.TextWrapping.Wrap, FontSize = 14 },
                 new StackPanel
                 {
                     Orientation = Orientation.Horizontal,
