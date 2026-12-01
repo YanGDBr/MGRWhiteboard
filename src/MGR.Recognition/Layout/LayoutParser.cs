@@ -286,15 +286,8 @@ public static class LayoutParser
         return new SymbolNode(value, role, unit.Strokes);
     }
 
-    internal static SymbolRole RoleOf(string label) => label switch
-    {
-        _ when label.All(char.IsAsciiDigit) => SymbolRole.Digit,
-        _ when label.All(char.IsLetter) => SymbolRole.Identifier,
-        "=" or "<" or ">" or "≤" or "≥" or "≠" => SymbolRole.Relation,
-        "→" or "←" or "⇀" or "↽" or "⇒" or Equilibrium => SymbolRole.Arrow,
-        "(" or ")" or "[" or "]" or "∞" or "Σ" => SymbolRole.Other,
-        _ => SymbolRole.Operator,
-    };
+    /// <summary>Papel do símbolo: a mesma regra da entrada digitada (<see cref="SymbolRoles"/>).</summary>
+    internal static SymbolRole RoleOf(string label) => SymbolRoles.Of(label);
 
     /// <summary>
     /// Traço horizontal com escrita acima e abaixo, dentro da sua largura, vira fração. Barras mais

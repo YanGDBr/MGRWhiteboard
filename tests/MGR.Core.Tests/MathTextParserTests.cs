@@ -1,0 +1,156 @@
+using MGR.Core.Expressions;
+
+namespace MGR.Core.Tests;
+
+public sealed class MathTextParserTests
+{
+    [Theory]
+    [InlineData("x^2 + 2x = 3", "x^{2}+2x=3")]
+    [InlineData("N_2 + 3H_2 <=> 2NH_3", "N_{2}+3H_{2}⇌2NH_{3}")]
+    [InlineData("v = Δs/Δt", @"v=\frac{Δs}{Δt}")]
+    [InlineData(@"\frac{1}{2}", @"\frac{1}{2}")]
+    [InlineData("1/2", @"\frac{1}{2}")]
+    [InlineData("x^{-2}", "x^{−2}")]
+    [InlineData("V_0 = 3*t", "V_{0}=3·t")]
+    [InlineData("a <= b", "a≤b")]
+    [InlineData("x^2y", "x^{2}y")]
+    [InlineData("x^{10}", "x^{10}")]
+    [InlineData("V_m", "V_{m}")]
+    [InlineData("x_1^2", "x_{1}^{2}")]
+    [InlineData("x^2_1", "x_{1}^{2}")]
+    [InlineData("{x^2}_1", "x_{1}^{2}")]
+    [InlineData("{a+b}_1", "{a+b}_{1}")]
+    [InlineData(@"\frac{a}{b}^2", @"{\frac{a}{b}}^{2}")]
+    [InlineData("(a+b)/2", @"\frac{a+b}{2}")]
+    [InlineData("a/[b+c]", @"\frac{a}{b+c}")]
+    [InlineData("{x+1}/{x-1}", @"\frac{x+1}{x−1}")]
+    [InlineData("(a/b)+[c]", @"(\frac{a}{b})+[c]")]
+    [InlineData("a·bc/de≥f/g⇌h/j", @"a·\frac{bc}{de}≥\frac{f}{g}⇌\frac{h}{j}")]
+    [InlineData("2(a+b)/[c+d]3", @"2\frac{a+b}{c+d}3")]
+    [InlineData("a/b/c", @"\frac{\frac{a}{b}}{c}")]
+    [InlineData("a +- b >= c != d -> e <- f => g", "a±b≥c≠d→e←f⇒g")]
+    [InlineData("a{<}{=}{>}b", "a⇌b")]
+    [InlineData("a < {=}^2", "a≤^{2}")]
+    [InlineData("\tx \r\n + \u00A0 y", "x+y")]
+    [InlineData("𝑥 + 𝓍 + 𝟚 + ℝ", "x+x+2+R")]
+    [InlineData("ℼ + ⅈ + \U0001EE00", "π+i+ا")]
+    [InlineData("Δ ⇌ · − ≤", "Δ⇌·−≤")]
+    [InlineData(@"\alpha \beta \delta \Delta \theta \lambda \mu \pi \rho \sigma \Sigma \omega", "αβδΔθλμπρσΣω")]
+    [InlineData(@"\infty \cdot \times \pm \leq \geq \neq", "∞·×±≤≥≠")]
+    [InlineData(@"\to \rightarrow \leftarrow \Rightarrow \rightleftharpoons", "→→←⇒⇌")]
+    public void FormatsToStableCanonicalText(string input, string expected)
+    {
+        MathNode node = MathTextParser.Parse(input);
+        string canonical = MathText.Format(node);
+
+        Assert.Equal(expected, canonical);
+        Assert.Equal(canonical, MathText.Format(MathTextParser.Parse(canonical)));
+        Assert.Empty(node.SourceStrokes());
+    }
+
+    [Fact]
+    public void KeepsEachDigitAndLetterAsASeparateSymbolWithItsRole()
+    {
+        var row = Assert.IsType<RowNode>(MathTextParser.Parse("15Δs=V<=>[Σ∞]"));
+        (string Value, SymbolRole Role)[] expected =
+        [
+            ("1", SymbolRole.Digit),
+            ("5", SymbolRole.Digit),
+            ("Δ", SymbolRole.Identifier),
+            ("s", SymbolRole.Identifier),
+            ("=", SymbolRole.Relation),
+            ("V", SymbolRole.Identifier),
+            ("⇌", SymbolRole.Arrow),
+            ("[", SymbolRole.Other),
+            ("Σ", SymbolRole.Other),
+            ("∞", SymbolRole.Other),
+            ("]", SymbolRole.Other),
+        ];
+        Assert.Equal(expected, row.Children.Select(child =>
+        {
+            var symbol = Assert.IsType<SymbolNode>(child);
+            Assert.True(symbol.Strokes.IsEmpty);
+            return (symbol.Value, symbol.Role);
+        }));
+    }
+
+    [Theory]
+    [InlineData("15", SymbolRole.Digit)]
+    [InlineData("Δs", SymbolRole.Identifier)]
+    [InlineData("Σ", SymbolRole.Other)]
+    [InlineData("⇀", SymbolRole.Arrow)]
+    [InlineData("↽", SymbolRole.Arrow)]
+    [InlineData("≤", SymbolRole.Relation)]
+    [InlineData("−", SymbolRole.Operator)]
+    [InlineData("١", SymbolRole.Operator)]
+    [InlineData("", SymbolRole.Operator)]
+    public void ClassifiesSymbolValues(string value, SymbolRole expected)
+    {
+        Assert.Equal(expected, SymbolRoles.Of(value));
+    }
+
+    [Theory]
+    [InlineData("x^2_1")]
+    [InlineData("x_1^2")]
+    public void AttachesBothScriptsToOneBase(string input)
+    {
+        var script = Assert.IsType<ScriptNode>(MathTextParser.Parse(input));
+
+        Assert.Equal("x", Assert.IsType<SymbolNode>(script.Base).Value);
+        Assert.Equal("2", Assert.IsType<SymbolNode>(script.Superscript).Value);
+        Assert.Equal("1", Assert.IsType<SymbolNode>(script.Subscript).Value);
+    }
+
+    [Fact]
+    public void DelimitersOutsideFractionOperandsAreOrdinarySymbols()
+    {
+        var row = Assert.IsType<RowNode>(MathTextParser.Parse("(a)^2"));
+
+        Assert.Equal("(", Assert.IsType<SymbolNode>(row.Children[0]).Value);
+        Assert.Equal("a", Assert.IsType<SymbolNode>(row.Children[1]).Value);
+        var script = Assert.IsType<ScriptNode>(row.Children[2]);
+        Assert.Equal(")", Assert.IsType<SymbolNode>(script.Base).Value);
+    }
+
+    [Fact]
+    public void FractionKeepsTheContiguousOperandsAndHasNoBarStrokes()
+    {
+        var fraction = Assert.IsType<FractionNode>(MathTextParser.Parse("Δs/Δt"));
+
+        Assert.Equal("Δs", MathText.Format(Assert.IsType<RowNode>(fraction.Numerator)));
+        Assert.Equal("Δt", MathText.Format(Assert.IsType<RowNode>(fraction.Denominator)));
+        Assert.True(fraction.BarStrokes.IsEmpty);
+    }
+
+    [Theory]
+    [InlineData("x^", 3)]
+    [InlineData(@"\frac{1}", 9)]
+    [InlineData("{x", 3)]
+    [InlineData(@"\foo", 1)]
+    [InlineData("  x^ ", 6)]
+    [InlineData("", 1)]
+    [InlineData("{}", 2)]
+    [InlineData("a/", 3)]
+    [InlineData("/a", 1)]
+    [InlineData("(x^)", 4)]
+    [InlineData("x^2^3", 4)]
+    [InlineData("x}", 2)]
+    public void ReportsTheErrorPositionWithBothEntryPoints(string input, int position)
+    {
+        FormatException exception = Assert.Throws<FormatException>(() => MathTextParser.Parse(input));
+        Assert.Contains($"posição {position})", exception.Message, StringComparison.Ordinal);
+
+        Assert.False(MathTextParser.TryParse(input, out MathNode? node, out string? error));
+        Assert.Null(node);
+        Assert.Equal(exception.Message, error);
+    }
+
+    [Fact]
+    public void TryParseReturnsTheNodeWithoutAnError()
+    {
+        Assert.True(MathTextParser.TryParse(" x ", out MathNode? node, out string? error));
+
+        Assert.Equal("x", Assert.IsType<SymbolNode>(node).Value);
+        Assert.Null(error);
+    }
+}
