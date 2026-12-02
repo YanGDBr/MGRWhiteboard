@@ -13,7 +13,8 @@ using MGR.Recognition.Shapes;
 
 // Uso: dotnet run --project tools/MGR.RecognitionBench [pasta de amostras] [--detalhes] [--analise]
 // --analise: compara cada símbolo anotado com o que o app (neural + perfil) fez e separa os erros em
-// leitura, caixa (maiúscula/minúscula), agrupamento e estrutura.
+// leitura, caixa (maiúscula/minúscula), agrupamento e estrutura. Com --grupos, mostra também, para cada
+// símbolo de vários traços partido, como os traços se tocam e as leituras do símbolo inteiro e das partes.
 // Para cada classificador, lê cada amostra e compara o texto da leitura com o esperado.
 // Convertida = todas as expressões confiáveis (o app trocaria o manuscrito sem perguntar).
 Console.OutputEncoding = System.Text.Encoding.UTF8;
@@ -57,7 +58,7 @@ NeuralShapeClassifier neural = NeuralShapeClassifier.CreateDefault()
 
 if (args.Contains("--analise"))
 {
-    Analyze(samples, neural.WithProfile(profile));
+    Analyze(samples, neural.WithProfile(profile), args.Contains("--grupos"));
     return;
 }
 
@@ -109,6 +110,36 @@ if (details)
     detailLines.ForEach(Console.WriteLine);
 }
 
+// Traços do símbolo anotado: como cada par se toca e as leituras do grupo inteiro e de cada traço.
+static IEnumerable<string> DescribeGroup(InkSample sample, SampleSymbol symbol, ISymbolClassifier classifier)
+{
+    var all = sample.Strokes.ToDictionary(s => s.Id, s => new Stroke(StrokeId.New(), s.Points, StrokeStyle.Default, StrokeKind.Formula));
+    double[] sizes = [.. all.Values.Select(s => Math.Max(s.Bounds.Width, s.Bounds.Height)).Order()];
+    double typical = sizes[sizes.Length / 2];
+    Stroke[] members = [.. symbol.StrokeIds.Select(id => all[id])];
+    IReadOnlyList<IReadOnlyList<IReadOnlyList<InkPoint>>> drawings =
+        [[.. members.Select(m => (IReadOnlyList<InkPoint>)m.Points)], .. members.Select(m => (IReadOnlyList<IReadOnlyList<InkPoint>>)[m.Points])];
+    IReadOnlyList<System.Collections.Immutable.ImmutableArray<ShapeCandidate>> read = classifier.ClassifyBatch(drawings);
+    static string Top(System.Collections.Immutable.ImmutableArray<ShapeCandidate> c) =>
+        string.Join(", ", c.Take(3).Select(x => $"{(x.IsJunk ? "<lixo>" : x.ShapeClass)} {x.Probability:F2}"));
+    yield return $"  inteiro: {Top(read[0])}";
+    for (int i = 0; i < members.Length; i++)
+    {
+        Bounds b = members[i].Bounds;
+        yield return $"  traço {i + 1} ({b.Width / typical:F2}×{b.Height / typical:F2}): {Top(read[i + 1])}";
+    }
+
+    for (int i = 0; i < members.Length; i++)
+    {
+        for (int j = i + 1; j < members.Length; j++)
+        {
+            double distance = MGR.Recognition.Layout.StrokeGrouper.PolylineDistance(members[i], members[j], 0) / typical;
+            bool middle = MGR.Recognition.Layout.StrokeGrouper.CrossThroughMiddle(members[i], members[j]);
+            yield return $"  par {i + 1}-{j + 1}: distância {distance:F3}, cruza {(MGR.Recognition.Layout.StrokeGrouper.Cross(members[i], members[j]) ? "sim" : "não")}, pelo meio {(middle ? "sim" : "não")}";
+        }
+    }
+}
+
 static RegionSnapshot Snapshot(InkSample sample, Dictionary<string, StrokeId>? ids = null)
 {
     var document = new BoardDocument();
@@ -122,13 +153,15 @@ static RegionSnapshot Snapshot(InkSample sample, Dictionary<string, StrokeId>? i
     return RegionSnapshot.Capture(document, new Bounds(-1e7, -1e7, 1e7, 1e7));
 }
 
-static void Analyze(IReadOnlyList<InkSample> samples, ISymbolClassifier classifier)
+static void Analyze(IReadOnlyList<InkSample> samples, ISymbolClassifier classifier, bool groupDetails)
 {
+    var groupLines = new List<string>();
     var recognizer = new ExpressionRecognizer(classifier);
     var reading = new Dictionary<string, int>(StringComparer.Ordinal);
     var letterCase = new Dictionary<string, int>(StringComparer.Ordinal);
     var grouping = new Dictionary<string, int>(StringComparer.Ordinal);
     var structure = new List<string>();
+    var groupingWhere = new List<string>();
     int total = 0, grouped = 0, right = 0;
     foreach (InkSample sample in samples)
     {
@@ -153,6 +186,12 @@ static void Analyze(IReadOnlyList<InkSample> samples, ISymbolClassifier classifi
                 string pieces = string.Join(" + ", leaves.Where(l => l.Strokes.Overlaps(strokes))
                     .Select(l => l.Strokes.IsSubsetOf(strokes) ? l.Value : l.Value + "*"));
                 Count(grouping, $"{expected} → {(pieces.Length == 0 ? "(nada)" : pieces)}");
+                groupingWhere.Add($"{sample.Expected}: {expected} → {(pieces.Length == 0 ? "(nada)" : pieces)}");
+                if (groupDetails && symbol.StrokeIds.Length > 1)
+                {
+                    groupLines.Add($"[{expected}] em {sample.Expected}");
+                    groupLines.AddRange(DescribeGroup(sample, symbol, classifier));
+                }
                 symbolsRight = false;
                 continue;
             }
@@ -180,8 +219,15 @@ static void Analyze(IReadOnlyList<InkSample> samples, ISymbolClassifier classifi
     Print("LEITURA (agrupado certo, símbolo errado)", reading);
     Print("CAIXA (maiúscula/minúscula)", letterCase);
     Print("AGRUPAMENTO (traços do símbolo → o que o app formou)", grouping);
+    Console.WriteLine("  onde:");
+    groupingWhere.ForEach(line => Console.WriteLine("    " + line));
     Console.WriteLine($"ESTRUTURA (todos os símbolos certos, árvore errada): {structure.Count}");
     structure.ForEach(line => Console.WriteLine("  " + line));
+    if (groupDetails)
+    {
+        Console.WriteLine("DETALHES DOS SÍMBOLOS PARTIDOS");
+        groupLines.ForEach(line => Console.WriteLine("  " + line));
+    }
 
     static void Count(Dictionary<string, int> counts, string key) => counts[key] = counts.GetValueOrDefault(key) + 1;
 

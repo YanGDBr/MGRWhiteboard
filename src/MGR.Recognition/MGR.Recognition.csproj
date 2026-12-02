@@ -20,6 +20,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="MGR.Recognition.Tests" />
     <InternalsVisibleTo Include="MGR.App.Tests" />
+    <InternalsVisibleTo Include="MGR.RecognitionBench" />
   </ItemGroup>
 
 </Project>
