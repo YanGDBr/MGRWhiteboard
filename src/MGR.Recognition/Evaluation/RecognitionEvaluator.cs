@@ -86,7 +86,7 @@ public static class RecognitionEvaluator
             converted += convertedSymbols.Count;
             foreach (SymbolNode symbol in convertedSymbols)
             {
-                if (truth.TryGetValue(Key(symbol.Strokes), out SampleSymbol? expected) && expected.Label == symbol.Value)
+                if (truth.TryGetValue(Key(symbol.Strokes), out SampleSymbol? expected) && ExpectedSymbols.Normalize(expected.Label) == symbol.Value)
                 {
                     correct++;
                 }

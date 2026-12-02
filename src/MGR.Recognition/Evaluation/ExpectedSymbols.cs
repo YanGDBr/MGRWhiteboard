@@ -30,7 +30,7 @@ public static class ExpectedSymbols
                 continue;
             }
 
-            symbols.Add(c == '-' ? "−" : c.ToString());
+            symbols.Add(Normalize(c.ToString()));
         }
 
         return symbols.ToImmutable();
@@ -47,7 +47,7 @@ public static class ExpectedSymbols
         var extra = ImmutableArray.CreateBuilder<string>();
         foreach (string label in labels.Where(l => l != SampleSymbol.ScribbleLabel))
         {
-            string normalized = label == "-" ? "−" : label;
+            string normalized = Normalize(label);
             if (remaining.TryGetValue(normalized, out int count) && count > 0)
             {
                 remaining[normalized] = count - 1;
@@ -61,4 +61,7 @@ public static class ExpectedSymbols
         ImmutableArray<string> missing = [.. remaining.SelectMany(kv => Enumerable.Repeat(kv.Key, kv.Value))];
         return (missing, extra.ToImmutable());
     }
+
+    /// <summary>Rótulo anotado na forma que o app produz: o hífen digitado ("-") é o sinal de menos ("−").</summary>
+    public static string Normalize(string label) => label == "-" ? "−" : label;
 }

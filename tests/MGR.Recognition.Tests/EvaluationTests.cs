@@ -73,6 +73,21 @@ public sealed class EvaluationTests
         Assert.Contains(report.Failures, f => f.Contains("esperado \"y\"", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void HyphenAnnotationMatchesTheMinusSign()
+    {
+        // O gravador anota o menos como "-" (hífen); o app produz "−".
+        Handwriting ink = new Handwriting()
+            .Write(ShapeClasses.Digit(2), 0, 0, 30)
+            .Write(ShapeClasses.HorizontalLine, 40, 14, 20, label: "-")
+            .Write(ShapeClasses.Digit(3), 70, 0, 30);
+
+        EvaluationReport report = RecognitionEvaluator.Evaluate([Sample(ink, "2-3")], Recognizer);
+
+        Assert.Equal(3, report.ConvertedSymbols);
+        Assert.Equal(1, report.Precision);
+    }
+
     [Theory]
     [InlineData("x^{2}+2x=3", "x 2 + 2 x = 3")]
     [InlineData(@"x=\frac{3}{4}", "x = − 3 4")]
