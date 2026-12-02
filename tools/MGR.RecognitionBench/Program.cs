@@ -11,7 +11,9 @@ using MGR.Recognition.Neural;
 using MGR.Recognition.Profile;
 using MGR.Recognition.Shapes;
 
-// Uso: dotnet run --project tools/MGR.RecognitionBench [pasta de amostras] [--detalhes]
+// Uso: dotnet run --project tools/MGR.RecognitionBench [pasta de amostras] [--detalhes] [--analise]
+// --analise: compara cada símbolo anotado com o que o app (neural + perfil) fez e separa os erros em
+// leitura, caixa (maiúscula/minúscula), agrupamento e estrutura.
 // Para cada classificador, lê cada amostra e compara o texto da leitura com o esperado.
 // Convertida = todas as expressões confiáveis (o app trocaria o manuscrito sem perguntar).
 Console.OutputEncoding = System.Text.Encoding.UTF8;
@@ -52,6 +54,12 @@ NeuralShapeClassifier neural = NeuralShapeClassifier.CreateDefault()
     ("neural", neural),
     ("neural + perfil", neural.WithProfile(profile)),
 ];
+
+if (args.Contains("--analise"))
+{
+    Analyze(samples, neural.WithProfile(profile));
+    return;
+}
 
 var lines = samples.Select(s => new List<string> { s.Expected }).ToList();
 var summary = new List<string>();
@@ -101,16 +109,132 @@ if (details)
     detailLines.ForEach(Console.WriteLine);
 }
 
-static RegionSnapshot Snapshot(InkSample sample)
+static RegionSnapshot Snapshot(InkSample sample, Dictionary<string, StrokeId>? ids = null)
 {
     var document = new BoardDocument();
     var history = new CommandHistory(document);
     foreach (SampleStroke stroke in sample.Strokes)
     {
-        history.Execute(DocumentCommands.AddStroke(new Stroke(StrokeId.New(), stroke.Points, StrokeStyle.Default, StrokeKind.Formula)));
+        StrokeId id = ids is null ? StrokeId.New() : ids[stroke.Id];
+        history.Execute(DocumentCommands.AddStroke(new Stroke(id, stroke.Points, StrokeStyle.Default, StrokeKind.Formula)));
     }
 
     return RegionSnapshot.Capture(document, new Bounds(-1e7, -1e7, 1e7, 1e7));
+}
+
+static void Analyze(IReadOnlyList<InkSample> samples, ISymbolClassifier classifier)
+{
+    var recognizer = new ExpressionRecognizer(classifier);
+    var reading = new Dictionary<string, int>(StringComparer.Ordinal);
+    var letterCase = new Dictionary<string, int>(StringComparer.Ordinal);
+    var grouping = new Dictionary<string, int>(StringComparer.Ordinal);
+    var structure = new List<string>();
+    int total = 0, grouped = 0, right = 0;
+    foreach (InkSample sample in samples)
+    {
+        Dictionary<string, StrokeId> ids = sample.Strokes.ToDictionary(s => s.Id, _ => StrokeId.New());
+        RegionRecognition result = recognizer.Recognize(Snapshot(sample, ids));
+        var leaves = new List<(string Value, HashSet<StrokeId> Strokes)>();
+        foreach (RecognizedExpression expression in result.Expressions)
+        {
+            Collect(expression.Root, leaves);
+        }
+
+        bool symbolsRight = true;
+        foreach (SampleSymbol symbol in sample.Symbols.Where(s => !s.IsScribble))
+        {
+            total++;
+            string expected = Label(symbol.Label);
+            HashSet<StrokeId> strokes = [.. symbol.StrokeIds.Select(id => ids[id])];
+            (string Value, HashSet<StrokeId> Strokes) match = leaves.FirstOrDefault(l => l.Strokes.SetEquals(strokes));
+            if (match.Value is null)
+            {
+                // Agrupamento: o símbolo virou pedaços (ou foi junto com traços de outro, marcado com *).
+                string pieces = string.Join(" + ", leaves.Where(l => l.Strokes.Overlaps(strokes))
+                    .Select(l => l.Strokes.IsSubsetOf(strokes) ? l.Value : l.Value + "*"));
+                Count(grouping, $"{expected} → {(pieces.Length == 0 ? "(nada)" : pieces)}");
+                symbolsRight = false;
+                continue;
+            }
+
+            grouped++;
+            string got = Label(match.Value);
+            if (got == expected)
+            {
+                right++;
+                continue;
+            }
+
+            symbolsRight = false;
+            Count(string.Equals(got, expected, StringComparison.OrdinalIgnoreCase) ? letterCase : reading, $"{expected} → {got}");
+        }
+
+        string text = string.Join(" ", result.Expressions.OrderBy(e => e.InkBounds.Left).Select(e => MathText.Format(e.Root)));
+        if (symbolsRight && Normalize(text) != Normalize(sample.Expected))
+        {
+            structure.Add($"{sample.Expected}  →  {text}");
+        }
+    }
+
+    Console.WriteLine($"símbolos anotados {total}; agrupados certo {grouped} ({100.0 * grouped / total:F1}%); lidos certo {right} ({100.0 * right / total:F1}%)");
+    Print("LEITURA (agrupado certo, símbolo errado)", reading);
+    Print("CAIXA (maiúscula/minúscula)", letterCase);
+    Print("AGRUPAMENTO (traços do símbolo → o que o app formou)", grouping);
+    Console.WriteLine($"ESTRUTURA (todos os símbolos certos, árvore errada): {structure.Count}");
+    structure.ForEach(line => Console.WriteLine("  " + line));
+
+    static void Count(Dictionary<string, int> counts, string key) => counts[key] = counts.GetValueOrDefault(key) + 1;
+
+    static void Print(string title, Dictionary<string, int> counts)
+    {
+        Console.WriteLine($"{title}: {counts.Values.Sum()}");
+        foreach ((string key, int n) in counts.OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key, StringComparer.Ordinal))
+        {
+            Console.WriteLine($"  {n,3}×  {key}");
+        }
+    }
+
+    // Rótulos digitados na anotação: "-" é o menos; "×" é a multiplicação do app (ponto).
+    static string Label(string label) => label switch { "-" => "−", "×" => "·", "—" => "−", _ => label };
+
+    static void Collect(MathNode node, List<(string Value, HashSet<StrokeId> Strokes)> leaves)
+    {
+        switch (node)
+        {
+            case SymbolNode symbol:
+                leaves.Add((symbol.Value, [.. symbol.Strokes]));
+                break;
+            case RowNode row:
+                foreach (MathNode child in row.Children)
+                {
+                    Collect(child, leaves);
+                }
+
+                break;
+            case ScriptNode script:
+                Collect(script.Base, leaves);
+                if (script.Superscript is not null)
+                {
+                    Collect(script.Superscript, leaves);
+                }
+
+                if (script.Subscript is not null)
+                {
+                    Collect(script.Subscript, leaves);
+                }
+
+                break;
+            case FractionNode fraction:
+                Collect(fraction.Numerator, leaves);
+                Collect(fraction.Denominator, leaves);
+                if (!fraction.BarStrokes.IsEmpty)
+                {
+                    leaves.Add(("−", [.. fraction.BarStrokes]));
+                }
+
+                break;
+        }
+    }
 }
 
 // No texto esperado, "×" é a multiplicação, que no app é o ponto.
