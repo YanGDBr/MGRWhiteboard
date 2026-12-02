@@ -14,7 +14,7 @@ namespace MGR.Recognition.Layout;
 /// formas ambíguas. O "x" desenhado é sempre a variável x; a multiplicação é o ponto "·"
 /// (o "×" só aparece se a pessoa escolher essa leitura manualmente).
 /// </summary>
-public static class LayoutParser
+public static partial class LayoutParser
 {
     private const string Equilibrium = "⇌";
     private const string EqualsCombined = "=";
@@ -43,8 +43,21 @@ public static class LayoutParser
     {
         units = ExtractFractions(units);
         units = CombinePairs(units);
-        List<RowItem> items = AssignScripts(units);
-        ChooseCaseBySize(items);
+        bool chemistry = IsChemistry(units);
+        if (chemistry)
+        {
+            units = CirclesAsOxygen(units);
+        }
+
+        List<RowItem> items = AssignScripts(units, chemistry);
+        if (chemistry)
+        {
+            ApplyChemistryCase(items);
+        }
+        else
+        {
+            ChooseCaseBySize(items);
+        }
 
         var children = new List<MathNode>(items.Count);
         for (int i = 0; i < items.Count; i++)
@@ -62,11 +75,19 @@ public static class LayoutParser
     /// a linha. Uma unidade é script da base mais próxima à sua esquerda em cuja zona de expoente
     /// ou de índice ela cai; operadores podem estar num script (x⁻²), mas nunca são base.
     /// </summary>
-    private static List<RowItem> AssignScripts(List<Unit> units)
+    private static List<RowItem> AssignScripts(List<Unit> units, bool chemistry = false)
     {
         var scriptOf = new Dictionary<Unit, (Unit Base, bool Superscript)>();
         foreach (Unit unit in units)
         {
+            // Relações, setas e o ponto da multiplicação (escrito no meio da altura) nunca são índice nem expoente.
+            // Em química, só algarismos e cargas (+, −) são scripts: uma letra pequena depois de um elemento é
+            // a segunda letra dele (o "o" de "Co"), não um índice.
+            if (unit.IsNeverScript || (chemistry && !unit.IsOperatorShape && !unit.IsNumberLike))
+            {
+                continue;
+            }
+
             (Unit Base, bool Superscript, double Gap)? best = null;
             foreach (Unit candidate in units)
             {
@@ -86,6 +107,11 @@ public static class LayoutParser
                 {
                     best = (candidate, superscript.Value, gap);
                 }
+            }
+
+            if (best is null && chemistry && ChemistrySubscriptBase(unit, units) is { } element)
+            {
+                best = (element, false, 0);
             }
 
             if (best is { } found)
@@ -112,13 +138,40 @@ public static class LayoutParser
                         || Math.Abs(unit.Bounds.CenterY - script.Bounds.CenterY) <= 0.5 * script.Bounds.Height;
                     bool adjacent = unit.Bounds.Left >= script.Bounds.Left
                         && unit.Bounds.Left - script.Bounds.Right <= 0.6 * baseUnit.Bounds.Height;
-                    if (sameBand && adjacent && ScriptRelation(unit, baseUnit, checkHorizontal: false) == superscript)
+                    // Em química, o algarismo colado a um índice continua o número dele (o "2" de "H₁₂").
+                    bool chemistryDigits = chemistry && !superscript && unit.IsNumberLike && script.IsNumberLike
+                        && !units.Any(o => o != unit && o != script
+                            && o.Bounds.CenterX > script.Bounds.CenterX && o.Bounds.CenterX < unit.Bounds.CenterX);
+                    if (sameBand && adjacent && (chemistryDigits || ScriptRelation(unit, baseUnit, checkHorizontal: false) == superscript))
                     {
                         scriptOf[unit] = (baseUnit, superscript);
                         grew = true;
                         break;
                     }
                 }
+            }
+        }
+
+        // Operador (+, −) em expoente só seguido de outro símbolo do mesmo expoente (x⁻², e⁻ˣ) ou pequeno e
+        // bem alto (carga de íon: Na⁺); em índice, só entre símbolos do mesmo índice (xᵢ₊₁). Sem isso, um
+        // "+" ou "−" da própria linha, escrito um pouco acima ou abaixo, viraria script do vizinho.
+        foreach ((Unit unit, (Unit baseUnit, bool superscript)) in scriptOf.ToList())
+        {
+            if (!unit.IsOperatorShape)
+            {
+                continue;
+            }
+
+            bool Partner(Unit other, bool right) => other != unit && !other.IsOperatorShape
+                && scriptOf.TryGetValue(other, out (Unit Base, bool Superscript) s) && s.Base == baseUnit && s.Superscript == superscript
+                && (right ? other.Bounds.CenterX > unit.Bounds.CenterX : other.Bounds.CenterX < unit.Bounds.CenterX);
+            bool followed = scriptOf.Keys.Any(other => Partner(other, right: true));
+            bool preceded = scriptOf.Keys.Any(other => Partner(other, right: false));
+            bool charge = superscript && unit.Bounds.Height <= 0.5 * baseUnit.Bounds.Height
+                && unit.Bounds.Bottom < baseUnit.Bounds.CenterY;
+            if (superscript ? !(followed || charge) : !(followed && preceded))
+            {
+                scriptOf.Remove(unit);
             }
         }
 
@@ -170,6 +223,13 @@ public static class LayoutParser
             return true;
         }
 
+        // Claramente elevado (centro acima do topo da base, fundo no terço de cima): é expoente mesmo
+        // sem ser menor. Com o mouse, o "2" de "x²" sai muitas vezes do tamanho do próprio "x".
+        if (u.Height <= 1.2 * b.Height && u.CenterY < b.Top + (0.1 * b.Height) && u.Bottom < b.Top + (0.35 * b.Height))
+        {
+            return true;
+        }
+
         // Índice desce abaixo da linha de base; uma letra minúscula ao lado de um algarismo
         // (o "x" de "2x") é mais baixa, mas fica apoiada na mesma linha. Depois de uma letra, um índice
         // bem menor que ela também vale apoiado na linha (o "m" de "Vm", o "0" de "V0"); depois de um
@@ -181,6 +241,16 @@ public static class LayoutParser
         if ((thin || u.Height <= 0.75 * b.Height)
             && u.CenterY > b.Bottom - (0.3 * b.Height) && u.Top > b.CenterY - (0.15 * b.Height)
             && (descends || smallOnBaseline))
+        {
+            return false;
+        }
+
+        // Depois de uma letra, um símbolo que desce claramente abaixo da linha é índice com até 90% da
+        // altura dela (o "0" de "V₀" escrito grande). Letras com perna (y, g, p, q) descem por natureza:
+        // só contam se começarem bem abaixo do meio da base (o "y" de "Vy" é produto, não índice).
+        bool clearlyBelow = u.Bottom > b.Bottom + (0.25 * b.Height) && u.Top > b.CenterY - (0.1 * b.Height);
+        bool startsLow = !unit.HasDescender || u.Top > b.CenterY + (0.15 * b.Height);
+        if (!baseUnit.IsNumberLike && !thin && u.Height <= 0.9 * b.Height && clearlyBelow && startsLow)
         {
             return false;
         }
@@ -265,7 +335,7 @@ public static class LayoutParser
 
         if (item.Value is { } cased)
         {
-            return new SymbolNode(cased, RoleOf(cased), unit.Strokes);
+            return new SymbolNode(cased, item.Role ?? RoleOf(cased), unit.Strokes);
         }
 
         (string value, SymbolRole role) = unit.Shape switch
@@ -425,8 +495,11 @@ public static class LayoutParser
 
         public List<Unit> Subscripts { get; } = [];
 
-        /// <summary>Leitura escolhida pela análise da linha (maiúscula pelo tamanho), no lugar da do símbolo.</summary>
+        /// <summary>Leitura escolhida pela análise da linha (maiúscula pelo tamanho, elemento químico), no lugar da do símbolo.</summary>
         public string? Value { get; set; }
+
+        /// <summary>Papel escolhido pela análise da linha (elemento químico: desenhado reto).</summary>
+        public SymbolRole? Role { get; set; }
     }
 
     private sealed class Unit
@@ -478,6 +551,15 @@ public static class LayoutParser
 
         public bool CanCarryScripts => Node is null && !IsOperatorShape;
 
+        /// <summary>Letras com perna, que descem abaixo da linha por natureza.</summary>
+        public bool HasDescender => (ForcedLabel ?? Shape) is [char c] && "gjpqyβμρ".Contains(c);
+
+        /// <summary>Relações, setas e o ponto da multiplicação: ficam sempre na linha.</summary>
+        public bool IsNeverScript => (ForcedLabel ?? Shape) is { } value
+            && (value is ShapeClasses.Dot or "·" or ShapeClasses.EqualsSign or EqualsCombined or Equilibrium
+                    or ShapeClasses.ArrowRight or ShapeClasses.ArrowLeft or ShapeClasses.HarpoonRight or ShapeClasses.HarpoonLeft
+                || RoleOf(value) is SymbolRole.Relation or SymbolRole.Arrow);
+
         public bool IsNumberLike => Node is FractionNode
             || (ForcedLabel ?? Shape) is { } s && s.All(char.IsAsciiDigit);
 
@@ -515,14 +597,17 @@ public static class LayoutParser
             }
         }
 
+        /// <summary>A mesma unidade com outra leitura (o círculo de uma fórmula química vira "O").</summary>
+        public Unit WithShape(string shape) => new(Bounds, shape, ForcedLabel, Strokes, Node, Candidates);
+
+        public static Unit FromSymbol(SymbolHypothesis symbol) =>
+            new(symbol.Bounds, ShapeOf(symbol.BestShape), symbol.ForcedLabel, symbol.StrokeIds, null, symbol.Candidates);
+
         /// <summary>
         /// O modelo neural dá significados ("−", "+", "→"); o $Q dá classes de forma ("hline", "plus").
         /// As regras de estrutura usam classes de forma, então significados conhecidos são convertidos.
         /// O "×" desenhado vira a forma "x" (a variável): a multiplicação é o ponto.
         /// </summary>
-        public static Unit FromSymbol(SymbolHypothesis symbol) =>
-            new(symbol.Bounds, ShapeOf(symbol.BestShape), symbol.ForcedLabel, symbol.StrokeIds, null, symbol.Candidates);
-
         private static string? ShapeOf(string? label) =>
             label is null ? null : ShapeMeanings.ShapeOf(label) ?? label;
 

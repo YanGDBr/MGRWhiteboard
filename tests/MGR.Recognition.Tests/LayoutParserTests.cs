@@ -133,6 +133,146 @@ public sealed class LayoutParserTests
             Neural("2", 22, 8, 30, 18)));
 
     [Fact]
+    public void ClearlyRaisedDigitAsTallAsTheBaseIsAnExponent() =>
+        // "x²" de mouse: o "2" tem a altura do "x", mas está todo acima dele.
+        Assert.Equal("x^{2}", Parse(
+            Neural("x", 0, 20, 20, 40),
+            Neural("2", 22, 6, 34, 26)));
+
+    [Fact]
+    public void LargeDigitClearlyBelowALetterIsASubscript() =>
+        // "V₀": o "0" tem ~80% da altura do "V" e desce um terço abaixo da linha.
+        Assert.Equal("V_{0}=", Parse(
+            Neural("V", 0, 0, 30, 40),
+            Neural("0", 34, 22, 52, 54),
+            Neural("=", 60, 14, 80, 26)));
+
+    [Fact]
+    public void DescenderLetterAfterALetterIsAProductNotASubscript() =>
+        Assert.Equal("ay", Parse(
+            Neural("a", 0, 10, 20, 30),
+            Neural("y", 24, 12, 42, 40)));
+
+    [Fact]
+    public void CircleInAChemicalFormulaIsOxygen() =>
+        // H₂O com o "O" lido como zero (o modelo junta o, O e 0).
+        Assert.Equal("H_{2}O", Parse(
+            Neural("H", 0, 0, 24, 40),
+            Neural("2", 26, 26, 36, 48),
+            Neural("0", 40, 4, 66, 40)));
+
+    [Fact]
+    public void CircleAfterACoefficientIsOxygenAndInsideASubscriptIsZero()
+    {
+        // "2O₂": o círculo entre o coeficiente e o índice, do tamanho do "2", é o elemento.
+        Assert.Equal("H_{2}+2O_{2}", Parse(
+            Neural("H", 0, 0, 24, 40),
+            Neural("2", 26, 26, 36, 48),
+            Neural("+", 44, 10, 64, 30),
+            Neural("2", 70, 4, 90, 40),
+            Neural("0", 94, 4, 122, 40),
+            Neural("2", 125, 26, 135, 48)));
+
+        // "C₁₀": o círculo pequeno depois do "1" do índice é o zero.
+        Assert.Equal("C_{10}H", Parse(
+            Neural("C", 0, 0, 30, 40),
+            Neural("1", 32, 22, 36, 44),
+            Neural("0", 39, 22, 50, 44),
+            Neural("H", 55, 0, 85, 40)));
+    }
+
+    [Fact]
+    public void DigitAfterAnElementIsASubscriptEvenWhenWrittenLarge()
+    {
+        // Fe₂O₃ com o "2" quase do tamanho do "F", apoiado na linha.
+        Assert.Equal("Fe_{2}O_{3}", Parse(
+            Neural("F", 0, 0, 25, 40),
+            Neural("e", 28, 18, 45, 40),
+            Neural("2", 48, 16, 62, 44),
+            Neural("0", 66, 2, 94, 40),
+            Neural("3", 97, 18, 110, 44)));
+
+        // O coeficiente antes da letra continua na linha.
+        Assert.Equal("2H_{2}O", Parse(
+            Neural("2", 0, 0, 20, 40),
+            Neural("H", 25, 0, 55, 40),
+            Neural("2", 58, 20, 70, 45),
+            Neural("0", 74, 5, 100, 40)));
+    }
+
+    [Fact]
+    public void NumberAfterAnElementStaysTogetherInTheSubscript() =>
+        Assert.Equal("C_{6}H_{12}O_{6}", Parse(
+            Neural("C", 0, 0, 30, 40),
+            Neural("6", 32, 22, 44, 42),
+            Neural("H", 48, 0, 78, 40),
+            Neural("1", 80, 15, 86, 42),
+            Neural("2", 89, 15, 104, 42),
+            Neural("0", 108, 2, 136, 40),
+            Neural("6", 138, 22, 150, 42)));
+
+    [Fact]
+    public void UppercaseReadingIsNotTheSecondLetterOfAnElement() =>
+        // "NH₃": o "H" alto, lido como maiúsculo, não forma "Nh" com o "N".
+        Assert.Equal("NH_{3}", Parse(
+            Neural("N", 0, 0, 30, 40),
+            Neural("H", 33, 0, 63, 40),
+            Neural("3", 66, 20, 80, 45)));
+
+    [Fact]
+    public void ChemicalLettersSplitIntoElementsWithTheRightCase()
+    {
+        // "NaCl": o "c" (o modelo junta c e C) começa um elemento e o "1" é o "l" de "Cl".
+        Assert.Equal("NaCl", Parse(
+            Neural("N", 0, 0, 24, 40),
+            Neural("a", 28, 18, 44, 40),
+            Neural("c", 48, 2, 70, 40),
+            Neural("1", 74, 0, 78, 40)));
+
+        // "CO₂": duas letras da mesma altura são dois elementos.
+        Assert.Equal("CO_{2}", Parse(
+            Neural("c", 0, 2, 24, 40),
+            Neural("0", 28, 2, 54, 40),
+            Neural("2", 56, 26, 66, 48)));
+
+        // "Co": o "o" bem menor (menos da metade) é a segunda letra do cobalto.
+        Assert.Equal("Co", Parse(
+            Neural("c", 0, 0, 24, 40),
+            Neural("0", 28, 26, 42, 40)));
+
+        // "CaCO₃": o círculo com 60% da altura do "C" ainda é o oxigênio, e o "3" afastado é índice.
+        Assert.Equal("CaCO_{3}", Parse(
+            Neural("c", 0, 0, 30, 40),
+            Neural("a", 32, 22, 48, 40),
+            Neural("c", 52, 0, 76, 40),
+            Neural("0", 82, 8, 106, 32),
+            Neural("3", 132, 4, 146, 42)));
+    }
+
+    [Fact]
+    public void ChemicalElementsAreDrawnUpright()
+    {
+        MathNode root = LayoutParser.Parse([Neural("H", 0, 0, 24, 40), Neural("2", 26, 26, 36, 48), Neural("0", 40, 4, 66, 40)]);
+        static IEnumerable<SymbolNode> Leaves(MathNode node) => node switch
+        {
+            SymbolNode s => [s],
+            RowNode r => r.Children.SelectMany(Leaves),
+            ScriptNode sc => Leaves(sc.Base).Concat(sc.Subscript is null ? [] : Leaves(sc.Subscript)),
+            _ => [],
+        };
+
+        Assert.All(Leaves(root).Where(s => char.IsLetter(s.Value[0])), s => Assert.Equal(SymbolRole.Other, s.Role));
+    }
+
+    [Fact]
+    public void PhysicsFormulaIsNotTreatedAsChemistry() =>
+        Assert.Equal("v=s_{0}", Parse(
+            Neural("v", 0, 20, 20, 40),
+            Neural("=", 26, 24, 40, 36),
+            Neural("s", 46, 20, 64, 40),
+            Neural("0", 66, 32, 76, 48)));
+
+    [Fact]
     public void LetterAloneStaysLowercase() =>
         Assert.Equal("v=3", Parse(
             Neural("v", 0, 20, 20, 40),
