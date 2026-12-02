@@ -88,6 +88,36 @@ public sealed class StrokeGrouperTests
         Assert.Equal(2, result.Count);
     }
 
+    [Fact]
+    public void StrokeTouchingABarIsNotJoinedIntoAHarpoon()
+    {
+        // Um "1" encostado na ponta da barra: juntos, o modelo vê uma meia-seta (92%).
+        Stroke stem = Dense(20, 0, 20, 40, 0);
+        Stroke bar = Dense(20, 40, 60, 40, 500);
+        var classifier = new ByStrokeCount(
+            single: [new ShapeCandidate("1", 0.03, false, 0.97), new ShapeCandidate("7", 3, false, 0.03)],
+            pair: [new ShapeCandidate("⇀", 0.08, false, 0.92), new ShapeCandidate("+", 2.5, false, 0.08)]);
+
+        IReadOnlyList<SymbolHypothesis> result = new StrokeGrouper(classifier).Group([stem, bar], []);
+
+        Assert.Equal(2, result.Count);
+    }
+
+    [Fact]
+    public void TwoDashesTouchingEndToEndStaySeparate()
+    {
+        // O traço do "=" encostado na ponta da barra de fração: juntos parecem um "−" mais comprido.
+        Stroke dash = Dense(0, 20, 20, 20, 0);
+        Stroke bar = Dense(20, 21, 70, 21, 500);
+        var classifier = new ByStrokeCount(
+            single: [new ShapeCandidate("−", 0.01, false, 0.99)],
+            pair: [new ShapeCandidate("−", 0.03, false, 0.97)]);
+
+        IReadOnlyList<SymbolHypothesis> result = new StrokeGrouper(classifier).Group([dash, bar], []);
+
+        Assert.Equal(2, result.Count);
+    }
+
     private static Stroke Dense(double x1, double y1, double x2, double y2, long time) =>
         Stroke.Create([.. Enumerable.Range(0, 21).Select(i => new InkPoint(x1 + ((x2 - x1) * i / 20), y1 + ((y2 - y1) * i / 20), time + i))], StrokeKind.Formula);
 

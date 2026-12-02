@@ -69,6 +69,13 @@ public sealed record RecognitionOptions
     public double NeuralCrossingBonus { get; init; } = 1.5;
 
     /// <summary>
+    /// Com o modelo neural: custo extra (em −log p) para um grupo de vários traços lido como símbolo que
+    /// se desenha num traço só: "−" (99% das amostras do HWRT) e as meias-setas do ⇌. Vários traços lidos
+    /// assim quase sempre são traços vizinhos encostados na barra de fração.
+    /// </summary>
+    public double NeuralSingleStrokePenalty { get; init; } = 1.0;
+
+    /// <summary>
     /// Razão mínima entre a distância do segundo candidato e a do primeiro. Abaixo dela, as duas
     /// leituras são parecidas demais e o símbolo fica em dúvida.
     /// </summary>

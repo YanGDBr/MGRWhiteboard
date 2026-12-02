@@ -28,19 +28,15 @@ public static partial class LayoutParser
     private static bool IsAsciiLetterLike(string? value) => value is [char c] && (char.IsAsciiLetter(c) || c is '0' or '1');
 
     /// <summary>
-    /// Linha de fórmula química: sem "=" nem "·" (que indicam física ou álgebra) e com seta de reação, ou
-    /// com letra seguida de algarismo menor e mais baixo (índice), ou com letras seguidas que formam elementos.
+    /// Linha de fórmula química: sem "=" nem "·" (que indicam física ou álgebra), com letra seguida de
+    /// algarismo menor e mais baixo (índice) ou com letras seguidas que formam elementos. Só a seta não
+    /// basta: "x → 0" é um limite.
     /// </summary>
     private static bool IsChemistry(List<Unit> units)
     {
         if (units.Any(u => ValueOf(u) is "=" or "·" or ShapeClasses.EqualsSign or EqualsCombined or ShapeClasses.Dot))
         {
             return false;
-        }
-
-        if (units.Any(u => ValueOf(u) is "→" or "←" or "⇌" or ShapeClasses.ArrowRight or ShapeClasses.ArrowLeft or Equilibrium))
-        {
-            return true;
         }
 
         // Elemento com índice numérico, e pelo menos dois elementos possíveis na linha (H₂O, CO₂). Um só

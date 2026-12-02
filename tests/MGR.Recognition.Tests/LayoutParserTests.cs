@@ -220,6 +220,29 @@ public sealed class LayoutParserTests
             Neural("3", 66, 20, 80, 45)));
 
     [Fact]
+    public void RaisedSignIsAChargeOnlyInChemistry()
+    {
+        Assert.Equal("Na^{+}", Parse(
+            Neural("N", 0, 0, 24, 40),
+            Neural("a", 28, 18, 44, 40),
+            Neural("+", 47, 0, 57, 10)));
+
+        // Fora da química, um "−" escrito um pouco alto continua na linha.
+        Assert.Equal("3x−7", Parse(
+            Neural("3", 0, 0, 20, 40),
+            Neural("x", 24, 18, 44, 40),
+            Neural("−", 48, 14, 58, 16),
+            Neural("7", 62, 0, 82, 40)));
+    }
+
+    [Fact]
+    public void LimitArrowIsNotChemistry() =>
+        Assert.Equal("x→0", Parse(
+            Neural("x", 0, 15, 20, 40),
+            Neural("→", 25, 20, 50, 30),
+            Neural("0", 55, 10, 75, 40)));
+
+    [Fact]
     public void ChemicalLettersSplitIntoElementsWithTheRightCase()
     {
         // "NaCl": o "c" (o modelo junta c e C) começa um elemento e o "1" é o "l" de "Cl".
@@ -282,6 +305,64 @@ public sealed class LayoutParserTests
     private static string Parse(params SymbolHypothesis[] symbols) => MathText.Format(LayoutParser.Parse(symbols));
 
     // Símbolo lido pelo modelo neural (rótulo = significado, com probabilidade).
+    [Fact]
+    public void EqualsWithAShortOrShiftedLineIsCombined()
+    {
+        // Um traço bem mais curto que o outro.
+        Assert.Equal("x=3", Parse(
+            Neural("x", 0, 10, 20, 40),
+            Neural("−", 30, 18, 60, 20),
+            Neural("−", 38, 28, 50, 30),
+            Neural("3", 66, 5, 86, 40)));
+
+        // Traços deslocados: só metade do menor fica sobre o outro.
+        Assert.Equal("x=3", Parse(
+            Neural("x", 0, 10, 20, 40),
+            Neural("−", 32, 18, 57, 20),
+            Neural("−", 22, 28, 42, 30),
+            Neural("3", 66, 5, 86, 40)));
+    }
+
+    [Fact]
+    public void LessThanOverALineIsLessOrEqual() =>
+        Assert.Equal("x≤2", Parse(
+            Neural("x", 0, 10, 20, 40),
+            Neural("<", 30, 5, 50, 25),
+            Neural("−", 28, 32, 52, 34),
+            Neural("2", 60, 0, 80, 40)));
+
+    [Fact]
+    public void ArrowWithADetachedHeadIsCombined()
+    {
+        Assert.Equal("a→b", Parse(
+            Neural("a", 0, 15, 20, 40),
+            Neural("−", 30, 26, 60, 28),
+            Neural(">", 66, 16, 80, 38),
+            Neural("b", 90, 0, 110, 40)));
+
+        Assert.Equal("a←b", Parse(
+            Neural("a", 0, 15, 20, 40),
+            Neural("<", 28, 16, 42, 38),
+            Neural("−", 46, 26, 76, 28),
+            Neural("b", 90, 0, 110, 40)));
+    }
+
+    [Fact]
+    public void DotRightAboveAStemIsTheLetterI()
+    {
+        Assert.Equal("2i", Parse(
+            Neural("2", 0, 0, 20, 40),
+            Sym(ShapeClasses.Dot, 33, 2, 36, 5),
+            Neural("1", 33, 12, 36, 40)));
+
+        // O ponto da multiplicação, no meio da altura, continua sendo o ponto.
+        Assert.Equal("U·i", Parse(
+            Neural("U", 0, 0, 24, 40),
+            Sym(ShapeClasses.Dot, 30, 20, 33, 23),
+            Sym(ShapeClasses.Dot, 40, 4, 43, 7),
+            Neural("1", 40, 14, 43, 40)));
+    }
+
     private static SymbolHypothesis Neural(string label, double left, double top, double right, double bottom) =>
         new([Stroke(left, top, right, bottom)], [new ShapeCandidate(label, 0.01, false, 0.99)]);
 

@@ -9,7 +9,7 @@ namespace MGR.Recognition.Layout;
 
 /// <summary>
 /// Monta a árvore da expressão a partir dos símbolos e de suas posições, nesta ordem:
-/// frações (barras com escrita acima e abaixo), símbolos de dois traços separados (⇌ e "="),
+/// frações (barras com escrita acima e abaixo), símbolos de dois traços separados (⇌, "=", "≤", setas, "i"),
 /// expoentes e índices (pela geometria, antes de ordenar a linha) e, por fim, o significado de
 /// formas ambíguas. O "x" desenhado é sempre a variável x; a multiplicação é o ponto "·"
 /// (o "×" só aparece se a pessoa escolher essa leitura manualmente).
@@ -153,7 +153,7 @@ public static partial class LayoutParser
         }
 
         // Operador (+, −) em expoente só seguido de outro símbolo do mesmo expoente (x⁻², e⁻ˣ) ou pequeno e
-        // bem alto (carga de íon: Na⁺); em índice, só entre símbolos do mesmo índice (xᵢ₊₁). Sem isso, um
+        // bem alto numa fórmula química (carga de íon: Na⁺); em índice, só entre símbolos do mesmo índice (xᵢ₊₁). Sem isso, um
         // "+" ou "−" da própria linha, escrito um pouco acima ou abaixo, viraria script do vizinho.
         foreach ((Unit unit, (Unit baseUnit, bool superscript)) in scriptOf.ToList())
         {
@@ -167,7 +167,7 @@ public static partial class LayoutParser
                 && (right ? other.Bounds.CenterX > unit.Bounds.CenterX : other.Bounds.CenterX < unit.Bounds.CenterX);
             bool followed = scriptOf.Keys.Any(other => Partner(other, right: true));
             bool preceded = scriptOf.Keys.Any(other => Partner(other, right: false));
-            bool charge = superscript && unit.Bounds.Height <= 0.5 * baseUnit.Bounds.Height
+            bool charge = chemistry && superscript && unit.Bounds.Height <= 0.5 * baseUnit.Bounds.Height
                 && unit.Bounds.Bottom < baseUnit.Bounds.CenterY;
             if (superscript ? !(followed || charge) : !(followed && preceded))
             {
@@ -408,8 +408,11 @@ public static partial class LayoutParser
     }
 
     /// <summary>
-    /// Junta pares de símbolos que formam um só: meia-seta para a direita sobre meia-seta para a
-    /// esquerda (ou seta sobre seta oposta) vira ⇌; dois traços horizontais empilhados viram "=".
+    /// Junta pares de símbolos desenhados em traços separados, que com o mouse muitas vezes nem se
+    /// encostam: meia-seta para a direita sobre meia-seta para a esquerda (ou seta sobre seta oposta)
+    /// vira ⇌; dois traços horizontais empilhados viram "="; "&lt;" ou "&gt;" sobre um traço vira "≤" ou "≥";
+    /// traço seguido de "&gt;" (ou "&lt;" seguido de traço) na mesma altura vira seta; ponto logo acima de
+    /// uma haste vira "i". Roda depois das frações, então a barra de fração já não entra nessas contas.
     /// </summary>
     private static List<Unit> CombinePairs(List<Unit> units)
     {
@@ -427,17 +430,17 @@ public static partial class LayoutParser
                         continue;
                     }
 
-                    Unit top = result[i];
-                    Unit bottom = result[j];
-                    string? combined = CombinationOf(top, bottom, result);
+                    Unit first = result[i];
+                    Unit second = result[j];
+                    string? combined = CombinationOf(first, second, result);
                     if (combined is null)
                     {
                         continue;
                     }
 
-                    result.Remove(top);
-                    result.Remove(bottom);
-                    result.Add(Unit.Combine(top, bottom, combined));
+                    result.Remove(first);
+                    result.Remove(second);
+                    result.Add(Unit.Combine(first, second, combined));
                     changed = true;
                 }
             }
@@ -446,37 +449,102 @@ public static partial class LayoutParser
         return result;
     }
 
-    private static string? CombinationOf(Unit top, Unit bottom, List<Unit> all)
+    /// <summary>O símbolo formado por <paramref name="first"/> (em cima ou à esquerda) e <paramref name="second"/>, se houver.</summary>
+    private static string? CombinationOf(Unit first, Unit second, List<Unit> all)
     {
-        if (top.ForcedLabel is not null || bottom.ForcedLabel is not null || top.Bounds.CenterY >= bottom.Bounds.CenterY)
+        if (first.ForcedLabel is not null || second.ForcedLabel is not null || first.Node is not null || second.Node is not null)
         {
             return null;
         }
 
+        return StackedCombination(first, second, all) ?? ArrowCombination(first, second, all) ?? DottedStem(first, second);
+    }
+
+    private static string? StackedCombination(Unit top, Unit bottom, List<Unit> all)
+    {
         Bounds a = top.Bounds;
         Bounds b = bottom.Bounds;
+        if (a.CenterY >= b.CenterY)
+        {
+            return null;
+        }
+
         double width = Math.Max(a.Width, b.Width);
+        bool nothingBetween = !all.Any(u => u != top && u != bottom && u.Bounds.CenterY > a.CenterY && u.Bounds.CenterY < b.CenterY
+            && u.Bounds.HorizontalOverlapRatio(a) > 0 && u.Bounds.HorizontalOverlapRatio(b) > 0);
         bool stacked = a.HorizontalOverlapRatio(b) >= 0.6
             && Math.Min(a.Width, b.Width) >= 0.6 * width
             && b.CenterY - a.CenterY <= 1.5 * width;
-        if (!stacked)
-        {
-            return null;
-        }
 
-        bool equilibrium =
-            (top.Shape is ShapeClasses.HarpoonRight or ShapeClasses.ArrowRight)
+        bool equilibrium = stacked
+            && (top.Shape is ShapeClasses.HarpoonRight or ShapeClasses.ArrowRight)
             && (bottom.Shape is ShapeClasses.HarpoonLeft or ShapeClasses.ArrowLeft);
         if (equilibrium)
         {
             return Equilibrium;
         }
 
-        bool equals = top.Shape == ShapeClasses.HorizontalLine && bottom.Shape == ShapeClasses.HorizontalLine
+        // "=": com o mouse, um dos traços sai bem mais curto ou deslocado. Basta metade do traço menor
+        // ficar sobre o outro, com pelo menos 30% do comprimento dele, sem nada entre os dois.
+        bool loose = a.HorizontalOverlapRatio(b) >= 0.5
+            && Math.Min(a.Width, b.Width) >= 0.3 * width
             && b.CenterY - a.CenterY <= 1.5 * width
-            && !all.Any(u => u != top && u != bottom && u.Bounds.CenterY > a.CenterY && u.Bounds.CenterY < b.CenterY
-                && u.Bounds.HorizontalOverlapRatio(a) > 0);
-        return equals ? EqualsCombined : null;
+            && nothingBetween;
+        if (loose && top.IsDash && bottom.IsDash)
+        {
+            return EqualsCombined;
+        }
+
+        // "≤" e "≥": o traço de baixo é tão largo quanto o sinal, pelo menos metade dele.
+        if (loose && bottom.IsDash && b.Width >= 0.5 * a.Width && top.Shape is "<" or ">")
+        {
+            return top.Shape == "<" ? "≤" : "≥";
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Seta de dois traços cuja ponta não encosta na haste: "−" seguido de "&gt;" (→) ou "&lt;" seguido de "−" (←),
+    /// com a ponta na altura da haste e nada entre os dois. "−&gt;" não aparece em matemática de outro jeito.
+    /// </summary>
+    private static string? ArrowCombination(Unit left, Unit right, List<Unit> all)
+    {
+        (Unit shaft, Unit head, string arrow) = (left.Shape, right.Shape) switch
+        {
+            (ShapeClasses.HorizontalLine, ">") => (left, right, ShapeClasses.ArrowRight),
+            ("<", ShapeClasses.HorizontalLine) => (right, left, ShapeClasses.ArrowLeft),
+            _ => (left, left, ""),
+        };
+        if (arrow.Length == 0 || left.Bounds.CenterX >= right.Bounds.CenterX)
+        {
+            return null;
+        }
+
+        Bounds s = shaft.Bounds;
+        Bounds h = head.Bounds;
+        double gap = right.Bounds.Left - left.Bounds.Right;
+        bool level = Math.Abs(h.CenterY - s.CenterY) <= 0.3 * h.Height;
+        bool close = gap <= Math.Max(h.Width, 0.5 * h.Height);
+        bool flatShaft = s.Height <= 0.5 * h.Height;
+        bool nothingBetween = !all.Any(u => u != left && u != right
+            && u.Bounds.CenterX > left.Bounds.Right && u.Bounds.CenterX < right.Bounds.Left);
+        return level && close && flatShaft && nothingBetween ? arrow : null;
+    }
+
+    /// <summary>Ponto logo acima de uma haste ("1", que o modelo junta com l, I e |): é o "i".</summary>
+    private static string? DottedStem(Unit dot, Unit stem)
+    {
+        if (dot.Shape != ShapeClasses.Dot || stem.Shape != "1")
+        {
+            return null;
+        }
+
+        Bounds d = dot.Bounds;
+        Bounds t = stem.Bounds;
+        bool above = d.Bottom <= t.Top + (0.1 * t.Height) && t.Top - d.Bottom <= t.Height;
+        bool aligned = Math.Abs(d.CenterX - t.CenterX) <= 0.35 * t.Height;
+        return above && aligned ? "i" : null;
     }
 
     private static double TypicalHeight(List<Unit> units)
@@ -550,6 +618,13 @@ public static partial class LayoutParser
                 || RoleOf(Shape) is SymbolRole.Operator or SymbolRole.Relation or SymbolRole.Arrow);
 
         public bool CanCarryScripts => Node is null && !IsOperatorShape;
+
+        /// <summary>
+        /// Traço reto horizontal: lido como "−", ou como ponto mas achatado (um traço curto do "=" que o
+        /// modelo leu como "·").
+        /// </summary>
+        public bool IsDash => Node is null && (Shape == ShapeClasses.HorizontalLine
+            || (Shape == ShapeClasses.Dot && Strokes.Length == 1 && Bounds.Width >= 2 * Bounds.Height && Bounds.Width > 0));
 
         /// <summary>Letras com perna, que descem abaixo da linha por natureza.</summary>
         public bool HasDescender => (ForcedLabel ?? Shape) is [char c] && "gjpqyβμρ".Contains(c);
