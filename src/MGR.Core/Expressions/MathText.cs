@@ -8,18 +8,39 @@ namespace MGR.Core.Expressions;
 /// </summary>
 public static class MathText
 {
+    /// <summary>Marca provisória do fim do nome de uma função; vira espaço ou some no texto final.</summary>
+    private const char FunctionEnd = '\u0001';
+
     public static string Format(MathNode node)
     {
         ArgumentNullException.ThrowIfNull(node);
         var builder = new StringBuilder();
         Append(builder, node);
-        return builder.ToString();
+
+        // Depois do nome de uma função vai um espaço só quando vem uma letra (\sin x, mas \sin(x) e \log_{2}).
+        var text = new StringBuilder(builder.Length);
+        for (int i = 0; i < builder.Length; i++)
+        {
+            if (builder[i] != FunctionEnd)
+            {
+                text.Append(builder[i]);
+            }
+            else if (i + 1 < builder.Length && char.IsAsciiLetter(builder[i + 1]))
+            {
+                text.Append(' ');
+            }
+        }
+
+        return text.ToString();
     }
 
     private static void Append(StringBuilder builder, MathNode node)
     {
         switch (node)
         {
+            case SymbolNode { Role: SymbolRole.Function } function:
+                builder.Append('\\').Append(function.Value).Append(FunctionEnd);
+                break;
             case SymbolNode symbol:
                 builder.Append(symbol.Value);
                 break;

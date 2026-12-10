@@ -267,8 +267,22 @@ public static class MathTextParser
             }
 
             string command = text[start..position];
-            return command is @"\frac" or @"\sqrt" ? command : CommandSymbol(command)
+            return command is @"\frac" or @"\sqrt" ? command : CommandSymbol(command) ?? MathFunctions.MeaningOf(command[1..])
                 ?? throw Error(start, $"Comando desconhecido '{command}'");
+        }
+
+        // Nome de função digitado sem a barra (sen x, cos(2t), log_2 8, mgcosθ): a grafia mais longa que
+        // começa aqui. Só minúsculas: símbolos químicos (Co, Cs, Sn) começam com maiúscula.
+        if (char.IsAsciiLetterLower(text[position]))
+        {
+            foreach (string spelling in MathFunctions.Spellings)
+            {
+                if (text.AsSpan(position).StartsWith(spelling, StringComparison.Ordinal))
+                {
+                    position += spelling.Length;
+                    return MathFunctions.MeaningOf(spelling)!;
+                }
+            }
         }
 
         // Atalho de teclado para a raiz: sqrt(x), sqrt{x} e sqrt[3](x).

@@ -25,6 +25,25 @@ public static partial class LayoutParser
 
     private static string? ValueOf(Unit unit) => unit.ForcedLabel ?? unit.Shape;
 
+    /// <summary>Alguma grafia de função começa dentro das letras de <paramref name="start"/> a <paramref name="end"/> e tem algo depois que não é operador.</summary>
+    private static bool SpellsFunctionWithArgument(List<Unit> ordered, int start, int end)
+    {
+        for (int k = start; k < end; k++)
+        {
+            foreach (string spelling in HandwrittenFunctions)
+            {
+                int after = k + spelling.Length;
+                if (after <= end && after < ordered.Count && !ordered[after].IsOperatorShape
+                    && Enumerable.Range(0, spelling.Length).All(n => ValueOf(ordered[k + n]) is [char c] && FunctionLetter(c) == spelling[n]))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     private static bool IsAsciiLetterLike(string? value) => value is [char c] && (char.IsAsciiLetter(c) || c is '0' or '1');
 
     /// <summary>
@@ -61,6 +80,13 @@ public static partial class LayoutParser
             while (j < ordered.Count && IsAsciiLetterLike(ValueOf(ordered[j])))
             {
                 j++;
+            }
+
+            // Nome de função com argumento depois não é fórmula: "mg cos θ" não é MgCOS, "sen x" não é SeN.
+            if (SpellsFunctionWithArgument(ordered, i, j))
+            {
+                i = j;
+                continue;
             }
 
             // Só com uma divisão sem conflito de tamanho: "V" seguido de um "0" pequeno é V₀, não "VO".

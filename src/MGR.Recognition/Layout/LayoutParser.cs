@@ -69,6 +69,11 @@ public static partial class LayoutParser
             children.Add(BuildItem(items[i], previous, next));
         }
 
+        if (!chemistry)
+        {
+            children = MergeFunctionNames(children);
+        }
+
         return children.Count == 1 ? children[0] : new RowNode([.. children]);
     }
 
@@ -363,6 +368,81 @@ public static partial class LayoutParser
 
     /// <summary>Papel do símbolo: a mesma regra da entrada digitada (<see cref="SymbolRoles"/>).</summary>
     internal static SymbolRole RoleOf(string label) => SymbolRoles.Of(label);
+
+    /// <summary>
+    /// Letras seguidas que formam o nome de uma função (sen, cos, tg, cotg, sec, cossec, log, ln, e as grafias
+    /// em inglês) viram um símbolo só, em pé. Só com um argumento depois: "10 g" no fim de uma conta não é
+    /// "log". O "o" e o "l" chegam do modelo como "0" e "1" (ele não os separa sem contexto). Expoente ou
+    /// índice na última letra passam para a função (sen²x, log₂8).
+    /// </summary>
+    /// <summary>
+    /// Grafias de função reconhecidas na escrita, da mais longa para a mais curta. Só as brasileiras (e as
+    /// iguais em inglês): sin, tan, cot e csc ficam para a digitação, porque "csc" apareceria em CsCl.
+    /// </summary>
+    private static readonly string[] HandwrittenFunctions = ["cossec", "cosec", "cotg", "sen", "cos", "sec", "log", "tg", "ln"];
+
+    /// <summary>Letra que um símbolo lido pode ser num nome de função ("0" é o "o", "1" é o "l").</summary>
+    private static char FunctionLetter(char c) => c switch
+    {
+        '0' => 'o',
+        '1' => 'l',
+        _ => char.ToLowerInvariant(c),
+    };
+
+    private static List<MathNode> MergeFunctionNames(List<MathNode> children)
+    {
+        var result = new List<MathNode>(children.Count);
+        int i = 0;
+        while (i < children.Count)
+        {
+            if (FunctionAt(children, i) is (string meaning, int length))
+            {
+                SymbolNode[] letters = [.. children.Skip(i).Take(length).Select(c => c as SymbolNode ?? (SymbolNode)((ScriptNode)c).Base)];
+                var name = new SymbolNode(meaning, SymbolRole.Function, [.. letters.SelectMany(l => l.Strokes)]);
+                result.Add(children[i + length - 1] is ScriptNode scripts ? scripts with { Base = name } : name);
+                i += length;
+            }
+            else
+            {
+                result.Add(children[i++]);
+            }
+        }
+
+        return result;
+    }
+
+    private static (string Meaning, int Length)? FunctionAt(List<MathNode> children, int start)
+    {
+        foreach (string spelling in HandwrittenFunctions)
+        {
+            int end = start + spelling.Length;
+            if (end >= children.Count || !IsArgument(children[end]))
+            {
+                continue;
+            }
+
+            bool matches = true;
+            for (int k = 0; k < spelling.Length && matches; k++)
+            {
+                MathNode child = children[start + k];
+                SymbolNode? letter = child as SymbolNode
+                    ?? (k == spelling.Length - 1 && child is ScriptNode { Base: SymbolNode scripted } ? scripted : null);
+                matches = letter is { Role: SymbolRole.Identifier or SymbolRole.Digit, Value: [char c] } && FunctionLetter(c) == spelling[k];
+            }
+
+            if (matches)
+            {
+                return (MathFunctions.MeaningOf(spelling)!, spelling.Length);
+            }
+        }
+
+        return null;
+
+        static bool IsArgument(MathNode node) => node is not SymbolNode
+        {
+            Role: SymbolRole.Operator or SymbolRole.Relation or SymbolRole.Arrow,
+        } and not SymbolNode { Value: ")" or "]" };
+    }
 
     /// <summary>
     /// Raiz: o "√" com escrita sob o traço de cima vira raiz. O radicando é o que fica à direita da ponta de

@@ -363,6 +363,56 @@ public sealed class LayoutParserTests
             Neural("1", 40, 14, 43, 40)));
     }
 
+    [Fact]
+    public void LettersSpellingAFunctionBecomeItsName()
+    {
+        // "sen x": s, e, n e o argumento.
+        Assert.Equal(@"\sin x", Parse(
+            Neural("s", 0, 20, 14, 40), Neural("e", 18, 20, 32, 40), Neural("n", 36, 20, 50, 40), Neural("x", 60, 20, 76, 40)));
+
+        // "cos θ": o "o" chega como "0".
+        Assert.Equal(@"\cosθ", Parse(
+            Neural("c", 0, 20, 14, 40), Neural("0", 18, 20, 32, 40), Neural("s", 36, 20, 50, 40), Neural("θ", 60, 2, 76, 40)));
+
+        // "P = mg cos θ": não é a fórmula química MgCOS.
+        Assert.Equal(@"P=mg\cosθ", Parse(
+            Neural("P", 0, 4, 20, 40), Neural("=", 26, 24, 40, 36), Neural("m", 46, 20, 66, 40), Neural("g", 70, 20, 84, 50),
+            Neural("c", 92, 20, 106, 40), Neural("0", 110, 20, 124, 40), Neural("s", 128, 20, 142, 40), Neural("θ", 152, 2, 168, 40)));
+
+        // "2 tg x" e "ln 2" (o "l" chega como "1").
+        Assert.Equal(@"2\tan x", Parse(
+            Neural("2", 0, 0, 20, 40), Neural("t", 26, 4, 38, 40), Neural("g", 42, 20, 56, 50), Neural("x", 64, 20, 80, 40)));
+        Assert.Equal(@"\ln2", Parse(
+            Neural("1", 0, 0, 4, 40), Neural("n", 8, 20, 22, 40), Neural("2", 30, 0, 50, 40)));
+    }
+
+    [Fact]
+    public void ScriptsOnTheLastLetterGoToTheFunction()
+    {
+        // sen²x: o "2" pequeno no alto do "n".
+        Assert.Equal(@"\sin^{2}x", Parse(
+            Neural("s", 0, 20, 14, 40), Neural("e", 18, 20, 32, 40), Neural("n", 36, 20, 50, 40),
+            Neural("2", 53, 6, 61, 18), Neural("x", 68, 20, 84, 40)));
+    }
+
+    [Fact]
+    public void LettersWithoutAnArgumentStayLetters()
+    {
+        // "m = 10g": sem nada depois, não é log.
+        Assert.Equal("m=10g", Parse(
+            Neural("m", 0, 20, 20, 40), Neural("=", 26, 24, 40, 36),
+            Neural("1", 46, 0, 50, 40), Neural("0", 56, 0, 74, 40), Neural("g", 80, 20, 94, 50)));
+
+        // Fórmulas químicas continuam: CsCl (as grafias em inglês, como csc, ficam só para a digitação).
+        Assert.Equal("CsCl", Parse(
+            Neural("C", 0, 0, 20, 40), Neural("s", 24, 20, 36, 40), Neural("C", 40, 0, 60, 40), Neural("1", 64, 0, 68, 40)));
+
+        // "cos" seguido de "=" também não.
+        Assert.Equal("c0s=1", Parse(
+            Neural("c", 0, 20, 14, 40), Neural("0", 18, 20, 32, 40), Neural("s", 36, 20, 50, 40),
+            Neural("=", 56, 24, 70, 36), Neural("1", 76, 0, 80, 40)));
+    }
+
     private static SymbolHypothesis Neural(string label, double left, double top, double right, double bottom) =>
         new([Stroke(left, top, right, bottom)], [new ShapeCandidate(label, 0.01, false, 0.99)]);
 

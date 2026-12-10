@@ -25,6 +25,15 @@ public static class ReadableText
     {
         switch (node)
         {
+            case SymbolNode { Role: SymbolRole.Function } function:
+                text.Append(MathFunctions.DisplayName(function.Value)).Append(' ');
+                break;
+            case ScriptNode { Base: SymbolNode { Role: SymbolRole.Function } function } script:
+                text.Append(MathFunctions.DisplayName(function.Value));
+                AppendScript(text, script.Subscript, Subscripts, "_");
+                AppendScript(text, script.Superscript, Superscripts, "^");
+                text.Append(' ');
+                break;
             case SymbolNode { Role: SymbolRole.Operator or SymbolRole.Relation or SymbolRole.Arrow } op:
                 text.Append(' ').Append(op.Value).Append(' ');
                 break;

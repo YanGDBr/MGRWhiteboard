@@ -13,6 +13,9 @@ public enum SymbolRole
     Relation,
     Arrow,
     Other,
+
+    /// <summary>Função com nome (sen, cos, log...): o valor é o significado, ver <see cref="MathFunctions"/>.</summary>
+    Function,
 }
 
 /// <summary>

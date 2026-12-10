@@ -157,6 +157,40 @@ public sealed class MathLayoutEngineTests
         Assert.True(Assert.Single(hundredth.Paths).Left > sign.Left, "um índice largo empurra o sinal");
     }
 
+    [Fact]
+    public void FunctionNamesAreUprightInBrazilianSpellingWithRoomBeforeTheArgument()
+    {
+        // sen²x + tg x: o expoente fica colado ao nome, e o argumento vem depois de um espaço.
+        var row = new RowNode(
+        [
+            new ScriptNode(Symbol("sin", SymbolRole.Function), Symbol("2", SymbolRole.Digit), null),
+            Symbol("x", SymbolRole.Identifier),
+            Symbol("+", SymbolRole.Operator),
+            Symbol("tan", SymbolRole.Function),
+            Symbol("x", SymbolRole.Identifier),
+        ]);
+
+        MathLayout layout = new MathLayoutEngine(new FixedMeasurer(), LetterStyle.Italic).Layout(row, 20);
+
+        PlacedGlyph sen = layout.Glyphs.Single(g => g.Text == "sen");
+        PlacedGlyph two = layout.Glyphs.Single(g => g.Text == "2");
+        PlacedGlyph tg = layout.Glyphs.Single(g => g.Text == "tg");
+        PlacedGlyph[] xs = [.. layout.Glyphs.Where(g => g.Text == "x").OrderBy(g => g.X)];
+        Assert.Equal(GlyphStyle.Upright, sen.Style);
+        Assert.Equal(GlyphStyle.Upright, tg.Style);
+        Assert.Equal(GlyphStyle.Italic, xs[0].Style);
+        Assert.True(two.X - (sen.X + sen.Metrics.Width) < 0.1 * 20, "o expoente fica colado ao nome");
+        Assert.True(xs[0].X - (two.X + two.Metrics.Width) >= 0.15 * 20, "o argumento vem depois de um espaço");
+        Assert.True(xs[1].X - (tg.X + tg.Metrics.Width) >= 0.15 * 20);
+
+        // cotg(x): o parêntese vem colado ao nome.
+        MathLayout paren = new MathLayoutEngine(new FixedMeasurer()).Layout(new RowNode(
+            [Symbol("cot", SymbolRole.Function), Symbol("(", SymbolRole.Other), Symbol("x", SymbolRole.Identifier), Symbol(")", SymbolRole.Other)]), 20);
+        PlacedGlyph cotg = paren.Glyphs.Single(g => g.Text == "cotg");
+        PlacedGlyph open = paren.Glyphs.Single(g => g.Text == "(");
+        Assert.True(open.X - (cotg.X + cotg.Metrics.Width) < 0.05 * 20);
+    }
+
     private sealed class FixedMeasurer : IGlyphMeasurer
     {
         public GlyphExtent Measure(string text, double fontSize, GlyphStyle style) =>

@@ -41,8 +41,31 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? lette
         _ => throw new NotSupportedException($"Nó desconhecido: {node.GetType().Name}"),
     };
 
+    /// <summary>Espaço antes e depois do nome de uma função (sen x, 2 cos t), em tamanhos de letra.</summary>
+    private const double FunctionSpaceBefore = 0.08;
+    private const double FunctionSpaceAfter = 0.17;
+
+    /// <summary>
+    /// Nome de função (sen, cos, tg, log, ln): em pé, na grafia brasileira, com um pouco de espaço antes e
+    /// depois. Sem o espaço de depois quando o nome leva expoente ou índice (sen²x, log₂8): ele vem depois.
+    /// </summary>
+    private Box LayoutFunction(SymbolNode function, double size, bool spaceAfter)
+    {
+        string name = MathFunctions.DisplayName(function.Value);
+        GlyphExtent metrics = _measurer.Measure(name, size, GlyphStyle.Upright);
+        double before = FunctionSpaceBefore * size;
+        var box = new Box(before + metrics.Width + (spaceAfter ? FunctionSpaceAfter * size : 0), metrics.Ascent, metrics.Descent);
+        box.Glyphs.Add(new PlacedGlyph(name, before, 0, size, GlyphStyle.Upright, metrics, function.Strokes));
+        return box;
+    }
+
     private Box LayoutSymbol(SymbolNode symbol, double size)
     {
+        if (symbol.Role == SymbolRole.Function)
+        {
+            return LayoutFunction(symbol, size, spaceAfter: true);
+        }
+
         GlyphStyle style = symbol.Role == SymbolRole.Identifier ? _letters.For(symbol.Value) : GlyphStyle.Upright;
         GlyphExtent metrics = _measurer.Measure(symbol.Value, size, style);
         double space = symbol.Role switch
@@ -61,9 +84,17 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? lette
     private Box LayoutRow(RowNode row, double size)
     {
         var result = new Box(0, 0, 0);
-        foreach (MathNode child in row.Children)
+        for (int i = 0; i < row.Children.Length; i++)
         {
+            MathNode child = row.Children[i];
             result.Append(LayoutNode(child, size), result.Width, 0);
+
+            // Nome de função colado ao parêntese: cotg(x), sem o espaço de depois do nome.
+            bool function = child is SymbolNode { Role: SymbolRole.Function } or ScriptNode { Base: SymbolNode { Role: SymbolRole.Function } };
+            if (function && i + 1 < row.Children.Length && row.Children[i + 1] is SymbolNode { Value: "(" or "[" })
+            {
+                result.Width -= FunctionSpaceAfter * size;
+            }
         }
 
         return result;
@@ -71,7 +102,10 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? lette
 
     private Box LayoutScript(ScriptNode script, double size)
     {
-        Box result = LayoutNode(script.Base, size);
+        bool function = script.Base is SymbolNode { Role: SymbolRole.Function };
+        Box result = function
+            ? LayoutFunction((SymbolNode)script.Base, size, spaceAfter: false)
+            : LayoutNode(script.Base, size);
         double x = result.Width + (0.04 * size);
         double width = result.Width;
         if (script.Superscript is not null)
@@ -88,7 +122,7 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? lette
             width = Math.Max(width, x + sub.Width);
         }
 
-        result.Width = width;
+        result.Width = width + (function ? FunctionSpaceAfter * size : 0);
         return result;
     }
 

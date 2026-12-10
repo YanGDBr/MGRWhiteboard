@@ -9,6 +9,7 @@ public static class SymbolRoles
         "→" or "←" or "⇀" or "↽" or "⇒" or "⇌" => SymbolRole.Arrow,
         "(" or ")" or "[" or "]" or "∞" or "Σ" => SymbolRole.Other,
         { Length: > 0 } when value.All(char.IsAsciiDigit) => SymbolRole.Digit,
+        _ when MathFunctions.IsFunction(value) => SymbolRole.Function,
         { Length: > 0 } when value.All(char.IsLetter) => SymbolRole.Identifier,
         _ => SymbolRole.Operator,
     };
