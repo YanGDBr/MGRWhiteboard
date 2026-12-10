@@ -54,8 +54,22 @@ public partial class MainWindow
         Item(Text("Command.Copy"), () => _ = CopyAsync()),
         Item(Text("Command.Cut"), () => _ = CopyAsync(cut: true)),
         Item(Text("Command.Duplicate"), () => Duplicate()),
+        Item(Text("Command.BringToFront"), () => ReorderSelection(toFront: true)),
+        Item(Text("Command.SendToBack"), () => ReorderSelection(toFront: false)),
         Item(Text("Command.DeleteSelection"), DeleteSelection),
     ];
+
+    /// <summary>Traz os itens selecionados para frente ou os envia para trás dos outros itens.</summary>
+    internal void ReorderSelection(bool toFront)
+    {
+        if (Board.SelectedItems.Count == 0)
+        {
+            StatusText.Text = LassoMessage("Order.Nothing");
+            return;
+        }
+
+        _history.Execute(DocumentCommands.Reorder(_history.Document, Board.SelectedItems, toFront));
+    }
 
     private void ShowSelectionMenu()
     {

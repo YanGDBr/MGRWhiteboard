@@ -389,7 +389,7 @@ public sealed partial class BoardCanvas : Control
                 _dragStart = board;
                 _resizeScale = 1;
             }
-            else if (!additive && HasSelection && selected.Inflate(6 / _viewport.Scale).Contains(board.X, board.Y))
+            else if (!additive && HasSelection && selected.Inflate(6 / _viewport.Scale).Contains(board.X, board.Y) && !PicksOutsideSelection(board))
             {
                 _dragging = true;
                 _dragStart = board;

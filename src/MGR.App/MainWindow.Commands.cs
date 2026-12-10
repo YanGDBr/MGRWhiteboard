@@ -56,6 +56,8 @@ public partial class MainWindow
             new(Text("Command.FrameBox"), "Ctrl+B", () => FrameSelection(MGR.Rendering.Handwriting.FrameKind.Box)),
             new(Text("Command.BraceLeft"), "Ctrl+Shift+B", () => FrameSelection(MGR.Rendering.Handwriting.FrameKind.BraceLeft)),
             new(Text("Command.BraceRight"), string.Empty, () => FrameSelection(MGR.Rendering.Handwriting.FrameKind.BraceRight)),
+            new(Text("Command.BringToFront"), "Ctrl+]", () => ReorderSelection(toFront: true)),
+            new(Text("Command.SendToBack"), "Ctrl+[", () => ReorderSelection(toFront: false)),
             new(Text("Command.DeleteSelection"), "Delete", DeleteSelection),
             new(Text("Command.PasteImage"), string.Empty, () => _ = PasteAsync()),
             new(Text("Command.ZoomIn"), "Ctrl+=", () => Board.ZoomBy(1.25)),

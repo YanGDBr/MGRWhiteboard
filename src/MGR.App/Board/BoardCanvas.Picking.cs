@@ -56,7 +56,7 @@ public sealed partial class BoardCanvas
 
         for (int i = document.Items.Count - 1; i >= 0; i--)
         {
-            if (document.Items[i].Bounds.Inflate(tolerance).Contains(board.X, board.Y))
+            if (Hits(document.Items[i], board, tolerance))
             {
                 return ([], document.Items[i].Id);
             }
@@ -64,6 +64,70 @@ public sealed partial class BoardCanvas
 
         return null;
     }
+
+    /// <summary>
+    /// O ponto cai no item: retas e setas perto do traço; elipses e polígonos dentro da figura (ou na borda),
+    /// para o canto vazio de uma elipse não pegar a elipse; os outros itens, na área deles.
+    /// </summary>
+    private static bool Hits(BoardItem item, Point p, double tolerance)
+    {
+        if (item is not ShapeItem shape)
+        {
+            return item.Bounds.Inflate(tolerance).Contains(p.X, p.Y);
+        }
+
+        var points = shape.Points;
+        double reach = tolerance + (shape.Style.Width / 2);
+        switch (shape.Kind)
+        {
+            case ShapeKind.Line or ShapeKind.Arrow:
+                return SegmentDistance(points[0], points[1], p) <= reach;
+            case ShapeKind.Ellipse:
+                // Coordenadas do ponto nos eixos da elipse: dentro quando u² + v² ≤ 1.
+                double ax = points[1].X - points[0].X, ay = points[1].Y - points[0].Y;
+                double bx = points[2].X - points[0].X, by = points[2].Y - points[0].Y;
+                double det = (ax * by) - (bx * ay);
+                if (Math.Abs(det) < 1e-9)
+                {
+                    return shape.Bounds.Inflate(reach).Contains(p.X, p.Y);
+                }
+
+                double dx = p.X - points[0].X, dy = p.Y - points[0].Y;
+                double u = ((dx * by) - (bx * dy)) / det, v = ((ax * dy) - (dx * ay)) / det;
+                double smallest = Math.Min(Math.Sqrt((ax * ax) + (ay * ay)), Math.Sqrt((bx * bx) + (by * by)));
+                return Math.Sqrt((u * u) + (v * v)) <= 1 + (reach / Math.Max(1e-9, smallest));
+            default:
+                bool inside = false;
+                for (int i = 0, j = points.Length - 1; i < points.Length; j = i++)
+                {
+                    if (SegmentDistance(points[i], points[j], p) <= reach)
+                    {
+                        return true;
+                    }
+
+                    if ((points[i].Y > p.Y) != (points[j].Y > p.Y) &&
+                        p.X < ((points[j].X - points[i].X) * (p.Y - points[i].Y) / (points[j].Y - points[i].Y)) + points[i].X)
+                    {
+                        inside = !inside;
+                    }
+                }
+
+                return inside;
+        }
+    }
+
+    private static double SegmentDistance((double X, double Y) a, (double X, double Y) b, Point p)
+    {
+        double dx = b.X - a.X, dy = b.Y - a.Y;
+        double length = (dx * dx) + (dy * dy);
+        double t = length <= 1e-12 ? 0 : Math.Clamp((((p.X - a.X) * dx) + ((p.Y - a.Y) * dy)) / length, 0, 1);
+        return Math.Sqrt(Square(a.X + (t * dx) - p.X) + Square(a.Y + (t * dy) - p.Y));
+    }
+
+    /// <summary>O clique cai num objeto que não está selecionado (dentro da área da seleção, ele passa a ser o escolhido).</summary>
+    private bool PicksOutsideSelection(Point board) =>
+        Document is { } document && PickAt(document, board) is { } picked &&
+        (picked.Item is ItemId item ? !_selectedItems.Contains(item) : !picked.Strokes.All(_selection.Contains));
 
     /// <summary>
     /// Clique do laço sobre algo: sem Shift, seleciona só aquilo; com Shift, põe ou tira da seleção.

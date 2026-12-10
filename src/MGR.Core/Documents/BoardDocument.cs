@@ -126,6 +126,15 @@ public sealed class BoardDocument
         RaiseChanged(item.Bounds);
     }
 
+    /// <summary>Muda a posição do item na ordem de desenho (o último fica por cima).</summary>
+    internal void MoveItem(ItemId id, int index)
+    {
+        BoardItem item = RequireItem(id);
+        _items.RemoveAt(IndexOf(id));
+        _items.Insert(Math.Clamp(index, 0, _items.Count), item);
+        RaiseChanged(item.Bounds);
+    }
+
     internal void ReplaceItem(BoardItem updated)
     {
         ArgumentNullException.ThrowIfNull(updated);

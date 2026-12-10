@@ -183,6 +183,22 @@ public static class DocumentCommands
         return new(description, [new AddItemOperation(item, imageContent)]);
     }
 
+    /// <summary>
+    /// Leva os itens para cima de todos os outros (<paramref name="toFront"/>) ou para baixo, mantendo a ordem
+    /// entre eles. Traços e expressões continuam sempre por cima dos itens.
+    /// </summary>
+    public static DocumentCommand Reorder(BoardDocument document, IEnumerable<ItemId> itemIds, bool toFront)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(itemIds);
+        var chosen = itemIds.ToHashSet();
+        List<ItemId> ordered = [.. document.Items.Where(i => chosen.Contains(i.Id)).Select(i => i.Id)];
+        List<DocumentOperation> operations = toFront
+            ? [.. ordered.Select(id => (DocumentOperation)new MoveItemOperation(id, int.MaxValue))]
+            : [.. Enumerable.Reverse(ordered).Select(id => (DocumentOperation)new MoveItemOperation(id, 0))];
+        return new(toFront ? "Trazer para frente" : "Enviar para trás", operations);
+    }
+
     /// <summary>Troca um item por outro num único passo (ex.: a reta que ganhou ponta e virou seta).</summary>
     public static DocumentCommand ReplaceItem(BoardDocument document, ItemId oldId, BoardItem replacement, string description)
     {

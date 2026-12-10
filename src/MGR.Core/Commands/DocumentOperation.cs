@@ -74,6 +74,19 @@ internal sealed class RemoveItemOperation(ItemId id) : DocumentOperation
         document.InsertItem(_removed ?? throw new InvalidOperationException("Operação não aplicada."), _index);
 }
 
+internal sealed class MoveItemOperation(ItemId id, int to) : DocumentOperation
+{
+    private int _from;
+
+    public override void Apply(BoardDocument document)
+    {
+        _from = document.IndexOf(id);
+        document.MoveItem(id, to);
+    }
+
+    public override void Revert(BoardDocument document) => document.MoveItem(id, _from);
+}
+
 internal sealed class ReplaceItemOperation(BoardItem before, BoardItem after) : DocumentOperation
 {
     public override void Apply(BoardDocument document) => document.ReplaceItem(after);

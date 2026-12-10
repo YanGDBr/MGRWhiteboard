@@ -63,6 +63,32 @@ public sealed class ClickSelectionTests
             return Task.CompletedTask;
         });
 
+    [Fact]
+    public Task SelectionMenuBringsItemsToTheFront() =>
+        BoardDriver.RunAsync(board =>
+        {
+            var below = new ShapeItem(ItemId.New(), ShapeKind.Rectangle, [(300, 200), (400, 200), (400, 300), (300, 300)], StrokeStyle.Default, fill: FillStyle.Solid);
+            var above = new ShapeItem(ItemId.New(), ShapeKind.Ellipse, [(380, 280), (440, 280), (380, 325)], new StrokeStyle(0xFFE03131, 2), fill: FillStyle.Solid);
+            board.Window.History.Execute(DocumentCommands.AddItem(below));
+            board.Window.History.Execute(DocumentCommands.AddItem(above));
+            board.Key(Key.L);
+
+            // O clique pega o de cima; o retângulo de baixo, clicado onde só ele está, vai para a frente.
+            board.ClickOnBoard(ToScreen(board, 380, 280));
+            Assert.Equal([above.Id], board.Window.Board.SelectedItems);
+
+            // O canto vazio da elipse (dentro da área dela, fora da figura) pega o retângulo de baixo.
+            board.ClickOnBoard(ToScreen(board, 325, 240));
+            Assert.Equal([below.Id], board.Window.Board.SelectedItems);
+            board.ClickOnBoard(ToScreen(board, 380, 280));
+            board.ClickOnBoard(ToScreen(board, 310, 210));
+            Assert.Equal([below.Id], board.Window.Board.SelectedItems);
+            BoardDriver.Choose(board.Window.BuildSelectionMenu(), "Trazer para frente");
+
+            Assert.Equal([above.Id, below.Id], board.Window.History.Document.Items.Select(i => i.Id));
+            return Task.CompletedTask;
+        });
+
     private static Point ToScreen(BoardDriver board, double x, double y) => board.Window.Board.BoardToScreen(new Point(x, y));
 
     private static void ShiftClick(BoardDriver board, Point at)

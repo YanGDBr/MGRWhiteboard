@@ -66,6 +66,12 @@ public partial class MainWindow
             case Key.B when ctrl:
                 FrameSelection(MGR.Rendering.Handwriting.FrameKind.Box);
                 return true;
+            case Key.OemCloseBrackets when ctrl:
+                ReorderSelection(toFront: true);
+                return true;
+            case Key.OemOpenBrackets when ctrl:
+                ReorderSelection(toFront: false);
+                return true;
         }
 
         return false;
