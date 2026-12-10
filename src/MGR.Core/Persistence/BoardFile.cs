@@ -91,6 +91,31 @@ public static class BoardFile
             board["groups"] = groups;
         }
 
+        if (document.Places.Count > 0)
+        {
+            board["places"] = new JsonArray([.. document.Places.Select(p => (JsonNode)new JsonObject
+            {
+                ["id"] = p.Id,
+                ["name"] = p.Name,
+                ["area"] = BoundsToJson(p.Area),
+            })]);
+        }
+
+        JsonArray links = [.. document.Links
+            .Where(l => l.Strokes.Any(id => document.FindStroke(id) is not null) || l.Items.Any(id => document.FindItem(id) is not null))
+            .Select(l => (JsonNode)new JsonObject
+            {
+                ["id"] = l.Id,
+                ["strokes"] = new JsonArray([.. l.Strokes.Where(id => document.FindStroke(id) is not null).Select(id => (JsonNode)JsonValue.Create(id.Value))]),
+                ["items"] = new JsonArray([.. l.Items.Where(id => document.FindItem(id) is not null).Select(id => (JsonNode)JsonValue.Create(id.Value))]),
+                ["place"] = l.PlaceId,
+                ["board"] = l.BoardPath,
+            })];
+        if (links.Count > 0)
+        {
+            board["links"] = links;
+        }
+
         List<ItemId> locked = [.. document.LockedItems.Where(id => document.FindItem(id) is not null)];
         if (locked.Count > 0)
         {
@@ -174,6 +199,27 @@ public static class BoardFile
                     document.AddGroup(BoardGroup.Create(
                         Array(group, "strokes").Select(id => new StrokeId((Guid)id!)),
                         Array(group, "items").Select(id => new ItemId((Guid)id!))));
+                }
+            }
+
+            if (board["places"] is JsonArray places)
+            {
+                foreach (JsonObject place in places.Select(Required))
+                {
+                    document.PutPlace(new BoardPlace((Guid)place["id"]!, (string?)place["name"] ?? "", BoundsFromJson(place["area"])));
+                }
+            }
+
+            if (board["links"] is JsonArray savedLinks)
+            {
+                foreach (JsonObject link in savedLinks.Select(Required))
+                {
+                    document.PutLink(new BoardLink(
+                        (Guid)link["id"]!,
+                        [.. Array(link, "strokes").Select(id => new StrokeId((Guid)id!))],
+                        [.. Array(link, "items").Select(id => new ItemId((Guid)id!))],
+                        (Guid?)link["place"],
+                        (string?)link["board"]));
                 }
             }
 

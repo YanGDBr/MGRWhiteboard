@@ -288,6 +288,47 @@ public static class DocumentCommands
             .Select(g => (DocumentOperation)new RemoveGroupOperation(g))]);
     }
 
+    /// <summary>Marca um lugar (ou renomeia/move um existente, com o mesmo id).</summary>
+    public static DocumentCommand PutPlace(BoardPlace place, string description = "Marcar lugar")
+    {
+        ArgumentNullException.ThrowIfNull(place);
+        return new(description, [new PutPlaceOperation(place)]);
+    }
+
+    /// <summary>Tira um lugar e as ligações que levavam a ele.</summary>
+    public static DocumentCommand RemovePlace(BoardDocument document, Guid placeId)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        if (document.FindPlace(placeId) is not { } place)
+        {
+            return new("Tirar lugar", []);
+        }
+
+        return new("Tirar lugar",
+        [
+            .. document.Links.Where(l => l.PlaceId == placeId).Select(l => (DocumentOperation)new RemoveLinkOperation(l)),
+            new RemovePlaceOperation(place),
+        ]);
+    }
+
+    /// <summary>Liga traços e itens a um lugar ou a outra lousa (tira ligações anteriores dos mesmos objetos).</summary>
+    public static DocumentCommand Link(BoardDocument document, BoardLink link)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(link);
+        return new("Ligar",
+        [
+            .. document.Links.Where(l => l.Strokes.SetEquals(link.Strokes) && l.Items.SetEquals(link.Items)).Select(l => (DocumentOperation)new RemoveLinkOperation(l)),
+            new PutLinkOperation(link),
+        ]);
+    }
+
+    public static DocumentCommand Unlink(BoardDocument document, Guid linkId)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        return new("Tirar ligação", [.. document.Links.Where(l => l.Id == linkId).Select(l => (DocumentOperation)new RemoveLinkOperation(l))]);
+    }
+
     /// <summary>Trava ou destrava itens (travados não são selecionados, movidos nem apagados por engano).</summary>
     public static DocumentCommand SetLocked(BoardDocument document, IEnumerable<ItemId> itemIds, bool locked)
     {

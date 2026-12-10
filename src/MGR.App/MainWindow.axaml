@@ -44,6 +44,7 @@
               <Separator />
               <MenuItem x:Name="BackgroundMenuItem" Header="{DynamicResource Menu.Background}" />
               <MenuItem x:Name="TemplateMenuItem" Header="{DynamicResource Menu.Template}" />
+              <MenuItem x:Name="PlacesMenuItem" Header="{DynamicResource Menu.Places}" />
               <MenuItem x:Name="CommandsMenuItem" Header="{DynamicResource Menu.Commands}" InputGesture="Ctrl+K">
                 <MenuItem.Icon>
                   <Path Classes="icon" Data="{StaticResource Icon.Commands}" />

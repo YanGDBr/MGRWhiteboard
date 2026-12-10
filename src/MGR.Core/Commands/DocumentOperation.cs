@@ -88,6 +88,51 @@ internal sealed class RemoveGroupOperation(BoardGroup group) : DocumentOperation
     public override void Revert(BoardDocument document) => document.AddGroup(group);
 }
 
+/// <summary>Põe (ou troca) um lugar; desfazer volta ao anterior ou o tira.</summary>
+internal sealed class PutPlaceOperation(BoardPlace place) : DocumentOperation
+{
+    private BoardPlace? _before;
+
+    public override void Apply(BoardDocument document)
+    {
+        _before = document.FindPlace(place.Id);
+        document.PutPlace(place);
+    }
+
+    public override void Revert(BoardDocument document)
+    {
+        if (_before is null)
+        {
+            document.RemovePlace(place.Id);
+        }
+        else
+        {
+            document.PutPlace(_before);
+        }
+    }
+}
+
+internal sealed class RemovePlaceOperation(BoardPlace place) : DocumentOperation
+{
+    public override void Apply(BoardDocument document) => document.RemovePlace(place.Id);
+
+    public override void Revert(BoardDocument document) => document.PutPlace(place);
+}
+
+internal sealed class PutLinkOperation(BoardLink link) : DocumentOperation
+{
+    public override void Apply(BoardDocument document) => document.PutLink(link);
+
+    public override void Revert(BoardDocument document) => document.RemoveLink(link.Id);
+}
+
+internal sealed class RemoveLinkOperation(BoardLink link) : DocumentOperation
+{
+    public override void Apply(BoardDocument document) => document.RemoveLink(link.Id);
+
+    public override void Revert(BoardDocument document) => document.PutLink(link);
+}
+
 internal sealed class LockItemOperation(ItemId id, bool locked) : DocumentOperation
 {
     private bool _before;

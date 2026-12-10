@@ -81,6 +81,9 @@ public partial class MainWindow
             case Key.L when ctrl && e.KeyModifiers.HasFlag(KeyModifiers.Shift):
                 LockSelection();
                 return true;
+            case Key.M when ctrl:
+                MarkPlace();
+                return true;
             case Key.H when ctrl:
                 CoverSelection();
                 return true;

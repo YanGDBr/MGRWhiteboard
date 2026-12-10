@@ -80,8 +80,10 @@ public partial class MainWindow
             new(Text("Command.Theme"), string.Empty, ToggleTheme),
         };
 
-        // Modelos de página, antes dos gestos (que ficam no fim, só para consulta).
+        // Modelos de página e lugares marcados, antes dos gestos (que ficam no fim, só para consulta).
         int gestures = commands.FindIndex(c => c.Run is null);
+        commands.InsertRange(gestures < 0 ? commands.Count : gestures, PlaceCommands());
+        gestures = commands.FindIndex(c => c.Run is null);
         commands.InsertRange(gestures < 0 ? commands.Count : gestures, Enum.GetValues<PageTemplate>()
             .Select(t => new AppCommand(Format("Command.Template", Text($"Template.{t}")), string.Empty, () => InsertTemplate(t))));
 

@@ -325,6 +325,7 @@ public sealed partial class BoardCanvas : Control
 
             DrawReplay(context);
             DrawCovers(context, document);
+            DrawLinkBadges(context, document);
             DrawLockBadges(context, document);
             DrawSelectionChrome(context);
             DrawGuides(context);
@@ -393,7 +394,7 @@ public sealed partial class BoardCanvas : Control
             return;
         }
 
-        if (PressCover(Document, board))
+        if (PressLink(Document, board) || PressCover(Document, board))
         {
             e.Handled = true;
             return;
@@ -807,6 +808,12 @@ public sealed partial class BoardCanvas : Control
 
     private void RequestSymbolContext(Point board)
     {
+        if (Document is { } linkDocument && LinkAt(linkDocument, board) is { } link)
+        {
+            LinkContextRequested?.Invoke(this, link);
+            return;
+        }
+
         // Dentro da seleção, o clique direito abre o menu da seleção (emoldurar, copiar, apagar...).
         if (HasSelection && SelectionBounds().Inflate(6 / _viewport.Scale).Contains(board.X, board.Y))
         {

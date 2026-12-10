@@ -33,6 +33,8 @@ public sealed class BoardDocument
     private readonly Dictionary<string, byte[]> _images = new(StringComparer.Ordinal);
     private readonly Dictionary<Guid, BoardGroup> _groups = [];
     private readonly HashSet<ItemId> _locked = [];
+    private readonly Dictionary<Guid, BoardPlace> _places = [];
+    private readonly Dictionary<Guid, BoardLink> _links = [];
 
     // Registro de mudanças (revisão e área), para saber se uma região mudou desde uma fotografia,
     // mesmo que a mudança tenha sido desfeita depois.
@@ -85,6 +87,40 @@ public sealed class BoardDocument
     internal void RemoveGroup(Guid id)
     {
         _groups.Remove(id);
+        RaiseChanged(Bounds.Empty);
+    }
+
+    /// <summary>Lugares marcados, na ordem em que foram criados.</summary>
+    public IReadOnlyList<BoardPlace> Places => [.. _places.Values];
+
+    public BoardPlace? FindPlace(Guid id) => _places.GetValueOrDefault(id);
+
+    /// <summary>Ligações para lugares e outras lousas.</summary>
+    public IReadOnlyCollection<BoardLink> Links => _links.Values;
+
+    internal void PutPlace(BoardPlace place)
+    {
+        ArgumentNullException.ThrowIfNull(place);
+        _places[place.Id] = place;
+        RaiseChanged(Bounds.Empty);
+    }
+
+    internal void RemovePlace(Guid id)
+    {
+        _places.Remove(id);
+        RaiseChanged(Bounds.Empty);
+    }
+
+    internal void PutLink(BoardLink link)
+    {
+        ArgumentNullException.ThrowIfNull(link);
+        _links[link.Id] = link;
+        RaiseChanged(Bounds.Empty);
+    }
+
+    internal void RemoveLink(Guid id)
+    {
+        _links.Remove(id);
         RaiseChanged(Bounds.Empty);
     }
 
