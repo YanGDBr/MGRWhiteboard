@@ -130,7 +130,7 @@ public sealed partial class BoardCanvas : Control
 
     private bool IsDark => ActualThemeVariant == ThemeVariant.Dark;
 
-    private IBrush Background => new SolidColorBrush(ThemeColor("Board.BackgroundColor", IsDark ? Color.FromRgb(0x14, 0x14, 0x14) : Color.FromRgb(0xFA, 0xFA, 0xFA)));
+    private IBrush Background => new SolidColorBrush(PaperOverride ?? ThemeColor("Board.BackgroundColor", IsDark ? Color.FromRgb(0x14, 0x14, 0x14) : Color.FromRgb(0xFA, 0xFA, 0xFA)));
 
     /// <summary>Cor do tema atual (Assets/Theme.axaml), ou a reserva se o recurso não existir.</summary>
     private Color ThemeColor(string key, Color fallback) =>
@@ -348,7 +348,7 @@ public sealed partial class BoardCanvas : Control
                 // Traço em andamento: contorno liso ainda aberto no fim.
                 StreamGeometry current = Tool == BoardTool.Highlighter
                     ? InkGeometry.Build(_currentPoints, InkGeometry.HighlighterOptions(HighlighterStyle.Width, finished: false))
-                    : InkGeometry.Build(_currentPoints, PenStyle.Width, finished: false);
+                    : InkGeometry.Build(_currentPoints, PenStyle.Width, finished: false, InkLook, Stabilizer);
                 context.DrawGeometry(BrushFor(ActiveStyle), null, current);
             }
         }
@@ -768,7 +768,7 @@ public sealed partial class BoardCanvas : Control
         base.OnPointerWheelChanged(e);
         if (WheelAction == WheelAction.Zoom || e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
-            _viewport.ZoomAt(e.GetPosition(this), Math.Pow(1.12, e.Delta.Y));
+            _viewport.ZoomAt(e.GetPosition(this), Math.Pow(1.12, e.Delta.Y * WheelFactor));
             AfterZoom();
         }
         else
@@ -776,7 +776,7 @@ public sealed partial class BoardCanvas : Control
             Vector delta = e.KeyModifiers.HasFlag(KeyModifiers.Shift) && e.Delta.X == 0
                 ? new Vector(e.Delta.Y, 0)
                 : new Vector(e.Delta.X, e.Delta.Y);
-            PanBy(delta * WheelStep);
+            PanBy(delta * WheelStep * WheelFactor);
         }
 
         e.Handled = true;
@@ -1394,7 +1394,7 @@ public sealed partial class BoardCanvas : Control
         {
             cached = (stroke, stroke.Kind == StrokeKind.Highlighter
                 ? InkGeometry.Build(stroke.Points, InkGeometry.HighlighterOptions(stroke.Style.Width, finished: true))
-                : InkGeometry.Build(stroke.Points, stroke.Style.Width, finished: true));
+                : InkGeometry.Build(stroke.Points, stroke.Style.Width, finished: true, InkLook, Stabilizer));
             _geometryCache[stroke.Id] = cached;
         }
 

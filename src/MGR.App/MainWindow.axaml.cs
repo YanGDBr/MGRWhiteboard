@@ -108,6 +108,7 @@ public partial class MainWindow : Window
         _recognition = new RecognitionCoordinator(_history, new ExpressionRecognizer(_shapes, _settings.RecognitionOptions))
         {
             IdleDelay = TimeSpan.FromSeconds(_settings.ConvertAfterSeconds),
+            AutoConvert = _settings.AutoConvert,
         };
         _recognition.StatusChanged += (_, message) =>
         {
@@ -500,6 +501,7 @@ public partial class MainWindow : Window
 
         ApplyAppearance();
         _recognition.IdleDelay = TimeSpan.FromSeconds(_settings.ConvertAfterSeconds);
+        _recognition.AutoConvert = _settings.AutoConvert;
         if (previous.UsePersonalProfile != _settings.UsePersonalProfile || previous.Conversion != _settings.Conversion)
         {
             UseProfile(_profile);
@@ -523,6 +525,13 @@ public partial class MainWindow : Window
         Board.UseTranscription(_settings.Look);
         Board.BackgroundPattern = _settings.Background;
         Board.WheelAction = _settings.WheelAction;
+        Board.InkLook = _settings.InkLook;
+        Board.Stabilizer = _settings.Stabilizer;
+        Board.SnapToGuides = _settings.SnapToGuides;
+        Board.Paper = _settings.Paper;
+        Board.PatternSize = _settings.PatternSize;
+        Board.WheelSpeed = _settings.WheelSpeed;
+        ApplyHudSize(_settings.HudSize);
         UpdateBackgroundMenu();
         UpdateToolTips();
     }

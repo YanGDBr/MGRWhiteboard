@@ -31,6 +31,15 @@ public enum ConversionMode
     AskWhenUnsure,
 }
 
+/// <summary>Tamanho dos painéis flutuantes (menu, barra de ferramentas, zoom, avisos).</summary>
+public enum HudSize
+{
+    Small,
+    Medium,
+    Large,
+    ExtraLarge,
+}
+
 /// <summary>Preferências da pessoa, guardadas no computador (separadas das lousas e do perfil de caligrafia).</summary>
 public sealed record AppSettings
 {
@@ -67,6 +76,27 @@ public sealed record AppSettings
 
     /// <summary>Tecla de cada ferramenta (<see cref="Key.None"/>: sem atalho).</summary>
     public ImmutableDictionary<BoardTool, Key> ToolKeys { get; init; } = ToolShortcuts.Default;
+
+    /// <summary>Estilo de desenho do traço à mão (só aparência).</summary>
+    public MGR.Rendering.Ink.InkLook InkLook { get; init; } = MGR.Rendering.Ink.InkLook.Smooth;
+
+    /// <summary>Estabilizador do traço, de 0 a 0,9.</summary>
+    public double Stabilizer { get; init; } = 0.5;
+
+    /// <summary>Converter sozinho depois do tempo parado (desligado: só com Enter ou o botão Converter).</summary>
+    public bool AutoConvert { get; init; } = true;
+
+    /// <summary>Encaixar nas guias e na grade ao mover e ao desenhar formas.</summary>
+    public bool SnapToGuides { get; init; } = true;
+
+    public PaperColor Paper { get; init; } = PaperColor.Theme;
+
+    public PatternSize PatternSize { get; init; } = PatternSize.Medium;
+
+    public WheelSpeed WheelSpeed { get; init; } = WheelSpeed.Normal;
+
+    /// <summary>Tamanho dos painéis flutuantes.</summary>
+    public HudSize HudSize { get; init; } = HudSize.Medium;
 
     /// <summary>Ao abrir o app, reabrir a última lousa usada.</summary>
     public bool ReopenLastBoard { get; init; } = true;
@@ -124,6 +154,12 @@ public sealed record AppSettings
         TypesetFont = Enum.IsDefined(TypesetFont) ? TypesetFont : Default.TypesetFont,
         Background = Enum.IsDefined(Background) ? Background : Default.Background,
         WheelAction = Enum.IsDefined(WheelAction) ? WheelAction : Default.WheelAction,
+        InkLook = Enum.IsDefined(InkLook) ? InkLook : Default.InkLook,
+        Stabilizer = double.IsFinite(Stabilizer) ? Math.Clamp(Stabilizer, 0, 0.9) : Default.Stabilizer,
+        Paper = Enum.IsDefined(Paper) ? Paper : Default.Paper,
+        PatternSize = Enum.IsDefined(PatternSize) ? PatternSize : Default.PatternSize,
+        WheelSpeed = Enum.IsDefined(WheelSpeed) ? WheelSpeed : Default.WheelSpeed,
+        HudSize = Enum.IsDefined(HudSize) ? HudSize : Default.HudSize,
         EraserMode = Enum.IsDefined(EraserMode) ? EraserMode : Default.EraserMode,
         SolidKind = Enum.IsDefined(SolidKind) ? SolidKind : Default.SolidKind,
         ShapePreset = Enum.IsDefined(ShapePreset) ? ShapePreset : Default.ShapePreset,

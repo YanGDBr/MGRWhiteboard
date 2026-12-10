@@ -223,10 +223,13 @@ public sealed class RecognitionCoordinator
         }
     }
 
+    /// <summary>Converter sozinho depois do tempo parado; desligado, só com <see cref="ConvertNow"/> (Enter).</summary>
+    public bool AutoConvert { get; set; } = true;
+
     private void OnIdle()
     {
         _idleTimer.Stop();
-        if (!_gestureActive && !_pending.IsEmpty)
+        if (AutoConvert && !_gestureActive && !_pending.IsEmpty)
         {
             Start(_pending);
         }

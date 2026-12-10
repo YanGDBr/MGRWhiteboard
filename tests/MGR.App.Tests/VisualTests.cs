@@ -105,14 +105,42 @@ public sealed class VisualTests
         HeadlessApp.Session.Dispatch(
             () =>
             {
-                var window = new PreferencesWindow(new MGR.App.Settings.AppSettings { LetterStyle = MGR.Rendering.GlyphStyle.Script }) { Width = 560, Height = 1560 };
+                var window = new PreferencesWindow(new MGR.App.Settings.AppSettings { LetterStyle = MGR.Rendering.GlyphStyle.Script }) { Width = 560, Height = 2300 };
                 window.Show();
                 window.UpdateLayout();
                 Dispatcher.UIThread.RunJobs();
                 string image = Path.Combine(AppContext.BaseDirectory, "artifacts", "preferences-window.png");
                 Directory.CreateDirectory(Path.GetDirectoryName(image)!);
                 // Janela alta para caber tudo, inclusive os atalhos das ferramentas.
-                using var bitmap = new RenderTargetBitmap(new PixelSize(560, 1560));
+                using var bitmap = new RenderTargetBitmap(new PixelSize(560, 2300));
+                bitmap.Render(window);
+                bitmap.Save(image, PngBitmapEncoderOptions.Default);
+                _output.WriteLine(image);
+                window.Close();
+                return true;
+            },
+            TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task InkLooksRender() =>
+        HeadlessApp.Session.Dispatch(
+            () =>
+            {
+                // As cinco opções de traço lado a lado, com o mesmo exemplo e o estabilizador padrão.
+                var list = new Avalonia.Controls.StackPanel { Spacing = 4, Margin = new Avalonia.Thickness(16), Background = Avalonia.Media.Brushes.White };
+                foreach (MGR.Rendering.Ink.InkLook look in Enum.GetValues<MGR.Rendering.Ink.InkLook>())
+                {
+                    list.Children.Add(new Avalonia.Controls.TextBlock { Text = look.ToString(), Foreground = Avalonia.Media.Brushes.Gray });
+                    list.Children.Add(new InkPreview { Look = look, Stabilizer = 0.5, Width = 460 });
+                }
+
+                var window = new Avalonia.Controls.Window { Width = 500, Height = 560, Content = list };
+                window.Show();
+                window.UpdateLayout();
+                Dispatcher.UIThread.RunJobs();
+                string image = Path.Combine(AppContext.BaseDirectory, "artifacts", "ink-looks.png");
+                Directory.CreateDirectory(Path.GetDirectoryName(image)!);
+                using var bitmap = new RenderTargetBitmap(new PixelSize(500, 560));
                 bitmap.Render(window);
                 bitmap.Save(image, PngBitmapEncoderOptions.Default);
                 _output.WriteLine(image);

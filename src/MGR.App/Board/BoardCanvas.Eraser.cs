@@ -166,7 +166,7 @@ public sealed partial class BoardCanvas
         {
             StreamGeometry geometry = stroke.Kind == StrokeKind.Highlighter
                 ? InkGeometry.Build(piece, InkGeometry.HighlighterOptions(stroke.Style.Width, finished: true))
-                : InkGeometry.Build(piece, stroke.Style.Width, finished: true);
+                : InkGeometry.Build(piece, stroke.Style.Width, finished: true, InkLook, Stabilizer);
             context.DrawGeometry(brush, null, geometry);
         }
     }

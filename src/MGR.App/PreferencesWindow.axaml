@@ -19,6 +19,11 @@
           </StackPanel>
 
           <StackPanel Spacing="6">
+            <TextBlock Text="{DynamicResource Prefs.HudSize}" />
+            <ComboBox x:Name="HudBox" HorizontalAlignment="Stretch" />
+          </StackPanel>
+
+          <StackPanel Spacing="6">
             <TextBlock Text="{DynamicResource Prefs.Transcription}" />
             <ComboBox x:Name="TranscriptionBox" HorizontalAlignment="Stretch" />
             <Border Padding="14,12" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Floating.Border}"
@@ -43,6 +48,27 @@
 
       <Border Classes="card" Padding="18,14">
         <StackPanel Spacing="14">
+          <TextBlock Text="{DynamicResource Prefs.Drawing}" Classes="cardTitle" FontSize="15" />
+
+          <StackPanel Spacing="6">
+            <TextBlock Text="{DynamicResource Prefs.InkLook}" />
+            <ComboBox x:Name="InkLookBox" HorizontalAlignment="Stretch" />
+            <Border Padding="10,6" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Floating.Border}"
+                    Background="{DynamicResource Page.Background}">
+              <app:InkPreview x:Name="InkLookPreview" />
+            </Border>
+          </StackPanel>
+
+          <StackPanel Spacing="6">
+            <TextBlock x:Name="StabilizerLabel" />
+            <Slider x:Name="StabilizerSlider" Minimum="0" Maximum="0.9" TickFrequency="0.1" IsSnapToTickEnabled="True" />
+            <TextBlock Text="{DynamicResource Prefs.InkHint}" Classes="hint" TextWrapping="Wrap" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card" Padding="18,14">
+        <StackPanel Spacing="14">
           <TextBlock Text="{DynamicResource Prefs.Board}" Classes="cardTitle" FontSize="15" />
 
           <StackPanel Spacing="6">
@@ -51,9 +77,26 @@
           </StackPanel>
 
           <StackPanel Spacing="6">
+            <TextBlock Text="{DynamicResource Prefs.Paper}" />
+            <ComboBox x:Name="PaperBox" HorizontalAlignment="Stretch" />
+          </StackPanel>
+
+          <StackPanel Spacing="6">
+            <TextBlock Text="{DynamicResource Prefs.PatternSize}" />
+            <ComboBox x:Name="PatternSizeBox" HorizontalAlignment="Stretch" />
+          </StackPanel>
+
+          <StackPanel Spacing="6">
             <TextBlock Text="{DynamicResource Prefs.Wheel}" />
             <ComboBox x:Name="WheelBox" HorizontalAlignment="Stretch" />
           </StackPanel>
+
+          <StackPanel Spacing="6">
+            <TextBlock Text="{DynamicResource Prefs.WheelSpeed}" />
+            <ComboBox x:Name="WheelSpeedBox" HorizontalAlignment="Stretch" />
+          </StackPanel>
+
+          <CheckBox x:Name="SnapCheck" Content="{DynamicResource Prefs.Snap}" />
 
           <CheckBox x:Name="ReopenCheck" Content="{DynamicResource Prefs.ReopenLast}" />
         </StackPanel>
@@ -77,6 +120,8 @@
             <TextBlock Text="{DynamicResource Prefs.Conversion}" />
             <ComboBox x:Name="ConversionBox" HorizontalAlignment="Stretch" />
           </StackPanel>
+
+          <CheckBox x:Name="AutoConvertCheck" Content="{DynamicResource Prefs.AutoConvert}" />
 
           <StackPanel Spacing="6">
             <TextBlock x:Name="DelayLabel" />

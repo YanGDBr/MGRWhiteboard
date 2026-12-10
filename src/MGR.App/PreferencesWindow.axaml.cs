@@ -34,6 +34,11 @@ public partial class PreferencesWindow : Window
         ("Fira", TranscriptionStyle.Typeset, HandwritingPen.Neat, TypesetFont.FiraMath),
     ];
     private static readonly WheelAction[] WheelActions = [WheelAction.Scroll, WheelAction.Zoom];
+    private static readonly MGR.Rendering.Ink.InkLook[] InkLooks = Enum.GetValues<MGR.Rendering.Ink.InkLook>();
+    private static readonly PaperColor[] Papers = Enum.GetValues<PaperColor>();
+    private static readonly PatternSize[] PatternSizes = Enum.GetValues<PatternSize>();
+    private static readonly WheelSpeed[] WheelSpeeds = Enum.GetValues<WheelSpeed>();
+    private static readonly HudSize[] HudSizes = Enum.GetValues<HudSize>();
 
     internal static readonly BoardBackground[] Backgrounds =
         [BoardBackground.Dots, BoardBackground.Grid, BoardBackground.Lined, BoardBackground.Graph, BoardBackground.Plain];
@@ -64,6 +69,11 @@ public partial class PreferencesWindow : Window
         BuildShortcutRows();
         BackgroundBox.ItemsSource = Backgrounds.Select(b => Text($"Background.{b}")).ToList();
         WheelBox.ItemsSource = WheelActions.Select(w => Text($"Prefs.Wheel.{w}")).ToList();
+        InkLookBox.ItemsSource = InkLooks.Select(l => Text($"Prefs.InkLook.{l}")).ToList();
+        PaperBox.ItemsSource = Papers.Select(p => Text($"Prefs.Paper.{p}")).ToList();
+        PatternSizeBox.ItemsSource = PatternSizes.Select(p => Text($"Prefs.PatternSize.{p}")).ToList();
+        WheelSpeedBox.ItemsSource = WheelSpeeds.Select(w => Text($"Prefs.WheelSpeed.{w}")).ToList();
+        HudBox.ItemsSource = HudSizes.Select(h => Text($"Prefs.HudSize.{h}")).ToList();
         LetterStyleBox.ItemsSource = LetterStyles.Select(s => Text($"Prefs.LetterStyle.{s}")).ToList();
         ConversionBox.ItemsSource = Conversions.Select(c => Text($"Prefs.Conversion.{c}")).ToList();
         ShowSettings(settings);
@@ -79,6 +89,14 @@ public partial class PreferencesWindow : Window
         AddHandler(KeyDownEvent, OnShortcutKey, RoutingStrategies.Tunnel);
         BackgroundBox.SelectionChanged += (_, _) => Change(s => s with { Background = Backgrounds[Math.Max(0, BackgroundBox.SelectedIndex)] });
         WheelBox.SelectionChanged += (_, _) => Change(s => s with { WheelAction = WheelActions[Math.Max(0, WheelBox.SelectedIndex)] });
+        InkLookBox.SelectionChanged += (_, _) => Change(s => s with { InkLook = InkLooks[Math.Max(0, InkLookBox.SelectedIndex)] });
+        StabilizerSlider.ValueChanged += (_, _) => Change(s => s with { Stabilizer = StabilizerSlider.Value });
+        PaperBox.SelectionChanged += (_, _) => Change(s => s with { Paper = Papers[Math.Max(0, PaperBox.SelectedIndex)] });
+        PatternSizeBox.SelectionChanged += (_, _) => Change(s => s with { PatternSize = PatternSizes[Math.Max(0, PatternSizeBox.SelectedIndex)] });
+        WheelSpeedBox.SelectionChanged += (_, _) => Change(s => s with { WheelSpeed = WheelSpeeds[Math.Max(0, WheelSpeedBox.SelectedIndex)] });
+        HudBox.SelectionChanged += (_, _) => Change(s => s with { HudSize = HudSizes[Math.Max(0, HudBox.SelectedIndex)] });
+        SnapCheck.IsCheckedChanged += (_, _) => Change(s => s with { SnapToGuides = SnapCheck.IsChecked == true });
+        AutoConvertCheck.IsCheckedChanged += (_, _) => Change(s => s with { AutoConvert = AutoConvertCheck.IsChecked == true });
         ReopenCheck.IsCheckedChanged += (_, _) => Change(s => s with { ReopenLastBoard = ReopenCheck.IsChecked == true });
         LetterStyleBox.SelectionChanged += (_, _) => Change(s => s with { LetterStyle = LetterStyles[Math.Max(0, LetterStyleBox.SelectedIndex)] });
         ConversionBox.SelectionChanged += (_, _) => Change(s => s with { Conversion = Conversions[Math.Max(0, ConversionBox.SelectedIndex)] });
@@ -99,6 +117,14 @@ public partial class PreferencesWindow : Window
         TranscriptionBox.SelectedIndex = TranscriptionIndex(settings);
         BackgroundBox.SelectedIndex = Array.IndexOf(Backgrounds, settings.Background);
         WheelBox.SelectedIndex = Array.IndexOf(WheelActions, settings.WheelAction);
+        InkLookBox.SelectedIndex = Array.IndexOf(InkLooks, settings.InkLook);
+        StabilizerSlider.Value = settings.Stabilizer;
+        PaperBox.SelectedIndex = Array.IndexOf(Papers, settings.Paper);
+        PatternSizeBox.SelectedIndex = Array.IndexOf(PatternSizes, settings.PatternSize);
+        WheelSpeedBox.SelectedIndex = Array.IndexOf(WheelSpeeds, settings.WheelSpeed);
+        HudBox.SelectedIndex = Array.IndexOf(HudSizes, settings.HudSize);
+        SnapCheck.IsChecked = settings.SnapToGuides;
+        AutoConvertCheck.IsChecked = settings.AutoConvert;
         ReopenCheck.IsChecked = settings.ReopenLastBoard;
         LetterStyleBox.SelectedIndex = Array.IndexOf(LetterStyles, settings.LetterStyle);
         ConversionBox.SelectedIndex = Array.IndexOf(Conversions, settings.Conversion);
@@ -124,6 +150,10 @@ public partial class PreferencesWindow : Window
     private void UpdateLabels()
     {
         DelayLabel.Text = Format("Prefs.Delay", _settings.ConvertAfterSeconds);
+        DelaySlider.IsEnabled = _settings.AutoConvert;
+        StabilizerLabel.Text = Format("Prefs.Stabilizer", Math.Round(_settings.Stabilizer * 100));
+        InkLookPreview.Look = _settings.InkLook;
+        InkLookPreview.Stabilizer = _settings.Stabilizer;
         LetterPreview.Text = Preview(_settings.LetterStyle);
         TranscriptionPreview.Show(_settings.Look);
         UpdateShortcutButtons();

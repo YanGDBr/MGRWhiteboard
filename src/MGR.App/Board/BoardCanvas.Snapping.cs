@@ -34,7 +34,7 @@ public sealed partial class BoardCanvas
 
     /// <summary>Ponto encaixado na grade (sem grade ou com Alt, o próprio ponto).</summary>
     private Point SnapToGrid(Point point, bool disabled) =>
-        disabled || GridStep is not double step
+        disabled || !SnapToGuides || GridStep is not double step
             ? point
             : new Point(Math.Round(point.X / step) * step, Math.Round(point.Y / step) * step);
 
@@ -46,7 +46,7 @@ public sealed partial class BoardCanvas
     {
         _guides.Clear();
         Bounds start = SelectionBounds();
-        if (disabled || start.IsEmpty)
+        if (disabled || !SnapToGuides || start.IsEmpty)
         {
             return offset;
         }

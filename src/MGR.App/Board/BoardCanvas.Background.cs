@@ -30,10 +30,14 @@ public enum BoardBackground
 /// <summary>Fundo da lousa: pontos, quadriculado, pautado ou milimetrado.</summary>
 public sealed partial class BoardCanvas
 {
-    private const double DotSpacing = 24;
-    private const double GridSpacing = 24;
-    private const double LineSpacing = 32;
-    private const double GraphMinor = 8;
+    // Espaçamentos do fundo no tamanho médio; o tamanho escolhido nas Preferências multiplica todos.
+    private double DotSpacing => 24 * PatternScale;
+
+    private double GridSpacing => 24 * PatternScale;
+
+    private double LineSpacing => 32 * PatternScale;
+
+    private double GraphMinor => 8 * PatternScale;
     private const int MaxLinesPerAxis = 400;
 
     private BoardBackground _backgroundPattern = BoardBackground.Dots;
