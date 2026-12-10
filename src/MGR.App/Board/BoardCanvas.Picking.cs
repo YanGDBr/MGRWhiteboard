@@ -76,6 +76,11 @@ public sealed partial class BoardCanvas
     /// </summary>
     private static bool Hits(BoardItem item, Point p, double tolerance)
     {
+        if (item is MoleculeItem molecule)
+        {
+            return molecule.AtomAt(p.X, p.Y, tolerance * 2) is not null || molecule.BondAt(p.X, p.Y, tolerance + molecule.Style.Width) is not null;
+        }
+
         if (item is CircuitItem circuit)
         {
             for (int c = 0; c < circuit.Components.Length; c++)

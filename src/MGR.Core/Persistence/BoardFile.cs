@@ -311,7 +311,7 @@ public static class BoardFile
 
     /// <summary>A menor versão do formato que guarda tudo o que a lousa tem.</summary>
     private static int RequiredVersion(BoardDocument document) =>
-        document.Items.Any(i => i is TableItem or VectorItem or AngleItem or CircuitItem) ? 4
+        document.Items.Any(i => i is TableItem or VectorItem or AngleItem or CircuitItem or MoleculeItem) ? 4
         : document.Items.Any(i => i is CoverItem) ? 3
         : document.Items.Any(i => i is SolidItem or ShapeItem { Kind: ShapeKind.Polygon }) ? 2 : 1;
 
@@ -377,6 +377,14 @@ public static class BoardFile
                 json["color"] = angle.Style.ColorArgb;
                 json["width"] = angle.Style.Width;
                 break;
+            case MoleculeItem molecule:
+                json["type"] = "molecule";
+                json["bondLength"] = molecule.BondLength;
+                json["color"] = molecule.Style.ColorArgb;
+                json["width"] = molecule.Style.Width;
+                json["atoms"] = new JsonArray([.. molecule.Atoms.Select(a => (JsonNode)new JsonObject { ["x"] = a.X, ["y"] = a.Y, ["label"] = a.Label, ["charge"] = a.Charge })]);
+                json["bonds"] = new JsonArray([.. molecule.Bonds.Select(b => (JsonNode)new JsonArray(b.A, b.B, b.Order))]);
+                break;
             case CircuitItem circuit:
                 json["type"] = "circuit";
                 json["size"] = circuit.Size;
@@ -438,6 +446,11 @@ public static class BoardFile
             "angle" => new AngleItem(
                 id, PointFromJson(json["vertex"]), (double)json["from"]!, (double)json["to"]!, (double)json["radius"]!, (string?)json["label"] ?? "",
                 new StrokeStyle((uint)json["color"]!, (double)json["width"]!), (bool?)json["degrees"] ?? true, version),
+            "molecule" => new MoleculeItem(
+                id,
+                [.. Array(json, "atoms").Select(Required).Select(a => new MoleculeAtom((double)a["x"]!, (double)a["y"]!, (string?)a["label"] ?? "", (int?)a["charge"] ?? 0))],
+                [.. Array(json, "bonds").Select(b => Required<JsonArray>(b)).Select(b => new MoleculeBond((int)b[0]!, (int)b[1]!, (int)b[2]!))],
+                new StrokeStyle((uint)json["color"]!, (double)json["width"]!), (double)json["bondLength"]!, version),
             "circuit" => new CircuitItem(
                 id,
                 [.. Array(json, "components").Select(Required).Select(c => new CircuitComponent(

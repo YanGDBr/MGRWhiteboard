@@ -18,7 +18,7 @@ public static class ToolShortcuts
     public static ImmutableArray<BoardTool> Tools { get; } =
     [
         BoardTool.Hand, BoardTool.Laser, BoardTool.Lasso, BoardTool.FormulaPen, BoardTool.FreePen, BoardTool.Highlighter,
-        BoardTool.Shapes, BoardTool.Solids, BoardTool.Circuit, BoardTool.Eraser, BoardTool.TypedFormula, BoardTool.Text,
+        BoardTool.Shapes, BoardTool.Solids, BoardTool.Chemistry, BoardTool.Circuit, BoardTool.Eraser, BoardTool.TypedFormula, BoardTool.Text,
     ];
 
     /// <summary>Teclas de fábrica. A Mão começa sem tecla: Espaço segurado já faz o papel dela.</summary>
@@ -33,6 +33,7 @@ public static class ToolShortcuts
         [BoardTool.Shapes] = Key.G,
         [BoardTool.Solids] = Key.S,
         [BoardTool.Circuit] = Key.C,
+        [BoardTool.Chemistry] = Key.Q,
         [BoardTool.Eraser] = Key.E,
         [BoardTool.TypedFormula] = Key.M,
         [BoardTool.Text] = Key.T,

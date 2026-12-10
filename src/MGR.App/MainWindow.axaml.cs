@@ -60,6 +60,7 @@ public partial class MainWindow : Window
         SetUpReplay();
         SetUpPlaces();
         SetUpCircuits();
+        SetUpChemistry();
         SetUpFrames();
         ApplyAppearance();
         ReopenLastBoard();
@@ -74,6 +75,7 @@ public partial class MainWindow : Window
         HighlighterButton.Click += (_, _) => SelectTool(BoardTool.Highlighter);
         SolidsButton.Click += (_, _) => SelectTool(BoardTool.Solids);
         CircuitButton.Click += (_, _) => SelectTool(BoardTool.Circuit);
+        ChemistryButton.Click += (_, _) => SelectTool(BoardTool.Chemistry);
         UndoButton.Click += (_, _) => Undo();
         RedoButton.Click += (_, _) => Redo();
         ConvertButton.Click += (_, _) => _recognition.ConvertNow();
@@ -233,6 +235,7 @@ public partial class MainWindow : Window
         HighlighterButton.IsChecked = tool == BoardTool.Highlighter;
         SolidsButton.IsChecked = tool == BoardTool.Solids;
         CircuitButton.IsChecked = tool == BoardTool.Circuit;
+        ChemistryButton.IsChecked = tool == BoardTool.Chemistry;
         TextButton.IsChecked = tool == BoardTool.Text;
         TypedFormulaButton.IsChecked = tool == BoardTool.TypedFormula;
         UpdatePenPanel(tool);
@@ -556,7 +559,7 @@ public partial class MainWindow : Window
             (HandButton, BoardTool.Hand, "Tool.Hand"), (LaserButton, BoardTool.Laser, "Tool.Laser"), (LassoButton, BoardTool.Lasso, "Tool.Lasso"),
             (FormulaPenButton, BoardTool.FormulaPen, "Tool.FormulaPen"), (FreePenButton, BoardTool.FreePen, "Tool.FreePen"),
             (HighlighterButton, BoardTool.Highlighter, "Tool.Highlighter"), (ShapesButton, BoardTool.Shapes, "Tool.Shapes"),
-            (SolidsButton, BoardTool.Solids, "Tool.Solids"), (CircuitButton, BoardTool.Circuit, "Tool.Circuit"), (EraserButton, BoardTool.Eraser, "Tool.Eraser"),
+            (SolidsButton, BoardTool.Solids, "Tool.Solids"), (CircuitButton, BoardTool.Circuit, "Tool.Circuit"), (ChemistryButton, BoardTool.Chemistry, "Tool.Chemistry"), (EraserButton, BoardTool.Eraser, "Tool.Eraser"),
             (TypedFormulaButton, BoardTool.TypedFormula, "Tool.TypedFormula"), (TextButton, BoardTool.Text, "Tool.Text"),
         ];
         foreach ((Control button, BoardTool tool, string resource) in buttons)

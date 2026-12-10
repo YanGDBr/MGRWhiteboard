@@ -325,6 +325,7 @@ public sealed partial class BoardCanvas : Control
 
             DrawReplay(context);
             DrawCircuitPreview(context, document);
+            DrawChemistryPreview(context, document);
             DrawCovers(context, document);
             DrawLinkBadges(context, document);
             DrawLockBadges(context, document);
@@ -413,6 +414,13 @@ public sealed partial class BoardCanvas : Control
         if (Tool == BoardTool.Circuit)
         {
             PressCircuit(Document!, board);
+            InvalidateVisual();
+            return;
+        }
+
+        if (Tool == BoardTool.Chemistry)
+        {
+            PressChemistry(Document!, board);
             InvalidateVisual();
             return;
         }
@@ -579,7 +587,7 @@ public sealed partial class BoardCanvas : Control
         }
 
         _lastPointerBoard = board;
-        if (MoveCircuit(board))
+        if (MoveCircuit(board) || MoveChemistry(board))
         {
             return;
         }
@@ -673,7 +681,7 @@ public sealed partial class BoardCanvas : Control
             return;
         }
 
-        if (ReleaseCircuit(_history.Document))
+        if (ReleaseCircuit(_history.Document) || ReleaseChemistry(_history.Document))
         {
             return;
         }
@@ -832,7 +840,7 @@ public sealed partial class BoardCanvas : Control
             return;
         }
 
-        if (Document is { } circuitDocument && !HasSelection && RequestCircuitContext(circuitDocument, board))
+        if (Document is { } circuitDocument && !HasSelection && (RequestCircuitContext(circuitDocument, board) || RequestChemistryContext(circuitDocument, board)))
         {
             return;
         }
@@ -1088,6 +1096,9 @@ public sealed partial class BoardCanvas : Control
                 break;
             case CircuitItem circuit:
                 DrawCircuit(context, CircuitPreview(circuit), overrideBrush ?? BrushFor(circuit.Style));
+                break;
+            case MoleculeItem molecule:
+                DrawMolecule(context, molecule, overrideBrush ?? BrushFor(molecule.Style));
                 break;
             case VectorItem vector:
                 DrawVector(context, vector, overrideBrush ?? BrushFor(vector.Style));

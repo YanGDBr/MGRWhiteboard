@@ -107,3 +107,49 @@ public sealed class CircuitPartIcon : Control
         BoardCanvas.DrawCircuit(context, circuit, brush);
     }
 }
+
+/// <summary>Miniatura de uma opção da ferramenta Química.</summary>
+public sealed class ChemistryIcon : Control
+{
+    public ChemistryChoice Choice { get; init; }
+
+    public override void Render(DrawingContext context)
+    {
+        IBrush brush = this.TryFindResource("Text.Primary", ActualThemeVariant, out object? value) && value is IBrush themed ? themed : Brushes.Gray;
+        double w = Bounds.Width, h = Bounds.Height;
+        var empty = new MoleculeItem(ItemId.New(), [], [], new StrokeStyle(0, 1.2), bondLength: w * 0.8);
+        MoleculeItem? molecule = Choice switch
+        {
+            ChemistryChoice.SingleBond => empty.AddBond(null, (w * 0.15, h * 0.7), 30),
+            ChemistryChoice.DoubleBond => empty.AddBond(null, (w * 0.15, h * 0.7), 30, order: 2),
+            ChemistryChoice.TripleBond => empty.AddBond(null, (w * 0.15, h * 0.7), 30, order: 3),
+            _ => null,
+        };
+        if (Choice is ChemistryChoice.Benzene or ChemistryChoice.Cyclohexane or ChemistryChoice.Cyclopentane)
+        {
+            molecule = new MoleculeItem(ItemId.New(), [], [], new StrokeStyle(0, 1.2), bondLength: w * 0.36).AddRing(
+                Choice == ChemistryChoice.Benzene ? RingKind.Benzene : Choice == ChemistryChoice.Cyclohexane ? RingKind.Cyclohexane : RingKind.Cyclopentane, w / 2, h / 2);
+        }
+
+        if (molecule is not null)
+        {
+            BoardCanvas.DrawMolecule(context, molecule, brush);
+            return;
+        }
+
+        string text = Choice switch
+        {
+            ChemistryChoice.Carbon => "C",
+            ChemistryChoice.Oxygen => "O",
+            ChemistryChoice.Nitrogen => "N",
+            ChemistryChoice.Sulfur => "S",
+            ChemistryChoice.Chlorine => "Cl",
+            ChemistryChoice.Bromine => "Br",
+            ChemistryChoice.Hydrogen => "H",
+            ChemistryChoice.Plus => "+",
+            _ => "−",
+        };
+        FormattedText label = AvaloniaGlyphMeasurer.Format(text, 15, MGR.Rendering.GlyphStyle.Upright, brush);
+        context.DrawText(label, new Point((w - label.Width) / 2, (h - label.Height) / 2));
+    }
+}

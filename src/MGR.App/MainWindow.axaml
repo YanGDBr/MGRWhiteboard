@@ -91,6 +91,7 @@
           <StackPanel x:Name="ShapeOptions" Orientation="Horizontal" Spacing="2" IsVisible="False" HorizontalAlignment="Center" />
           <StackPanel x:Name="SolidOptions" Orientation="Horizontal" Spacing="2" IsVisible="False" HorizontalAlignment="Center" />
           <StackPanel x:Name="CircuitOptions" Orientation="Horizontal" Spacing="2" IsVisible="False" HorizontalAlignment="Center" />
+          <StackPanel x:Name="ChemistryOptions" Orientation="Horizontal" Spacing="2" IsVisible="False" HorizontalAlignment="Center" />
           <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center">
             <StackPanel x:Name="FillOptions" Orientation="Horizontal" Spacing="2" IsVisible="False" />
             <StackPanel x:Name="PenWidths" Orientation="Horizontal" Spacing="2" />
@@ -124,6 +125,9 @@
           </ToggleButton>
           <ToggleButton x:Name="ShapesButton" Classes="tool">
             <Path Classes="icon" Data="{StaticResource Icon.Shapes}" />
+          </ToggleButton>
+          <ToggleButton x:Name="ChemistryButton" Classes="tool">
+            <Path Classes="icon" Data="{StaticResource Icon.Chemistry}" />
           </ToggleButton>
           <ToggleButton x:Name="CircuitButton" Classes="tool">
             <Path Classes="icon" Data="{StaticResource Icon.Circuit}" />
