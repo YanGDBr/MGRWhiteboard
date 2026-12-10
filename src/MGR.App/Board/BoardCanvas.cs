@@ -175,12 +175,26 @@ public sealed partial class BoardCanvas : Control
     /// <summary>Estilo dos traços da ferramenta atual.</summary>
     private StrokeStyle ActiveStyle => Tool == BoardTool.Highlighter ? HighlighterStyle : PenStyle;
 
-    private IBrush InkBrush => new SolidColorBrush(IsDark ? Color.FromRgb(0xE8, 0xEB, 0xF2) : Color.FromRgb(0x1F, 0x24, 0x30));
+    private IBrush InkBrush => Brush(IsDark ? Color.FromRgb(0xE8, 0xEB, 0xF2) : Color.FromRgb(0x1F, 0x24, 0x30));
 
-    private IBrush MutedBrush => new SolidColorBrush(IsDark ? Color.FromArgb(0x99, 0xE8, 0xEB, 0xF2) : Color.FromArgb(0x88, 0x1F, 0x24, 0x30));
+    private IBrush MutedBrush => Brush(IsDark ? Color.FromArgb(0x99, 0xE8, 0xEB, 0xF2) : Color.FromArgb(0x88, 0x1F, 0x24, 0x30));
+
+    // Um pincel imutável por cor, reaproveitado entre quadros (antes, cada traço criava um pincel por quadro).
+    private readonly Dictionary<Color, IImmutableBrush> _brushes = [];
+
+    private IImmutableBrush Brush(Color color)
+    {
+        if (!_brushes.TryGetValue(color, out IImmutableBrush? brush))
+        {
+            brush = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(color);
+            _brushes[color] = brush;
+        }
+
+        return brush;
+    }
 
     /// <summary>Destaque de seleção e prévias: o azul do tema (Assets/Theme.axaml).</summary>
-    private IBrush AccentBrush => new SolidColorBrush(ThemeColor("Accent.Color", IsDark ? Color.FromRgb(0x4A, 0xA8, 0xF0) : Color.FromRgb(0x1E, 0x88, 0xE5)));
+    private IBrush AccentBrush => Brush(ThemeColor("Accent.Color", IsDark ? Color.FromRgb(0x4A, 0xA8, 0xF0) : Color.FromRgb(0x1E, 0x88, 0xE5)));
 
     /// <summary>Destaque de seleção de um marca-texto: o azul do tema, translúcido como o marca-texto.</summary>
     private IBrush TranslucentAccentBrush => new SolidColorBrush(ThemeColor("Accent.Color", Color.FromRgb(0x1E, 0x88, 0xE5)), 0.45);
@@ -200,8 +214,15 @@ public sealed partial class BoardCanvas : Control
 
         using (context.PushTransform(_viewport.Transform))
         {
+            // Só o que aparece na tela (com folga) é desenhado; o selecionado sempre, porque pode estar sendo arrastado.
+            Bounds onScreen = VisibleArea.Inflate(64 / _viewport.Scale);
             foreach (BoardItem item in document.Items)
             {
+                if (!_selectedItems.Contains(item.Id) && !item.Bounds.Intersects(onScreen))
+                {
+                    continue;
+                }
+
                 if (_selectedItems.Contains(item.Id))
                 {
                     using (context.PushTransform(PreviewMatrix))
@@ -239,7 +260,13 @@ public sealed partial class BoardCanvas : Control
 
             foreach (ConvertedExpression expression in document.Expressions)
             {
-                if (expression.Strokes.Overlaps(_selection))
+                bool selected = expression.Strokes.Overlaps(_selection);
+                if (!selected && !DrawnBounds(expression).Intersects(onScreen))
+                {
+                    continue;
+                }
+
+                if (selected)
                 {
                     using (context.PushTransform(PreviewMatrix))
                     {
@@ -800,7 +827,7 @@ public sealed partial class BoardCanvas : Control
                 }
                 else
                 {
-                    context.DrawText(TextLayout.Format(text.Text, text.FontSize, brush), new Point(text.Placement.Left, text.Placement.Top));
+                    context.DrawText(CachedText(text, brush), new Point(text.Placement.Left, text.Placement.Top));
                 }
 
                 break;
@@ -1010,7 +1037,7 @@ public sealed partial class BoardCanvas : Control
     };
 
     private IBrush BrushFor(StrokeStyle style) =>
-        style.ColorArgb == StrokeStyle.Default.ColorArgb ? InkBrush : new SolidColorBrush(Color.FromUInt32(style.ColorArgb));
+        style.ColorArgb == StrokeStyle.Default.ColorArgb ? InkBrush : Brush(Color.FromUInt32(style.ColorArgb));
 
     private static bool IsNear(Stroke stroke, Point p, double radius)
     {
@@ -1213,6 +1240,22 @@ public sealed partial class BoardCanvas : Control
         }
     }
 
+    // Texto digitado já formatado, por item: formatar (medir e montar as letras) a cada quadro pesava no zoom.
+    private readonly Dictionary<ItemId, (TextItem Item, IBrush Brush, FormattedText Text)> _textCache = [];
+
+    private FormattedText CachedText(TextItem item, IBrush brush)
+    {
+        if (_textCache.TryGetValue(item.Id, out (TextItem Item, IBrush Brush, FormattedText Text) cached)
+            && ReferenceEquals(cached.Item, item) && ReferenceEquals(cached.Brush, brush))
+        {
+            return cached.Text;
+        }
+
+        FormattedText text = TextLayout.Format(item.Text, item.FontSize, brush);
+        _textCache[item.Id] = (item, brush, text);
+        return text;
+    }
+
     /// <summary>Remove do cache os layouts de expressões que saíram do documento.</summary>
     public void PruneLayouts()
     {
@@ -1235,6 +1278,11 @@ public sealed partial class BoardCanvas : Control
         foreach (ItemId id in _formulaCache.Keys.Where(id => document.FindItem(id) is null).ToList())
         {
             _formulaCache.Remove(id);
+        }
+
+        foreach (ItemId id in _textCache.Keys.Where(id => document.FindItem(id) is null).ToList())
+        {
+            _textCache.Remove(id);
         }
     }
 }

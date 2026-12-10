@@ -3,6 +3,7 @@
 | Componente | Uso | Licença |
 |---|---|---|
 | [Avalonia UI](https://github.com/AvaloniaUI/Avalonia) | Interface (`MGR.App`) | MIT |
+| [SkiaSharp](https://github.com/mono/SkiaSharp) (via Avalonia.Skia) | Motor de desenho do Avalonia; usado também direto para desenhar o fundo de pontos da lousa | MIT |
 | [Inter](https://github.com/rsms/inter) (via Avalonia.Fonts.Inter) | Fonte da interface | SIL OFL 1.1 |
 | [STIX Two Math](https://github.com/stipub/stixfonts) v2.13b171 | Fonte das fórmulas, embutida no app (`assets/fonts`) | SIL OFL 1.1 ([texto](assets/fonts/STIX-OFL.txt)) |
 | [$Q Super-Quick Recognizer](https://depts.washington.edu/acelab/proj/dollar/qdollar.html) | Algoritmo do reconhecedor de formas, reimplementado em `MGR.Recognition` | BSD (algoritmo publicado; nenhum código copiado) |

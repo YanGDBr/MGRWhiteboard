@@ -1,5 +1,10 @@
 using Avalonia;
 using Avalonia.Media;
+using Avalonia.Platform;
+using Avalonia.Rendering.SceneGraph;
+using Avalonia.Skia;
+
+using SkiaSharp;
 
 namespace MGR.App.Board;
 
@@ -59,6 +64,12 @@ public sealed partial class BoardCanvas
             return;
         }
 
+        if (_backgroundPattern == BoardBackground.Dots)
+        {
+            DrawDots(context);
+            return;
+        }
+
         Point topLeft = _viewport.ToBoard(new Point(0, 0));
         Point bottomRight = _viewport.ToBoard(new Point(Bounds.Width, Bounds.Height));
         var visible = new Rect(topLeft, bottomRight);
@@ -71,11 +82,6 @@ public sealed partial class BoardCanvas
         Color dot = ThemeColor("Board.DotColor", IsDark ? Color.FromRgb(0x2E, 0x2E, 0x31) : Color.FromRgb(0xD9, 0xD9, 0xDE));
         using (context.PushTransform(_viewport.Transform))
         {
-            if (pattern.Dots is { } dots)
-            {
-                context.DrawGeometry(new SolidColorBrush(dot), null, dots);
-            }
-
             double thickness = 1 / _viewport.Scale;
             if (pattern.Minor is { } minor)
             {
@@ -95,18 +101,16 @@ public sealed partial class BoardCanvas
         double scale = _viewport.Scale;
         switch (_backgroundPattern)
         {
-            case BoardBackground.Dots:
-                return new(area, scale, _backgroundPattern, Dots(area, Comfortable(DotSpacing, 14)), null, null);
             case BoardBackground.Grid:
                 double grid = Comfortable(GridSpacing, 14);
-                return new(area, scale, _backgroundPattern, null, Lines(area, grid, vertical: true, horizontal: true), null);
+                return new(area, scale, _backgroundPattern, Lines(area, grid, vertical: true, horizontal: true), null);
             case BoardBackground.Lined:
-                return new(area, scale, _backgroundPattern, null, null, Lines(area, Comfortable(LineSpacing, 16), vertical: false, horizontal: true));
+                return new(area, scale, _backgroundPattern, null, Lines(area, Comfortable(LineSpacing, 16), vertical: false, horizontal: true));
             default:
                 // Milimetrado: as linhas finas somem quando ficariam coladas; as fortes continuam.
                 double major = Comfortable(GraphMinor * 5, 20);
                 StreamGeometry? minor = GraphMinor * scale >= 6 ? Lines(area, GraphMinor, vertical: true, horizontal: true) : null;
-                return new(area, scale, _backgroundPattern, null, minor, Lines(area, major, vertical: true, horizontal: true));
+                return new(area, scale, _backgroundPattern, minor, Lines(area, major, vertical: true, horizontal: true));
         }
 
         // Com zoom pequeno o desenho ficaria colado: o espaçamento dobra até ficar confortável na tela.
@@ -121,29 +125,85 @@ public sealed partial class BoardCanvas
         }
     }
 
-    private StreamGeometry Dots(Rect area, double spacing)
+    /// <summary>
+    /// Pontos do fundo, desenhados de uma vez pelo Skia na posição da tela. Antes eram uma geometria com
+    /// milhares de círculos refeita a cada passo de zoom, o que travava o zoom (40 ms a mais por quadro).
+    /// Agora só os pontos visíveis são calculados a cada quadro, sem montar geometria nenhuma.
+    /// </summary>
+    private void DrawDots(DrawingContext context)
     {
-        double startX = Math.Floor(area.Left / spacing) * spacing;
-        double startY = Math.Floor(area.Top / spacing) * spacing;
-        // Contagem limitada: em coordenadas enormes, "x + espaçamento" poderia arredondar para "x".
-        int columns = (int)Math.Min(MaxLinesPerAxis, Math.Ceiling((area.Right - startX) / spacing) + 1);
-        int rows = (int)Math.Min(MaxLinesPerAxis, Math.Ceiling((area.Bottom - startY) / spacing) + 1);
-        double radius = 1.1 / _viewport.Scale;
-        var geometry = new StreamGeometry();
-        using StreamGeometryContext g = geometry.Open();
-        for (int i = 0; i < columns; i++)
+        double scale = _viewport.Scale;
+        double spacing = DotSpacing;
+        while (spacing * scale < 14)
         {
-            for (int j = 0; j < rows; j++)
-            {
-                var center = new Point(startX + (i * spacing), startY + (j * spacing));
-                g.BeginFigure(new Point(center.X - radius, center.Y), true);
-                g.ArcTo(new Point(center.X + radius, center.Y), new Size(radius, radius), 0, false, SweepDirection.Clockwise);
-                g.ArcTo(new Point(center.X - radius, center.Y), new Size(radius, radius), 0, false, SweepDirection.Clockwise);
-                g.EndFigure(true);
-            }
+            spacing *= 2;
         }
 
-        return geometry;
+        Point topLeft = _viewport.ToBoard(new Point(0, 0));
+        double startX = Math.Floor(topLeft.X / spacing) * spacing;
+        double startY = Math.Floor(topLeft.Y / spacing) * spacing;
+        Point first = _viewport.ToScreen(new Point(startX, startY));
+        Color dot = ThemeColor("Board.DotColor", IsDark ? Color.FromRgb(0x2E, 0x2E, 0x31) : Color.FromRgb(0xD9, 0xD9, 0xDE));
+        context.Custom(new DotGridOperation(new Rect(Bounds.Size), first, spacing * scale, new SKColor(dot.R, dot.G, dot.B, dot.A)));
+    }
+
+    /// <summary>
+    /// Desenha a grade de pontos direto no Skia: um ponto num ladrilho do tamanho do espaçamento, repetido
+    /// pela tela inteira por um sombreador. O custo é o de pintar um retângulo, qualquer que seja o zoom.
+    /// </summary>
+    private sealed class DotGridOperation(Rect bounds, Point first, double step, SKColor color) : ICustomDrawOperation
+    {
+        private const float Radius = 1.1f;
+
+        public Rect Bounds => bounds;
+
+        // O último ladrilho desenhado: parado (ou arrastando a lousa) o espaçamento não muda e o Skia reaproveita o ladrilho.
+        private static (double Step, SKColor Color, SKPicture Picture)? s_tile;
+
+        public bool HitTest(Point p) => false;
+
+        public bool Equals(ICustomDrawOperation? other) => false;
+
+        public void Dispose()
+        {
+        }
+
+        private static SKPicture Tile(double step, SKColor color)
+        {
+            if (s_tile is { } cached && cached.Step == step && cached.Color == color)
+            {
+                return cached.Picture;
+            }
+
+            using var recorder = new SKPictureRecorder();
+            SKCanvas canvas = recorder.BeginRecording(new SKRect(0, 0, (float)step, (float)step));
+            using (var dotPaint = new SKPaint { Color = color, IsAntialias = true })
+            {
+                canvas.DrawCircle((float)(step / 2), (float)(step / 2), Radius, dotPaint);
+            }
+
+            SKPicture picture = recorder.EndRecording();
+            s_tile?.Picture.Dispose();
+            s_tile = (step, color, picture);
+            return picture;
+        }
+
+        public void Render(ImmediateDrawingContext context)
+        {
+            if (context.TryGetFeature<ISkiaSharpApiLeaseFeature>() is not { } feature)
+            {
+                return;
+            }
+
+            using ISkiaSharpApiLease lease = feature.Lease();
+            var tile = new SKRect(0, 0, (float)step, (float)step);
+            SKPicture picture = Tile(step, color);
+            // O centro do ladrilho cai sobre o primeiro ponto da grade.
+            var placement = SKMatrix.CreateTranslation((float)(first.X - (step / 2)), (float)(first.Y - (step / 2)));
+            using SKShader shader = SKShader.CreatePicture(picture, SKShaderTileMode.Repeat, SKShaderTileMode.Repeat, SKFilterMode.Nearest, placement, tile);
+            using var paint = new SKPaint { Shader = shader };
+            lease.SkCanvas.DrawRect(new SKRect(0, 0, (float)bounds.Width, (float)bounds.Height), paint);
+        }
     }
 
     private static StreamGeometry Lines(Rect area, double spacing, bool vertical, bool horizontal)
@@ -179,5 +239,5 @@ public sealed partial class BoardCanvas
         return geometry;
     }
 
-    private sealed record PatternCache(Rect Area, double Scale, BoardBackground Kind, StreamGeometry? Dots, StreamGeometry? Minor, StreamGeometry? Major);
+    private sealed record PatternCache(Rect Area, double Scale, BoardBackground Kind, StreamGeometry? Minor, StreamGeometry? Major);
 }
