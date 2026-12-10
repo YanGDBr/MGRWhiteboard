@@ -57,6 +57,7 @@ public partial class MainWindow : Window
         SetUpPen();
         SetUpCommands();
         SetUpTemplates();
+        SetUpReplay();
         SetUpFrames();
         ApplyAppearance();
         ReopenLastBoard();
@@ -131,6 +132,13 @@ public partial class MainWindow : Window
 
         if (_textEditor is not null)
         {
+            return;
+        }
+
+        if (e.Key == Key.Escape && Board.IsReplaying)
+        {
+            Board.StopReplay();
+            e.Handled = true;
             return;
         }
 

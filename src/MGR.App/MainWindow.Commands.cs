@@ -59,6 +59,7 @@ public partial class MainWindow
             new(Text("Command.BraceLeft"), "Ctrl+Shift+B", () => FrameSelection(MGR.Rendering.Handwriting.FrameKind.BraceLeft)),
             new(Text("Command.BraceRight"), string.Empty, () => FrameSelection(MGR.Rendering.Handwriting.FrameKind.BraceRight)),
             new(Text("Command.Cover"), "Ctrl+H", () => CoverSelection()),
+            new(Text("Command.Replay"), string.Empty, () => StartReplay()),
             new(Text("Command.Group"), "Ctrl+G", () => GroupSelection()),
             new(Text("Command.Ungroup"), "Ctrl+Shift+G", UngroupSelection),
             new(Text("Command.Lock"), "Ctrl+Shift+L", () => LockSelection()),

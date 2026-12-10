@@ -86,6 +86,7 @@ public partial class MainWindow
         Item(Text("Command.Cut"), () => _ = CopyAsync(cut: true)),
         Item(Text("Command.Duplicate"), () => Duplicate()),
         Item(Text("Command.Cover"), () => CoverSelection()),
+        Item(Text("Command.Replay"), () => StartReplay()),
         Item(Text("Command.Group"), () => GroupSelection()),
         Item(Text("Command.Ungroup"), UngroupSelection),
         Item(Text("Command.Lock"), () => LockSelection()),

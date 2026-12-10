@@ -195,5 +195,15 @@
             Padding="14,8" MaxWidth="560" IsVisible="False">
       <TextBlock x:Name="StatusText" Text="{DynamicResource Status.Ready}" Classes="toolText" TextWrapping="Wrap" />
     </Border>
+
+    <!-- Controles da revisão traço a traço. -->
+    <Border x:Name="ReplayPanel" Classes="floating" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="12,64,12,12" IsVisible="False">
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <TextBlock Text="{DynamicResource Replay.Title}" Classes="toolText" VerticalAlignment="Center" Margin="8,0" />
+        <Button x:Name="ReplayPauseButton" />
+        <Button x:Name="ReplaySpeedButton" />
+        <Button x:Name="ReplayCloseButton" Content="{DynamicResource Replay.Close}" />
+      </StackPanel>
+    </Border>
   </Panel>
 </Window>

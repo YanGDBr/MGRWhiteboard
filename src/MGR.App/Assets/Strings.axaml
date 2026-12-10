@@ -202,6 +202,12 @@
   <sys:String x:Key="Vector.Rename">Mudar o rótulo</sys:String>
   <sys:String x:Key="Vector.ShowComponents">Decompor (componentes x e y e o ângulo)</sys:String>
   <sys:String x:Key="Vector.HideComponents">Esconder as componentes</sys:String>
+  <sys:String x:Key="Command.Replay">Rever a resolução traço a traço (a seleção ou a lousa toda)</sys:String>
+  <sys:String x:Key="Replay.Title">Revendo a resolução</sys:String>
+  <sys:String x:Key="Replay.Pause">Pausar</sys:String>
+  <sys:String x:Key="Replay.Play">Continuar</sys:String>
+  <sys:String x:Key="Replay.Close">Fechar (Esc)</sys:String>
+  <sys:String x:Key="Replay.Nothing">Não há escrita para rever.</sys:String>
   <sys:String x:Key="Command.BringToFront">Trazer para frente</sys:String>
   <sys:String x:Key="Command.SendToBack">Enviar para trás</sys:String>
   <sys:String x:Key="Order.Nothing">Selecione com o laço{0} as formas, textos ou imagens que quer pôr na frente ou atrás. A escrita fica sempre por cima.</sys:String>

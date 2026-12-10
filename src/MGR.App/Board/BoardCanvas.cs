@@ -277,7 +277,7 @@ public sealed partial class BoardCanvas : Control
 
             // O marca-texto fica por baixo da escrita: primeiro os traços dele, depois os outros.
             Bounds visible = VisibleArea.Inflate(32 / _viewport.Scale);
-            List<Stroke> visibleStrokes = [.. document.StrokesIntersecting(visible).Where(s => document.ExpressionFor(s.Id) is null)];
+            List<Stroke> visibleStrokes = [.. document.StrokesIntersecting(visible).Where(s => document.ExpressionFor(s.Id) is null && !HiddenByReplay(s.Id))];
             foreach (Stroke stroke in visibleStrokes.Where(s => s.Kind == StrokeKind.Highlighter).Concat(visibleStrokes.Where(s => s.Kind != StrokeKind.Highlighter)))
             {
                 if (_partialPieces.TryGetValue(stroke.Id, out List<System.Collections.Immutable.ImmutableArray<InkPoint>>? pieces))
@@ -299,6 +299,11 @@ public sealed partial class BoardCanvas : Control
 
             foreach (ConvertedExpression expression in document.Expressions)
             {
+                if (_replay is not null && expression.Strokes.Any(HiddenByReplay))
+                {
+                    continue;
+                }
+
                 bool selected = expression.Strokes.Overlaps(_selection);
                 if (!selected && !DrawnBounds(expression).Intersects(onScreen))
                 {
@@ -318,6 +323,7 @@ public sealed partial class BoardCanvas : Control
                 }
             }
 
+            DrawReplay(context);
             DrawCovers(context, document);
             DrawLockBadges(context, document);
             DrawSelectionChrome(context);
