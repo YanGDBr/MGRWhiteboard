@@ -324,6 +324,7 @@ public sealed partial class BoardCanvas : Control
             }
 
             DrawReplay(context);
+            DrawCircuitPreview(context, document);
             DrawCovers(context, document);
             DrawLinkBadges(context, document);
             DrawLockBadges(context, document);
@@ -406,6 +407,13 @@ public sealed partial class BoardCanvas : Control
             TextItem? hit = Document?.Items.OfType<TextItem>().LastOrDefault(t => t.Placement.Inflate(4 / _viewport.Scale).Contains(board.X, board.Y));
             TextRequested?.Invoke(this, new TextRequestEventArgs(board, hit, hit?.IsFormula ?? Tool == BoardTool.TypedFormula));
             e.Handled = true;
+            return;
+        }
+
+        if (Tool == BoardTool.Circuit)
+        {
+            PressCircuit(Document!, board);
+            InvalidateVisual();
             return;
         }
 
@@ -571,6 +579,11 @@ public sealed partial class BoardCanvas : Control
         }
 
         _lastPointerBoard = board;
+        if (MoveCircuit(board))
+        {
+            return;
+        }
+
         bool noSnap = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
         if (_placingSolid)
         {
@@ -657,6 +670,11 @@ public sealed partial class BoardCanvas : Control
         {
             FinishSolid(_history);
             InvalidateVisual();
+            return;
+        }
+
+        if (ReleaseCircuit(_history.Document))
+        {
             return;
         }
 
@@ -811,6 +829,11 @@ public sealed partial class BoardCanvas : Control
         if (Document is { } linkDocument && LinkAt(linkDocument, board) is { } link)
         {
             LinkContextRequested?.Invoke(this, link);
+            return;
+        }
+
+        if (Document is { } circuitDocument && !HasSelection && RequestCircuitContext(circuitDocument, board))
+        {
             return;
         }
 
@@ -1062,6 +1085,9 @@ public sealed partial class BoardCanvas : Control
                 break;
             case TableItem table:
                 DrawTable(context, table, overrideBrush ?? BrushFor(table.Style));
+                break;
+            case CircuitItem circuit:
+                DrawCircuit(context, CircuitPreview(circuit), overrideBrush ?? BrushFor(circuit.Style));
                 break;
             case VectorItem vector:
                 DrawVector(context, vector, overrideBrush ?? BrushFor(vector.Style));

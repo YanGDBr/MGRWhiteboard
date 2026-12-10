@@ -432,6 +432,7 @@ public static class DocumentCommands
                 TextItem text when color is { } c && c != text.ColorArgb => text.WithColor(c),
                 TableItem table when Apply(table.Style) != table.Style => table.Restyle(Apply(table.Style)),
                 VectorItem vector when Apply(vector.Style) != vector.Style => vector.With(style: Apply(vector.Style)),
+                CircuitItem circuit when Apply(circuit.Style) != circuit.Style => circuit.Restyle(Apply(circuit.Style)),
                 AngleItem angle when Apply(angle.Style) != angle.Style => angle.With(style: Apply(angle.Style)),
                 _ => null,
             };

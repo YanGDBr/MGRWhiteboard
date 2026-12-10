@@ -27,6 +27,7 @@ public partial class MainWindow
         {
             new(Text("Command.Hand"), string.Join(" · ", new[] { KeyLabel(BoardTool.Hand), Text("Command.Hand.Keys") }.Where(k => k.Length > 0)), () => SelectTool(BoardTool.Hand)),
             new(Text("Command.Laser"), KeyLabel(BoardTool.Laser), () => SelectTool(BoardTool.Laser)),
+            new(Text("Command.Circuit"), KeyLabel(BoardTool.Circuit), () => SelectTool(BoardTool.Circuit)),
             new(Text("Command.Presentation"), "F5", () => SetPresenting(!Presenting)),
             new(Text("Command.FormulaPen"), KeyLabel(BoardTool.FormulaPen), () => SelectTool(BoardTool.FormulaPen)),
             new(Text("Command.FreePen"), KeyLabel(BoardTool.FreePen), () => SelectTool(BoardTool.FreePen)),

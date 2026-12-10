@@ -76,6 +76,31 @@ public sealed partial class BoardCanvas
     /// </summary>
     private static bool Hits(BoardItem item, Point p, double tolerance)
     {
+        if (item is CircuitItem circuit)
+        {
+            for (int c = 0; c < circuit.Components.Length; c++)
+            {
+                if (circuit.BoxOf(c).Inflate(tolerance).Contains(p.X, p.Y))
+                {
+                    return true;
+                }
+            }
+
+            foreach (CircuitWire wire in circuit.Wires)
+            {
+                IReadOnlyList<(double X, double Y)> path = circuit.PathOf(wire);
+                for (int i = 1; i < path.Count; i++)
+                {
+                    if (SegmentDistance(path[i - 1], path[i], p) <= tolerance + circuit.Style.Width)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
         if (item is VectorItem vector)
         {
             return SegmentDistance(vector.Start, vector.End, p) <= (tolerance * 1.5) + (vector.Style.Width / 2);

@@ -311,7 +311,7 @@ public static class BoardFile
 
     /// <summary>A menor versão do formato que guarda tudo o que a lousa tem.</summary>
     private static int RequiredVersion(BoardDocument document) =>
-        document.Items.Any(i => i is TableItem or VectorItem or AngleItem) ? 4
+        document.Items.Any(i => i is TableItem or VectorItem or AngleItem or CircuitItem) ? 4
         : document.Items.Any(i => i is CoverItem) ? 3
         : document.Items.Any(i => i is SolidItem or ShapeItem { Kind: ShapeKind.Polygon }) ? 2 : 1;
 
@@ -377,6 +377,21 @@ public static class BoardFile
                 json["color"] = angle.Style.ColorArgb;
                 json["width"] = angle.Style.Width;
                 break;
+            case CircuitItem circuit:
+                json["type"] = "circuit";
+                json["size"] = circuit.Size;
+                json["color"] = circuit.Style.ColorArgb;
+                json["width"] = circuit.Style.Width;
+                json["components"] = new JsonArray([.. circuit.Components.Select(c => (JsonNode)new JsonObject
+                {
+                    ["part"] = c.Part.ToString(),
+                    ["x"] = c.X,
+                    ["y"] = c.Y,
+                    ["rotation"] = c.Rotation,
+                    ["label"] = c.Label,
+                })]);
+                json["wires"] = new JsonArray([.. circuit.Wires.Select(w => (JsonNode)new JsonObject { ["a"] = WireEndToJson(w.A), ["b"] = WireEndToJson(w.B) })]);
+                break;
             case TableItem table:
                 json["type"] = "table";
                 json["placement"] = BoundsToJson(table.Placement);
@@ -423,6 +438,12 @@ public static class BoardFile
             "angle" => new AngleItem(
                 id, PointFromJson(json["vertex"]), (double)json["from"]!, (double)json["to"]!, (double)json["radius"]!, (string?)json["label"] ?? "",
                 new StrokeStyle((uint)json["color"]!, (double)json["width"]!), (bool?)json["degrees"] ?? true, version),
+            "circuit" => new CircuitItem(
+                id,
+                [.. Array(json, "components").Select(Required).Select(c => new CircuitComponent(
+                    Enum.Parse<CircuitPart>((string)c["part"]!), (double)c["x"]!, (double)c["y"]!, (int)c["rotation"]!, (string?)c["label"] ?? ""))],
+                [.. Array(json, "wires").Select(Required).Select(w => new CircuitWire(WireEndFromJson(Required(w["a"])), WireEndFromJson(Required(w["b"]))))],
+                new StrokeStyle((uint)json["color"]!, (double)json["width"]!), (double)json["size"]!, version),
             "table" => new TableItem(
                 id, BoundsFromJson(json["placement"]), (int)json["rows"]!, (int)json["columns"]!,
                 new StrokeStyle((uint)json["color"]!, (double)json["width"]!), version),
@@ -431,6 +452,14 @@ public static class BoardFile
     }
 
     private static JsonArray BoundsToJson(Bounds b) => new(b.Left, b.Top, b.Right, b.Bottom);
+
+    private static JsonObject WireEndToJson(WireEnd end) => end.Component is int c
+        ? new JsonObject { ["component"] = c, ["terminal"] = end.Terminal }
+        : new JsonObject { ["x"] = end.X, ["y"] = end.Y };
+
+    private static WireEnd WireEndFromJson(JsonObject json) => json["component"] is JsonNode c
+        ? WireEnd.On((int)c, (int?)json["terminal"] ?? 0)
+        : WireEnd.At((double)json["x"]!, (double)json["y"]!);
 
     private static (double X, double Y) PointFromJson(JsonNode? node)
     {

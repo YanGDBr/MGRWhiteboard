@@ -83,3 +83,27 @@ public sealed class FillIcon : Control
         context.DrawRectangle(null, new Pen(brush, 1.4), square, 3, 3);
     }
 }
+
+/// <summary>Miniatura de um componente de circuito (ou do fio, quando não há componente).</summary>
+public sealed class CircuitPartIcon : Control
+{
+    public CircuitPart? Part { get; init; }
+
+    public override void Render(DrawingContext context)
+    {
+        IBrush brush = this.TryFindResource("Text.Primary", ActualThemeVariant, out object? value) && value is IBrush themed ? themed : Brushes.Gray;
+        double w = Bounds.Width, h = Bounds.Height;
+        if (Part is not CircuitPart part)
+        {
+            var pen = new Pen(brush, 1.4, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+            context.DrawLine(pen, new Point(3, 5), new Point(w - 8, 5));
+            context.DrawLine(pen, new Point(w - 8, 5), new Point(w - 8, h - 4));
+            context.DrawEllipse(brush, null, new Point(3, 5), 1.8, 1.8);
+            context.DrawEllipse(brush, null, new Point(w - 8, h - 4), 1.8, 1.8);
+            return;
+        }
+
+        var circuit = new CircuitItem(ItemId.New(), [new CircuitComponent(part, w / 2, part == CircuitPart.Ground ? h * 0.6 : h / 2, 0, "")], [], new StrokeStyle(0, 1.3), size: w * 0.42);
+        BoardCanvas.DrawCircuit(context, circuit, brush);
+    }
+}

@@ -6,6 +6,9 @@ public enum BoardTool
     /// <summary>Mão: arrastar move a lousa em qualquer direção (como segurar Espaço com outra ferramenta).</summary>
     Hand,
 
+    /// <summary>Circuitos elétricos: componentes e fios.</summary>
+    Circuit,
+
     /// <summary>Ponteiro laser: um rastro vermelho que some sozinho, para apresentar; não muda a lousa.</summary>
     Laser,
 

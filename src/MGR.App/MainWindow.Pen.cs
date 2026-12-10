@@ -277,7 +277,8 @@ public partial class MainWindow
     private void UpdatePenPanel(BoardTool tool)
     {
         bool selection = tool == BoardTool.Lasso && Board.HasAnySelection;
-        PenPanel.IsVisible = selection || tool is BoardTool.FreePen or BoardTool.FormulaPen or BoardTool.Shapes or BoardTool.Highlighter or BoardTool.Eraser or BoardTool.Solids;
+        PenPanel.IsVisible = selection || tool is BoardTool.FreePen or BoardTool.FormulaPen or BoardTool.Shapes or BoardTool.Highlighter or BoardTool.Eraser or BoardTool.Solids or BoardTool.Circuit;
+        CircuitOptions.IsVisible = tool == BoardTool.Circuit;
         SolidOptions.IsVisible = tool == BoardTool.Solids;
         ShapeOptions.IsVisible = tool == BoardTool.Shapes;
         FillOptions.IsVisible = selection || tool is BoardTool.Shapes or BoardTool.Solids;
