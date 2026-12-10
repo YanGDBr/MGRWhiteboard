@@ -227,7 +227,8 @@ public sealed partial class BoardCanvas : Control
     /// <summary>Âmbar das sugestões em dúvida: diferente da seleção, para indicar que falta confirmar.</summary>
     private static readonly Color DoubtColor = Color.FromRgb(0xE8, 0xA3, 0x3D);
 
-    public override void Render(DrawingContext context)
+    /// <summary>A lousa e tudo o que está nela (o laser vem por cima, em Render).</summary>
+    private void RenderBoard(DrawingContext context)
     {
         context.FillRectangle(Background, new Rect(Bounds.Size));
         DrawBackgroundPattern(context);
@@ -331,6 +332,12 @@ public sealed partial class BoardCanvas : Control
         }
     }
 
+    public override void Render(DrawingContext context)
+    {
+        RenderBoard(context);
+        DrawLaser(context);
+    }
+
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
@@ -361,6 +368,12 @@ public sealed partial class BoardCanvas : Control
         Point board = _viewport.ToBoard(screen);
         e.Pointer.Capture(this);
         _lastPointerBoard = board;
+        if (Tool == BoardTool.Laser)
+        {
+            BeginLaser(screen);
+            return;
+        }
+
         if (PressCover(Document, board))
         {
             e.Handled = true;
@@ -523,6 +536,12 @@ public sealed partial class BoardCanvas : Control
             return;
         }
 
+        if (_lasering)
+        {
+            AddLaserPoint(screen);
+            return;
+        }
+
         Point board = _viewport.ToBoard(screen);
         if (_lassoing)
         {
@@ -600,6 +619,12 @@ public sealed partial class BoardCanvas : Control
         if (_panning)
         {
             _panning = false;
+            return;
+        }
+
+        if (_lasering)
+        {
+            EndLaser();
             return;
         }
 

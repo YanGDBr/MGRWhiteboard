@@ -17,7 +17,7 @@ public static class ToolShortcuts
     /// <summary>Ferramentas que podem ter tecla, na ordem em que aparecem nas Preferências.</summary>
     public static ImmutableArray<BoardTool> Tools { get; } =
     [
-        BoardTool.Hand, BoardTool.Lasso, BoardTool.FormulaPen, BoardTool.FreePen, BoardTool.Highlighter,
+        BoardTool.Hand, BoardTool.Laser, BoardTool.Lasso, BoardTool.FormulaPen, BoardTool.FreePen, BoardTool.Highlighter,
         BoardTool.Shapes, BoardTool.Solids, BoardTool.Eraser, BoardTool.TypedFormula, BoardTool.Text,
     ];
 
@@ -25,6 +25,7 @@ public static class ToolShortcuts
     public static ImmutableDictionary<BoardTool, Key> Default { get; } = new Dictionary<BoardTool, Key>
     {
         [BoardTool.Hand] = Key.None,
+        [BoardTool.Laser] = Key.K,
         [BoardTool.Lasso] = Key.L,
         [BoardTool.FormulaPen] = Key.F,
         [BoardTool.FreePen] = Key.P,

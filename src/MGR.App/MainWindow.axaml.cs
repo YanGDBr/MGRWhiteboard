@@ -65,6 +65,7 @@ public partial class MainWindow : Window
         EraserButton.Click += (_, _) => SelectTool(BoardTool.Eraser);
         LassoButton.Click += (_, _) => SelectTool(BoardTool.Lasso);
         HandButton.Click += (_, _) => SelectTool(BoardTool.Hand);
+        LaserButton.Click += (_, _) => SelectTool(BoardTool.Laser);
         ShapesButton.Click += (_, _) => SelectTool(BoardTool.Shapes);
         HighlighterButton.Click += (_, _) => SelectTool(BoardTool.Highlighter);
         SolidsButton.Click += (_, _) => SelectTool(BoardTool.Solids);
@@ -129,6 +130,13 @@ public partial class MainWindow : Window
 
         if (_textEditor is not null)
         {
+            return;
+        }
+
+        if (e.Key == Key.F5 || (e.Key == Key.Escape && Presenting))
+        {
+            SetPresenting(!Presenting);
+            e.Handled = true;
             return;
         }
 
@@ -208,6 +216,7 @@ public partial class MainWindow : Window
         EraserButton.IsChecked = tool == BoardTool.Eraser;
         LassoButton.IsChecked = tool == BoardTool.Lasso;
         HandButton.IsChecked = tool == BoardTool.Hand;
+        LaserButton.IsChecked = tool == BoardTool.Laser;
         ShapesButton.IsChecked = tool == BoardTool.Shapes;
         HighlighterButton.IsChecked = tool == BoardTool.Highlighter;
         SolidsButton.IsChecked = tool == BoardTool.Solids;
@@ -531,7 +540,7 @@ public partial class MainWindow : Window
     {
         (Control Button, BoardTool Tool, string Resource)[] buttons =
         [
-            (HandButton, BoardTool.Hand, "Tool.Hand"), (LassoButton, BoardTool.Lasso, "Tool.Lasso"),
+            (HandButton, BoardTool.Hand, "Tool.Hand"), (LaserButton, BoardTool.Laser, "Tool.Laser"), (LassoButton, BoardTool.Lasso, "Tool.Lasso"),
             (FormulaPenButton, BoardTool.FormulaPen, "Tool.FormulaPen"), (FreePenButton, BoardTool.FreePen, "Tool.FreePen"),
             (HighlighterButton, BoardTool.Highlighter, "Tool.Highlighter"), (ShapesButton, BoardTool.Shapes, "Tool.Shapes"),
             (SolidsButton, BoardTool.Solids, "Tool.Solids"), (EraserButton, BoardTool.Eraser, "Tool.Eraser"),

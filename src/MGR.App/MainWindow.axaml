@@ -18,7 +18,7 @@
     <!-- Camada para a caixa de digitação de texto e de fórmula, sobre a lousa. -->
     <Canvas x:Name="Overlay" />
 
-    <Border Classes="floating" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12">
+    <Border x:Name="TopLeftPanel" Classes="floating" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12">
       <StackPanel Orientation="Horizontal" Spacing="2">
         <Button x:Name="MenuButton" Classes="tool" ToolTip.Tip="{DynamicResource Action.Menu}">
           <Path Classes="icon" Data="{StaticResource Icon.Menu}" />
@@ -56,7 +56,7 @@
       </StackPanel>
     </Border>
 
-    <Border Classes="floating" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12">
+    <Border x:Name="TopRightPanel" Classes="floating" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12">
       <StackPanel Orientation="Horizontal" Spacing="2">
         <Button x:Name="CommandsButton" Classes="tool" ToolTip.Tip="{DynamicResource Action.Commands}">
           <Path Classes="icon" Data="{StaticResource Icon.Commands}" />
@@ -82,7 +82,7 @@
       </StackPanel>
     </Border>
 
-    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,16" Spacing="8">
+    <StackPanel x:Name="BottomPanel" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,16" Spacing="8">
       <!-- Painel da ferramenta: em cima, a forma ou o sólido; embaixo, preenchimento, espessura e cor. -->
       <Border x:Name="PenPanel" Classes="floating" HorizontalAlignment="Center" Padding="6,4">
         <StackPanel Spacing="4">
@@ -102,6 +102,9 @@
         <StackPanel Orientation="Horizontal" Spacing="2">
           <ToggleButton x:Name="HandButton" Classes="tool">
             <Path Classes="icon" Data="{StaticResource Icon.Hand}" />
+          </ToggleButton>
+          <ToggleButton x:Name="LaserButton" Classes="tool">
+            <Path Classes="icon" Data="{StaticResource Icon.Laser}" />
           </ToggleButton>
           <ToggleButton x:Name="LassoButton" Classes="tool">
             <Path Classes="icon" Data="{StaticResource Icon.Lasso}" />
@@ -150,7 +153,7 @@
       </Border>
     </StackPanel>
 
-    <Border Classes="floating" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12">
+    <Border x:Name="ZoomPanel" Classes="floating" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12">
       <StackPanel Orientation="Horizontal" Spacing="2">
         <Button x:Name="ZoomFitButton" Classes="tool" ToolTip.Tip="{DynamicResource Action.ZoomFit}">
           <Path Classes="icon" Data="{StaticResource Icon.ZoomFit}" />

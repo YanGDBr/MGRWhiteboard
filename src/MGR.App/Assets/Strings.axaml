@@ -168,6 +168,11 @@
   <sys:String x:Key="Lock.Nothing">Selecione com o laço{0} as formas, textos, imagens ou cartões para travar (a escrita não trava).</sys:String>
   <sys:String x:Key="Lock.Done">Travado. Para destravar, clique com o botão direito no item.</sys:String>
   <sys:String x:Key="Lock.Undone">Destravado.</sys:String>
+  <sys:String x:Key="Tool.Laser">Ponteiro laser: um rastro vermelho que some sozinho, para apresentar (não muda a lousa)</sys:String>
+  <sys:String x:Key="Command.Laser">Ponteiro laser</sys:String>
+  <sys:String x:Key="Command.Presentation">Modo apresentação (só a lousa)</sys:String>
+  <sys:String x:Key="Presentation.On">Modo apresentação: F5 ou Esc para sair · laser na tecla {0}</sys:String>
+  <sys:String x:Key="Presentation.Off">Painéis de volta.</sys:String>
   <sys:String x:Key="Command.BringToFront">Trazer para frente</sys:String>
   <sys:String x:Key="Command.SendToBack">Enviar para trás</sys:String>
   <sys:String x:Key="Order.Nothing">Selecione com o laço{0} as formas, textos ou imagens que quer pôr na frente ou atrás. A escrita fica sempre por cima.</sys:String>
