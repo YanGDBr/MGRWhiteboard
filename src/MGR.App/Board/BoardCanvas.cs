@@ -13,6 +13,7 @@ using MGR.Core.Items;
 using MGR.Recognition;
 using MGR.Recognition.Geometry;
 using MGR.Rendering;
+using MGR.Rendering.Handwriting;
 
 namespace MGR.App.Board;
 
@@ -25,7 +26,7 @@ public sealed class BoardCanvas : Control
     private const double EraserRadius = 8;
 
     private readonly Viewport _viewport = new();
-    private MathLayoutEngine _layoutEngine = new(new AvaloniaGlyphMeasurer());
+    private FormulaPainter _painter = new(TranscriptionStyle.Handwriting);
     private readonly Dictionary<ItemId, (TextItem Item, MathLayout? Layout)> _formulaCache = [];
     private readonly Dictionary<Guid, (MathLayout Layout, double FontSize)> _layoutCache = [];
     private readonly List<InkPoint> _currentPoints = [];
@@ -203,10 +204,13 @@ public sealed class BoardCanvas : Control
         }
     }
 
-    /// <summary>Estilo das letras nas expressões convertidas (só a aparência; a árvore não muda).</summary>
-    public void UseLetterStyle(LetterStyle style)
+    /// <summary>
+    /// Como as expressões convertidas aparecem: escrita à mão caprichada ou tipográfica, e o estilo das
+    /// letras na tipográfica. Só a aparência muda; a árvore da expressão continua a mesma.
+    /// </summary>
+    public void UseTranscription(TranscriptionStyle style, LetterStyle letters)
     {
-        _layoutEngine = new MathLayoutEngine(new AvaloniaGlyphMeasurer(), style);
+        _painter = new FormulaPainter(style, letters);
         _layoutCache.Clear();
         _formulaCache.Clear();
         InvalidateVisual();
@@ -816,7 +820,7 @@ public sealed class BoardCanvas : Control
                 IBrush brush = overrideBrush ?? (text.ColorArgb == StrokeStyle.Default.ColorArgb ? InkBrush : new SolidColorBrush(Color.FromUInt32(text.ColorArgb)));
                 if (text.IsFormula && FormulaLayout(text) is { } formula)
                 {
-                    DrawLayout(context, formula, new Point(text.Placement.Left, text.Placement.Top + formula.Ascent), _ => brush);
+                    _painter.Draw(context, formula, new Point(text.Placement.Left, text.Placement.Top + formula.Ascent), FormulaPainter.SeedOf(text.Id.Value), _ => brush);
                 }
                 else
                 {
@@ -1093,9 +1097,9 @@ public sealed class BoardCanvas : Control
         }
 
         // A notação ocupa a mesma altura que a escrita à mão.
-        MathLayout unit = _layoutEngine.Layout(expression.Root, 100);
+        MathLayout unit = _painter.Engine.Layout(expression.Root, 100);
         double fontSize = Math.Clamp(100 * expression.InkBounds.Height / Math.Max(1, unit.Height), 10, 400);
-        cached = (_layoutEngine.Layout(expression.Root, fontSize), fontSize);
+        cached = (_painter.Engine.Layout(expression.Root, fontSize), fontSize);
         _layoutCache[expression.Id] = cached;
         return cached;
     }
@@ -1106,23 +1110,8 @@ public sealed class BoardCanvas : Control
     private void DrawExpression(DrawingContext context, ConvertedExpression expression, IBrush? color = null)
     {
         (MathLayout layout, _) = LayoutFor(expression);
-        DrawLayout(context, layout, LayoutOrigin(expression, layout),
+        _painter.Draw(context, layout, LayoutOrigin(expression, layout), FormulaPainter.SeedOf(expression.Id),
             strokes => strokes.Any(_erasing.Contains) ? MutedBrush : color ?? InkBrush);
-    }
-
-    /// <summary>Desenha glifos e barras de uma notação; a cor de cada parte vem dos traços de origem.</summary>
-    private static void DrawLayout(DrawingContext context, MathLayout layout, Point origin, Func<IReadOnlyCollection<StrokeId>, IBrush> brushFor)
-    {
-        foreach (PlacedGlyph glyph in layout.Glyphs)
-        {
-            FormattedText text = AvaloniaGlyphMeasurer.Format(glyph.Text, glyph.FontSize, glyph.Style, brushFor(glyph.SourceStrokes));
-            context.DrawText(text, new Point(origin.X + glyph.X, origin.Y + glyph.BaselineY - text.Baseline));
-        }
-
-        foreach (PlacedRule rule in layout.Rules)
-        {
-            context.FillRectangle(brushFor(rule.SourceStrokes), new Rect(origin.X + rule.X, origin.Y + rule.Y, rule.Width, rule.Thickness));
-        }
     }
 
     /// <summary>Notação de uma fórmula digitada (reaproveitada enquanto o item não muda); nula se o texto não é uma fórmula válida.</summary>
@@ -1134,7 +1123,7 @@ public sealed class BoardCanvas : Control
         }
 
         MathLayout? layout = MathTextParser.TryParse(item.Text, out MathNode? node, out int _) && node is not null
-            ? _layoutEngine.Layout(node, item.FontSize)
+            ? _painter.Engine.Layout(node, item.FontSize)
             : null;
         _formulaCache[item.Id] = (item, layout);
         return layout;
@@ -1143,7 +1132,7 @@ public sealed class BoardCanvas : Control
     /// <summary>Área que uma fórmula digitada ocupa a partir do canto superior esquerdo (para criar o item).</summary>
     internal Bounds MeasureFormula(MathNode formula, double fontSize, Point topLeft)
     {
-        MathLayout layout = _layoutEngine.Layout(formula, fontSize);
+        MathLayout layout = _painter.Engine.Layout(formula, fontSize);
         return new Bounds(topLeft.X, topLeft.Y, topLeft.X + layout.Width, topLeft.Y + layout.Ascent + layout.Descent);
     }
 

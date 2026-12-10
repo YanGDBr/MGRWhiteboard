@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using MGR.Core.Ink;
 using MGR.Recognition.Layout;
 using MGR.Rendering;
+using MGR.Rendering.Handwriting;
 
 namespace MGR.App.Settings;
 
@@ -38,7 +39,10 @@ public sealed record AppSettings
     /// <summary>Tempo parado até converter a escrita, em segundos.</summary>
     public double ConvertAfterSeconds { get; init; } = 1.5;
 
-    /// <summary>Como as letras (variáveis) aparecem depois de convertidas.</summary>
+    /// <summary>Como a notação convertida aparece: escrita à mão caprichada (padrão) ou tipográfica.</summary>
+    public TranscriptionStyle Transcription { get; init; } = TranscriptionStyle.Handwriting;
+
+    /// <summary>Como as letras (variáveis) aparecem na notação tipográfica.</summary>
     public GlyphStyle LetterStyle { get; init; } = GlyphStyle.Italic;
 
     /// <summary>Usar os exemplos de "Minha caligrafia" no reconhecimento.</summary>
@@ -65,6 +69,7 @@ public sealed record AppSettings
         Theme = Enum.IsDefined(Theme) ? Theme : Default.Theme,
         Conversion = Enum.IsDefined(Conversion) ? Conversion : Default.Conversion,
         LetterStyle = Enum.IsDefined(LetterStyle) ? LetterStyle : Default.LetterStyle,
+        Transcription = Enum.IsDefined(Transcription) ? Transcription : Default.Transcription,
     };
 }
 

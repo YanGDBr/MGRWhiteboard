@@ -54,7 +54,12 @@
   <sys:String x:Key="Prefs.Theme.System">Seguir o Windows</sys:String>
   <sys:String x:Key="Prefs.Theme.Light">Claro</sys:String>
   <sys:String x:Key="Prefs.Theme.Dark">Escuro</sys:String>
+  <sys:String x:Key="Prefs.Transcription">Como a escrita convertida aparece</sys:String>
+  <sys:String x:Key="Prefs.Transcription.Handwriting">Escrita à mão caprichada (padrão)</sys:String>
+  <sys:String x:Key="Prefs.Transcription.Typeset">Tipográfica, como uma equação digitada</sys:String>
+  <sys:String x:Key="Prefs.TranscriptionHint">A escrita à mão caprichada organiza a conta com uma letra bonita, desenhada como por uma caneta. A tipográfica usa a fonte das equações digitadas. Só muda a aparência: a fórmula guardada é a mesma.</sys:String>
   <sys:String x:Key="Prefs.LetterStyle">Estilo das letras nas fórmulas</sys:String>
+  <sys:String x:Key="Prefs.LetterStyleTypesetOnly">O estilo das letras vale para a transcrição tipográfica.</sys:String>
   <sys:String x:Key="Prefs.LetterStyle.Italic">Itálico (padrão da matemática)</sys:String>
   <sys:String x:Key="Prefs.LetterStyle.Upright">Reto</sys:String>
   <sys:String x:Key="Prefs.LetterStyle.Script">Cursivo</sys:String>

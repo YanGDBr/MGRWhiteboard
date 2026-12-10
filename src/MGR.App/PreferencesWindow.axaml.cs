@@ -5,16 +5,19 @@ using Avalonia.Controls;
 using MGR.App.Board;
 using MGR.App.Settings;
 using MGR.Rendering;
+using MGR.Rendering.Handwriting;
 
 namespace MGR.App;
 
 /// <summary>
-/// Preferências: aparência (tema e estilo das letras, com prévia) e reconhecimento (modo de conversão,
-/// tempo até converter, uso do perfil e aprendizado pelas correções). Cada mudança vale na hora.
+/// Preferências: aparência (tema, estilo da transcrição e estilo das letras, com prévias) e
+/// reconhecimento (modo de conversão, tempo até converter, uso do perfil e aprendizado pelas
+/// correções). Cada mudança vale na hora.
 /// </summary>
 public partial class PreferencesWindow : Window
 {
     private static readonly ThemeMode[] Themes = [ThemeMode.System, ThemeMode.Light, ThemeMode.Dark];
+    private static readonly TranscriptionStyle[] Transcriptions = [TranscriptionStyle.Handwriting, TranscriptionStyle.Typeset];
     private static readonly GlyphStyle[] LetterStyles = [GlyphStyle.Italic, GlyphStyle.Upright, GlyphStyle.Script, GlyphStyle.Fraktur, GlyphStyle.SansSerif];
     private static readonly ConversionMode[] Conversions = [ConversionMode.Direct, ConversionMode.AskWhenUnsure];
 
@@ -33,11 +36,13 @@ public partial class PreferencesWindow : Window
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
 
         ThemeBox.ItemsSource = Themes.Select(t => Text($"Prefs.Theme.{t}")).ToList();
+        TranscriptionBox.ItemsSource = Transcriptions.Select(t => Text($"Prefs.Transcription.{t}")).ToList();
         LetterStyleBox.ItemsSource = LetterStyles.Select(s => Text($"Prefs.LetterStyle.{s}")).ToList();
         ConversionBox.ItemsSource = Conversions.Select(c => Text($"Prefs.Conversion.{c}")).ToList();
         ShowSettings(settings);
 
         ThemeBox.SelectionChanged += (_, _) => Change(s => s with { Theme = Themes[Math.Max(0, ThemeBox.SelectedIndex)] });
+        TranscriptionBox.SelectionChanged += (_, _) => Change(s => s with { Transcription = Transcriptions[Math.Max(0, TranscriptionBox.SelectedIndex)] });
         LetterStyleBox.SelectionChanged += (_, _) => Change(s => s with { LetterStyle = LetterStyles[Math.Max(0, LetterStyleBox.SelectedIndex)] });
         ConversionBox.SelectionChanged += (_, _) => Change(s => s with { Conversion = Conversions[Math.Max(0, ConversionBox.SelectedIndex)] });
         DelaySlider.ValueChanged += (_, _) => Change(s => s with { ConvertAfterSeconds = DelaySlider.Value });
@@ -54,6 +59,7 @@ public partial class PreferencesWindow : Window
         _loading = true;
         _settings = settings;
         ThemeBox.SelectedIndex = Array.IndexOf(Themes, settings.Theme);
+        TranscriptionBox.SelectedIndex = Array.IndexOf(Transcriptions, settings.Transcription);
         LetterStyleBox.SelectedIndex = Array.IndexOf(LetterStyles, settings.LetterStyle);
         ConversionBox.SelectedIndex = Array.IndexOf(Conversions, settings.Conversion);
         DelaySlider.Value = settings.ConvertAfterSeconds;
@@ -79,6 +85,13 @@ public partial class PreferencesWindow : Window
     {
         DelayLabel.Text = Format("Prefs.Delay", _settings.ConvertAfterSeconds);
         LetterPreview.Text = Preview(_settings.LetterStyle);
+        TranscriptionPreview.Show(_settings.Transcription, new LetterStyle(_settings.LetterStyle));
+
+        // O estilo das letras só vale na transcrição tipográfica; na escrita à mão ele fica desativado.
+        bool typeset = _settings.Transcription == TranscriptionStyle.Typeset;
+        LetterStyleBox.IsEnabled = typeset;
+        LetterPreview.Opacity = typeset ? 1 : 0.4;
+        LetterStyleTypesetOnly.IsVisible = !typeset;
         LearnCheck.IsEnabled = _settings.UsePersonalProfile;
     }
 

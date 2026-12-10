@@ -3,6 +3,7 @@ using Avalonia.Styling;
 
 using MGR.App.Settings;
 using MGR.Rendering;
+using MGR.Rendering.Handwriting;
 
 namespace MGR.App.Tests;
 
@@ -15,7 +16,11 @@ public sealed class PreferencesTests
         string path = Path.Combine(Path.GetTempPath(), $"mgr-settings-{Guid.NewGuid():N}.json");
         try
         {
-            var settings = new AppSettings { Theme = ThemeMode.Dark, LetterStyle = GlyphStyle.Script, Conversion = ConversionMode.AskWhenUnsure, ConvertAfterSeconds = 2.5 };
+            var settings = new AppSettings
+            {
+                Theme = ThemeMode.Dark, Transcription = TranscriptionStyle.Typeset, LetterStyle = GlyphStyle.Script,
+                Conversion = ConversionMode.AskWhenUnsure, ConvertAfterSeconds = 2.5,
+            };
 
             AppSettingsStore.Save(settings, path);
 
@@ -40,6 +45,27 @@ public sealed class PreferencesTests
             AppSettings clamped = AppSettingsStore.Load(path);
             Assert.Equal(10, clamped.ConvertAfterSeconds);
             Assert.Equal(AppSettings.Default.PenWidth, clamped.PenWidth);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void HandwritingIsTheDefaultTranscriptionEvenForOlderSettingsFiles()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"mgr-settings-{Guid.NewGuid():N}.json");
+        try
+        {
+            // Preferências gravadas antes da opção existir: a transcrição vira a escrita à mão.
+            File.WriteAllText(path, """{ "theme": "dark", "letterStyle": "script" }""");
+
+            AppSettings loaded = AppSettingsStore.Load(path);
+
+            Assert.Equal(TranscriptionStyle.Handwriting, AppSettings.Default.Transcription);
+            Assert.Equal(TranscriptionStyle.Handwriting, loaded.Transcription);
+            Assert.Equal(GlyphStyle.Script, loaded.LetterStyle);
         }
         finally
         {
@@ -87,10 +113,18 @@ public sealed class PreferencesTests
         {
             PreferencesWindow preferences = board.Window.OpenPreferences();
 
+            // Na escrita à mão o estilo das letras não se aplica; na tipográfica, sim.
+            Assert.Equal(TranscriptionStyle.Handwriting, preferences.TranscriptionPreview.Style);
+            Assert.False(preferences.LetterStyleBox.IsEnabled);
+            preferences.TranscriptionBox.SelectedIndex = 1;
+            Assert.True(preferences.LetterStyleBox.IsEnabled);
+            Assert.Equal(TranscriptionStyle.Typeset, preferences.TranscriptionPreview.Style);
+
             preferences.LetterStyleBox.SelectedIndex = 2;
             preferences.ThemeBox.SelectedIndex = 2;
             preferences.DelaySlider.Value = 3;
 
+            Assert.Equal(TranscriptionStyle.Typeset, board.Window.Settings.Transcription);
             Assert.Equal(GlyphStyle.Script, board.Window.Settings.LetterStyle);
             Assert.Equal(ThemeVariant.Dark, Application.Current!.RequestedThemeVariant);
             Assert.Equal(TimeSpan.FromSeconds(3), board.Window.Recognition.IdleDelay);

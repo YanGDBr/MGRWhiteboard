@@ -451,7 +451,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Tema e estilo das letras das preferências.</summary>
+    /// <summary>Tema, estilo da transcrição e estilo das letras das preferências.</summary>
     private void ApplyAppearance()
     {
         Application.Current!.RequestedThemeVariant = _settings.Theme switch
@@ -460,7 +460,7 @@ public partial class MainWindow : Window
             ThemeMode.Dark => ThemeVariant.Dark,
             _ => ThemeVariant.Default,
         };
-        Board.UseLetterStyle(new MGR.Rendering.LetterStyle(_settings.LetterStyle));
+        Board.UseTranscription(_settings.Transcription, new MGR.Rendering.LetterStyle(_settings.LetterStyle));
     }
 
     /// <summary>Perfil em uso (exposto para os testes de interface).</summary>

@@ -1,9 +1,10 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:app="using:MGR.App"
         x:Class="MGR.App.PreferencesWindow"
         Title="{DynamicResource Prefs.Title}"
         Icon="avares://MGRWhiteboard/Assets/mgrwhiteboard.ico"
-        Width="560" Height="680"
+        Width="560" Height="780"
         Background="{DynamicResource Page.Background}"
         WindowStartupLocation="CenterOwner">
   <ScrollViewer>
@@ -18,6 +19,16 @@
           </StackPanel>
 
           <StackPanel Spacing="6">
+            <TextBlock Text="{DynamicResource Prefs.Transcription}" />
+            <ComboBox x:Name="TranscriptionBox" HorizontalAlignment="Stretch" />
+            <Border Padding="14,12" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Floating.Border}"
+                    Background="{DynamicResource Page.Background}">
+              <app:FormulaPreview x:Name="TranscriptionPreview" />
+            </Border>
+            <TextBlock Text="{DynamicResource Prefs.TranscriptionHint}" Classes="hint" TextWrapping="Wrap" />
+          </StackPanel>
+
+          <StackPanel Spacing="6">
             <TextBlock Text="{DynamicResource Prefs.LetterStyle}" />
             <ComboBox x:Name="LetterStyleBox" HorizontalAlignment="Stretch" />
             <Border Padding="14,10" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Floating.Border}"
@@ -25,6 +36,7 @@
               <TextBlock x:Name="LetterPreview" FontFamily="avares://MGRWhiteboard/Assets/Fonts#STIX Two Math" FontSize="26" />
             </Border>
             <TextBlock Text="{DynamicResource Prefs.LetterStyleHint}" Classes="hint" TextWrapping="Wrap" />
+            <TextBlock x:Name="LetterStyleTypesetOnly" Text="{DynamicResource Prefs.LetterStyleTypesetOnly}" Classes="hint" TextWrapping="Wrap" />
           </StackPanel>
         </StackPanel>
       </Border>

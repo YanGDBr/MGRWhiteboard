@@ -10,4 +10,9 @@
     <InternalsVisibleTo Include="MGR.Rendering.Tests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Traçados da escrita à mão caprichada (lidos também por tools/handwriting/preview.py). -->
+    <EmbeddedResource Include="Handwriting\Glyphs.txt" LogicalName="MGR.Rendering.Handwriting.Glyphs.txt" />
+  </ItemGroup>
+
 </Project>

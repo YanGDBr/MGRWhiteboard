@@ -15,9 +15,13 @@ namespace MGR.App.Board;
 internal static class InkGeometry
 {
     /// <summary>Contorno do traço com a largura da caneta. <paramref name="finished"/> falso enquanto a pessoa desenha.</summary>
-    public static StreamGeometry Build(IReadOnlyList<InkPoint> points, double width, bool finished, Matrix? transform = null)
+    public static StreamGeometry Build(IReadOnlyList<InkPoint> points, double width, bool finished, Matrix? transform = null) =>
+        Build(points, Options(width, finished), transform);
+
+    /// <summary>Contorno com opções próprias (a escrita à mão caprichada usa pontas afinadas e mais variação de pressão).</summary>
+    public static StreamGeometry Build(IReadOnlyList<InkPoint> points, StrokeOutlineOptions options, Matrix? transform = null)
     {
-        IReadOnlyList<(double X, double Y)> outline = StrokeOutline.Outline(points, Options(width, finished));
+        IReadOnlyList<(double X, double Y)> outline = StrokeOutline.Outline(points, options);
         var geometry = new StreamGeometry();
         if (outline.Count < 3)
         {

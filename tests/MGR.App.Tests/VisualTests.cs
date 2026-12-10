@@ -36,6 +36,41 @@ public sealed class VisualTests
             Application.Current!.RequestedThemeVariant = ThemeVariant.Default;
         });
 
+    [Theory]
+    [InlineData(MGR.Rendering.Handwriting.TranscriptionStyle.Handwriting, false, 28)]
+    [InlineData(MGR.Rendering.Handwriting.TranscriptionStyle.Handwriting, true, 28)]
+    [InlineData(MGR.Rendering.Handwriting.TranscriptionStyle.Handwriting, false, 64)]
+    [InlineData(MGR.Rendering.Handwriting.TranscriptionStyle.Typeset, false, 28)]
+    public Task TranscriptionStyles(MGR.Rendering.Handwriting.TranscriptionStyle style, bool dark, double size) =>
+        BoardDriver.RunAsync(board =>
+        {
+            // As mesmas fórmulas nos dois estilos, para comparar: álgebra, física, química e símbolos variados.
+            // Com letra grande, só as primeiras, para ver o traço de perto.
+            Application.Current!.RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
+            board.Window.Board.UseTranscription(style, MGR.Rendering.LetterStyle.Italic);
+            string[] formulas = size > 40 ? ["x^2 + 2x = 3   y = ax + b", "N_2 + 3H_2 <=> 2NH_3", "ρ = m/V   ω = 2π/T"] :
+            [
+                "x^2 + 2x = 3", "v = Δs/Δt", "N_2 + 3H_2 <=> 2NH_3", "f(x) = 3x^2 - 5", "a^2 + b^2 = c^2", "ρ = m/V",
+                "ω = 2π/T", "y = ax + b", "λ ≤ μ ≠ θ", "E = m·c^2", "CaCO_3 -> CaO + CO_2", "(a + b)^2 ± 1",
+            ];
+            int columns = size > 40 ? 1 : 3;
+            int count = size > 40 ? 3 : formulas.Length;
+            double columnWidth = size > 40 ? 860 : 290, rowHeight = size > 40 ? 105 : 72;
+            for (int i = 0; i < count; i++)
+            {
+                double left = 30 + ((i % columns) * columnWidth), top = 80 + ((i / columns) * rowHeight);
+                var item = new MGR.Core.Items.TextItem(
+                    MGR.Core.Items.ItemId.New(), formulas[i], new MGR.Core.Geometry.Bounds(left, top, left + columnWidth - 20, top + rowHeight),
+                    size, MGR.Core.Ink.StrokeStyle.Default.ColorArgb, isFormula: true);
+                board.Window.History.Execute(MGR.Core.Commands.DocumentCommands.AddItem(item));
+            }
+
+            string name = $"transcription-{style}{(dark ? "-dark" : "")}{(size > 40 ? "-large" : "")}.png";
+            _output.WriteLine(board.Snapshot(name.ToLowerInvariant()));
+            Application.Current!.RequestedThemeVariant = ThemeVariant.Default;
+            return Task.CompletedTask;
+        });
+
     [Fact]
     public Task FreeInkWithMouseTremorLooksSmooth() =>
         BoardDriver.RunAsync(board =>
@@ -61,13 +96,13 @@ public sealed class VisualTests
         HeadlessApp.Session.Dispatch(
             () =>
             {
-                var window = new PreferencesWindow(new MGR.App.Settings.AppSettings { LetterStyle = MGR.Rendering.GlyphStyle.Script }) { Width = 560, Height = 680 };
+                var window = new PreferencesWindow(new MGR.App.Settings.AppSettings { LetterStyle = MGR.Rendering.GlyphStyle.Script }) { Width = 560, Height = 780 };
                 window.Show();
                 window.UpdateLayout();
                 Dispatcher.UIThread.RunJobs();
                 string image = Path.Combine(AppContext.BaseDirectory, "artifacts", "preferences-window.png");
                 Directory.CreateDirectory(Path.GetDirectoryName(image)!);
-                using var bitmap = new RenderTargetBitmap(new PixelSize(560, 680));
+                using var bitmap = new RenderTargetBitmap(new PixelSize(560, 780));
                 bitmap.Render(window);
                 bitmap.Save(image, PngBitmapEncoderOptions.Default);
                 _output.WriteLine(image);
