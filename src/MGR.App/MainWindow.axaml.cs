@@ -56,6 +56,7 @@ public partial class MainWindow : Window
         SetUpItems();
         SetUpPen();
         SetUpCommands();
+        SetUpTemplates();
         SetUpFrames();
         ApplyAppearance();
         ReopenLastBoard();

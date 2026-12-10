@@ -310,6 +310,25 @@ public static class DocumentCommands
         return new(toFront ? "Trazer para frente" : "Enviar para trás", operations);
     }
 
+    /// <summary>Adiciona vários itens num passo só, agrupados se pedido (ex.: um modelo de página).</summary>
+    public static DocumentCommand AddItems(IEnumerable<BoardItem> items, string description, bool group)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        List<BoardItem> list = [.. items];
+        if (list.Any(i => i is ImageItem))
+        {
+            throw new ArgumentException("Imagens são adicionadas com AddItem, junto com o conteúdo.", nameof(items));
+        }
+
+        List<DocumentOperation> operations = [.. list.Select(i => (DocumentOperation)new AddItemOperation(i, null))];
+        if (group && list.Count >= 2)
+        {
+            operations.Add(new AddGroupOperation(BoardGroup.Create([], list.Select(i => i.Id))));
+        }
+
+        return new(description, operations);
+    }
+
     /// <summary>Troca um item por outro num único passo (ex.: a reta que ganhou ponta e virou seta).</summary>
     public static DocumentCommand ReplaceItem(BoardDocument document, ItemId oldId, BoardItem replacement, string description)
     {

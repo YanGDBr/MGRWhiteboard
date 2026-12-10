@@ -169,6 +169,19 @@ public sealed partial class BoardCanvas : Control
 
     private const double FitMargin = 80;
 
+    /// <summary>Afasta a vista só se a área não couber inteira na tela (sem mexer quando já está visível).</summary>
+    internal void EnsureVisible(MGR.Core.Geometry.Bounds area)
+    {
+        MGR.Core.Geometry.Bounds visible = VisibleArea;
+        if (area.IsEmpty || (visible.Contains(area.Left, area.Top) && visible.Contains(area.Right, area.Bottom)))
+        {
+            return;
+        }
+
+        _viewport.Fit(new Rect(area.Left, area.Top, Math.Max(1, area.Width), Math.Max(1, area.Height)), Bounds.Size, FitMargin);
+        AfterZoom();
+    }
+
     private void AfterZoom()
     {
         _pattern = null;

@@ -79,6 +79,11 @@ public partial class MainWindow
             new(Text("Command.Theme"), string.Empty, ToggleTheme),
         };
 
+        // Modelos de página, antes dos gestos (que ficam no fim, só para consulta).
+        int gestures = commands.FindIndex(c => c.Run is null);
+        commands.InsertRange(gestures < 0 ? commands.Count : gestures, Enum.GetValues<PageTemplate>()
+            .Select(t => new AppCommand(Format("Command.Template", Text($"Template.{t}")), string.Empty, () => InsertTemplate(t))));
+
         commands.AddRange(Enum.GetValues<MGR.Core.Items.ShapePreset>().Select(preset =>
             new AppCommand(Format("Command.ShapePreset", Text($"ShapePreset.{preset}")), string.Empty, () =>
             {
