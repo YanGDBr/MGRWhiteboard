@@ -116,12 +116,69 @@ public sealed class ExpressionRecognizer
             }
         }
 
+        double size = sizes[sizes.Length / 2];
         return
         [
             .. symbols
                 .Select((s, i) => (Symbol: s, Root: Find(i)))
                 .GroupBy(x => x.Root)
-                .Select(g => g.Select(x => x.Symbol).ToList()),
+                .SelectMany(g => SplitLines([.. g.Select(x => x.Symbol)], size)),
         ];
+    }
+
+    /// <summary>
+    /// Separa um grupo em linhas: equações escritas uma embaixo da outra, perto o bastante para se juntarem,
+    /// voltam a ser expressões separadas. Procura uma faixa horizontal vazia com escrita em cima e embaixo, uma
+    /// sobre a outra; não separa numa fração (barra na beira da faixa cobrindo o outro lado) nem num expoente
+    /// alto ao lado da base (quase não se sobrepõem na horizontal).
+    /// </summary>
+    private List<List<SymbolHypothesis>> SplitLines(List<SymbolHypothesis> cluster, double size)
+    {
+        if (Options.LineGap <= 0 || cluster.Count < 2)
+        {
+            return [cluster];
+        }
+
+        // Faixas vazias entre as caixas, de cima para baixo.
+        List<SymbolHypothesis> byTop = [.. cluster.OrderBy(s => s.Bounds.Top)];
+        double reach = byTop[0].Bounds.Bottom;
+        for (int i = 1; i < byTop.Count; i++)
+        {
+            double top = byTop[i].Bounds.Top;
+            if (top - reach >= Options.LineGap * size)
+            {
+                double bandTop = reach, bandBottom = top;
+                List<SymbolHypothesis> upper = [.. cluster.Where(s => s.Bounds.Bottom <= bandTop)];
+                List<SymbolHypothesis> lower = [.. cluster.Where(s => s.Bounds.Top >= bandBottom)];
+                if (AreLines(upper, lower, bandTop, bandBottom, size))
+                {
+                    return [.. SplitLines(upper, size), .. SplitLines(lower, size)];
+                }
+            }
+
+            reach = Math.Max(reach, byTop[i].Bounds.Bottom);
+        }
+
+        return [cluster];
+    }
+
+    private bool AreLines(List<SymbolHypothesis> upper, List<SymbolHypothesis> lower, double bandTop, double bandBottom, double size)
+    {
+        Bounds up = upper.Aggregate(Bounds.Empty, (b, s) => b.Union(s.Bounds));
+        Bounds down = lower.Aggregate(Bounds.Empty, (b, s) => b.Union(s.Bounds));
+        double overlap = Math.Min(up.Right, down.Right) - Math.Max(up.Left, down.Left);
+        if (overlap < Options.LineOverlap * size || overlap < 0.5 * Math.Min(up.Width, down.Width))
+        {
+            return false;
+        }
+
+        // Barra de fração na beira da faixa, cobrindo boa parte do que está do outro lado.
+        bool Bar(SymbolHypothesis s) => s.Bounds.Width >= 2.5 * Math.Max(s.Bounds.Height, 1e-9) && s.Bounds.Width >= 0.4 * size;
+        double Covered(Bounds bar, Bounds other) =>
+            Math.Max(0, Math.Min(bar.Right, other.Right) - Math.Max(bar.Left, other.Left)) / Math.Max(other.Width, 1e-9);
+        double near = 0.2 * size;
+        bool barAbove = upper.Any(s => Bar(s) && bandTop - s.Bounds.Bottom <= near && Covered(s.Bounds, down) >= 0.6);
+        bool barBelow = lower.Any(s => Bar(s) && s.Bounds.Top - bandBottom <= near && Covered(s.Bounds, up) >= 0.6);
+        return !barAbove && !barBelow;
     }
 }

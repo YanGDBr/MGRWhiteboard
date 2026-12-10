@@ -108,4 +108,18 @@ public sealed record RecognitionOptions
     /// expressões diferentes.
     /// </summary>
     public double ExpressionGap { get; init; } = 1.2;
+
+    /// <summary>
+    /// Duas linhas de escrita (equações uma embaixo da outra) viram expressões separadas quando há uma faixa
+    /// horizontal vazia entre elas de pelo menos esta fração do tamanho típico do símbolo, e o que está em
+    /// cima e embaixo se sobrepõe na horizontal. Uma barra de fração na beira da faixa segura a expressão
+    /// junta. Zero desliga.
+    /// </summary>
+    public double LineGap { get; init; } = 0.1;
+
+    /// <summary>
+    /// Sobreposição horizontal mínima entre a linha de cima e a de baixo, em tamanhos de símbolo, para separar:
+    /// um expoente alto, ao lado da base, se sobrepõe bem menos que isso e não vira outra linha.
+    /// </summary>
+    public double LineOverlap { get; init; } = 0.6;
 }
