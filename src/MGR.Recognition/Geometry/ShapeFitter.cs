@@ -7,6 +7,9 @@ public static partial class ShapeFitter
 {
     private const double SnapAngle = 5 * Math.PI / 180;
     private const double ClosureGap = 0.08;
+
+    /// <summary>Distância máxima entre o fim e o começo para a forma contar como fechada (com o mouse, raramente fecha certo).</summary>
+    private const double LoopGap = 0.12;
     private const double FitErrorLimit = 0.045;
 
     /// <summary>Devolve a forma regular mais próxima, ou nulo quando o ajuste é incerto.</summary>
@@ -44,8 +47,14 @@ public static partial class ShapeFitter
             return null;
         }
 
+        ShapeDetail detail = fit.Detail != ShapeDetail.None ? fit.Detail : fit.Kind switch
+        {
+            GeometricShapeKind.Line => ShapeDetail.Line,
+            GeometricShapeKind.Arrow => ShapeDetail.Arrow,
+            _ => ShapeDetail.None,
+        };
         return new FittedShape(fit.Kind, [.. fit.Points.Select(point => origin + (point * scale))
-            .Select(point => (point.X, point.Y))], Math.Clamp(1 - (fit.Error / FitErrorLimit), 0, 1));
+            .Select(point => (point.X, point.Y))], Math.Clamp(1 - (fit.Error / FitErrorLimit), 0, 1), detail);
     }
 
     private static Candidate? FitOpen(Point[][] paths)
@@ -158,7 +167,32 @@ public static partial class ShapeFitter
             remaining.Remove(next);
         }
 
-        return (contour[^1] - contour[0]).Length <= ClosureGap ? [.. contour] : null;
+        return CloseLoop([.. contour]);
+    }
+
+    /// <summary>
+    /// Fecha o contorno onde o fim chega mais perto do começo: o trecho que passou do ponto de partida (ou
+    /// que começou antes do fechamento) é cortado. Nulo se o fim não chega a <see cref="LoopGap"/> do começo.
+    /// </summary>
+    private static Point[]? CloseLoop(Point[] chain)
+    {
+        int span = Math.Max(2, chain.Length / 5);
+        double best = double.PositiveInfinity;
+        (int Start, int End) cut = (0, chain.Length - 1);
+        for (int j = 0; j < span; j++)
+        {
+            for (int i = chain.Length - span; i < chain.Length; i++)
+            {
+                double distance = (chain[i] - chain[j]).Length;
+                if (i > j && distance < best)
+                {
+                    best = distance;
+                    cut = (j, i);
+                }
+            }
+        }
+
+        return best <= LoopGap ? chain[cut.Start..(cut.End + 1)] : null;
     }
 
     // Douglas–Peucker conserva os índices para medir o erro nos pontos originais de cada lado.
@@ -259,7 +293,10 @@ public static partial class ShapeFitter
     private static Candidate? BetterFit(Candidate? first, Candidate? second) =>
         first is null || (second is not null && second.Error < first.Error) ? second : first;
 
-    private sealed record Candidate(GeometricShapeKind Kind, Point[] Points, double Error);
+    private sealed record Candidate(GeometricShapeKind Kind, Point[] Points, double Error)
+    {
+        public ShapeDetail Detail { get; init; }
+    }
 
     private sealed class Segment(Point[] points)
     {

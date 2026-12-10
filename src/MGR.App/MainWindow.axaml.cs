@@ -64,6 +64,7 @@ public partial class MainWindow : Window
         LassoButton.Click += (_, _) => SelectTool(BoardTool.Lasso);
         ShapesButton.Click += (_, _) => SelectTool(BoardTool.Shapes);
         HighlighterButton.Click += (_, _) => SelectTool(BoardTool.Highlighter);
+        SolidsButton.Click += (_, _) => SelectTool(BoardTool.Solids);
         UndoButton.Click += (_, _) => Undo();
         RedoButton.Click += (_, _) => Redo();
         ConvertButton.Click += (_, _) => _recognition.ConvertNow();
@@ -77,6 +78,7 @@ public partial class MainWindow : Window
         Board.ScaleChanged += (_, _) => ZoomText.Text = $"{Math.Round(Board.ViewScale * 100)}%";
         SetUpToast();
         Board.SymbolContextRequested += (_, e) => ShowSymbolMenu(e);
+        Board.ShapeAdded += (_, detail) => StatusText.Text = Format("Shape.Recognized", Text($"ShapeDetail.{detail}"));
 
         AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
 
@@ -169,6 +171,9 @@ public partial class MainWindow : Window
             case Key.H when !ctrl:
                 SelectTool(BoardTool.Highlighter);
                 break;
+            case Key.S when !ctrl:
+                SelectTool(BoardTool.Solids);
+                break;
             case Key.Enter when e.Source is not Button:
                 _recognition.ConvertNow();
                 break;
@@ -203,6 +208,7 @@ public partial class MainWindow : Window
         LassoButton.IsChecked = tool == BoardTool.Lasso;
         ShapesButton.IsChecked = tool == BoardTool.Shapes;
         HighlighterButton.IsChecked = tool == BoardTool.Highlighter;
+        SolidsButton.IsChecked = tool == BoardTool.Solids;
         TextButton.IsChecked = tool == BoardTool.Text;
         TypedFormulaButton.IsChecked = tool == BoardTool.TypedFormula;
         UpdatePenPanel(tool);

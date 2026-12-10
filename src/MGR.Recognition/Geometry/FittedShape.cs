@@ -8,10 +8,12 @@ namespace MGR.Recognition.Geometry;
 /// Na reta e na seta, os pontos são o início e o fim, com a ponta da seta no fim.
 /// Na elipse, são o centro e as extremidades dos semieixos maior e menor, nessa ordem.
 /// Os vetores do centro às extremidades dão a direção e o comprimento dos raios.
-/// No retângulo e no triângulo, são os vértices em ordem de percurso, sem repetir o primeiro.
+/// No retângulo, no triângulo e nos outros polígonos, são os vértices em ordem de percurso, sem repetir o primeiro.
 /// </param>
 /// <param name="Confidence">Qualidade do ajuste, entre 0 e 1.</param>
+/// <param name="Detail">Nome da forma (quadrado, triângulo retângulo...), para mostrar o que foi entendido.</param>
 public sealed record FittedShape(
     GeometricShapeKind Kind,
     ImmutableArray<(double X, double Y)> ControlPoints,
-    double Confidence);
+    double Confidence,
+    ShapeDetail Detail = ShapeDetail.None);

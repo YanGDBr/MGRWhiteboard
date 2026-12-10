@@ -21,6 +21,9 @@ public enum BoardTool
     /// <summary>Formas: o esboço vira reta, seta, elipse, retângulo ou triângulo regular (na dúvida, fica livre).</summary>
     Shapes,
 
+    /// <summary>Sólidos 3D: arrastar desenha o sólido escolhido (cubo, prisma, pirâmide, cilindro, cone, esfera).</summary>
+    Solids,
+
     /// <summary>Texto digitado: clicar cria uma caixa de texto; clicar num texto o edita.</summary>
     Text,
 

@@ -12,6 +12,16 @@
   <sys:String x:Key="Eraser.Size.Small">Borracha pequena</sys:String>
   <sys:String x:Key="Eraser.Size.Medium">Borracha média</sys:String>
   <sys:String x:Key="Eraser.Size.Large">Borracha grande</sys:String>
+  <sys:String x:Key="Tool.Solids">Sólidos 3D: escolha o sólido e arraste na lousa para desenhá-lo; um clique põe um de tamanho padrão (S)</sys:String>
+  <sys:String x:Key="Solid.Cube">Cubo</sys:String>
+  <sys:String x:Key="Solid.Box">Paralelepípedo</sys:String>
+  <sys:String x:Key="Solid.TriangularPrism">Prisma triangular</sys:String>
+  <sys:String x:Key="Solid.Pyramid">Pirâmide de base quadrada</sys:String>
+  <sys:String x:Key="Solid.Cylinder">Cilindro</sys:String>
+  <sys:String x:Key="Solid.Cone">Cone</sys:String>
+  <sys:String x:Key="Solid.Sphere">Esfera</sys:String>
+  <sys:String x:Key="Command.Solids">Sólidos 3D</sys:String>
+  <sys:String x:Key="Command.Solid">Sólido 3D: {0}</sys:String>
   <sys:String x:Key="Tool.Highlighter">Marca-texto: destaca por baixo da escrita e nunca é convertido (H)</sys:String>
   <sys:String x:Key="Highlighter.Color.Yellow">Amarelo</sys:String>
   <sys:String x:Key="Highlighter.Color.Green">Verde</sys:String>
@@ -42,7 +52,7 @@
   <sys:String x:Key="Copy.Done">Copiado. Ctrl+V cola onde está o mouse.</sys:String>
   <sys:String x:Key="Copy.Cut">Recortado. Ctrl+V cola onde está o mouse.</sys:String>
   <sys:String x:Key="Paste.Invalid">A imagem copiada não pôde ser lida.</sys:String>
-  <sys:String x:Key="Tool.Shapes">Formas: desenhe uma reta, seta, círculo, retângulo ou triângulo e ele fica regular (G)</sys:String>
+  <sys:String x:Key="Tool.Shapes">Formas: desenhe uma reta, seta, círculo, triângulo, quadrado, losango, trapézio ou pentágono e ele fica regular; também vale desenhar lado por lado (G)</sys:String>
   <sys:String x:Key="Tool.Lasso">Laço: selecionar, mover (arrastar) e apagar (Delete) (L)</sys:String>
   <sys:String x:Key="Action.Undo">Desfazer (Ctrl+Z)</sys:String>
   <sys:String x:Key="Action.Redo">Refazer (Ctrl+Y)</sys:String>
@@ -178,6 +188,30 @@
   <sys:String x:Key="Profile.TestResult">Sem o perfil: {0}    Com o perfil: {1}</sys:String>
   <sys:String x:Key="Profile.Nothing">nada reconhecido</sys:String>
   <sys:String x:Key="Profile.SavedStatus">Exemplo salvo. O reconhecimento da lousa já usa a sua caligrafia.</sys:String>
+
+  <!-- Formas reconhecidas pela ferramenta Formas -->
+  <sys:String x:Key="Shape.Recognized">Forma: {0}</sys:String>
+  <sys:String x:Key="ShapeDetail.None">forma</sys:String>
+  <sys:String x:Key="ShapeDetail.Line">reta</sys:String>
+  <sys:String x:Key="ShapeDetail.Arrow">seta</sys:String>
+  <sys:String x:Key="ShapeDetail.Circle">círculo</sys:String>
+  <sys:String x:Key="ShapeDetail.Ellipse">elipse</sys:String>
+  <sys:String x:Key="ShapeDetail.Square">quadrado</sys:String>
+  <sys:String x:Key="ShapeDetail.Rectangle">retângulo</sys:String>
+  <sys:String x:Key="ShapeDetail.Rhombus">losango</sys:String>
+  <sys:String x:Key="ShapeDetail.Parallelogram">paralelogramo</sys:String>
+  <sys:String x:Key="ShapeDetail.Trapezoid">trapézio</sys:String>
+  <sys:String x:Key="ShapeDetail.IsoscelesTrapezoid">trapézio isósceles</sys:String>
+  <sys:String x:Key="ShapeDetail.Quadrilateral">quadrilátero</sys:String>
+  <sys:String x:Key="ShapeDetail.EquilateralTriangle">triângulo equilátero</sys:String>
+  <sys:String x:Key="ShapeDetail.IsoscelesTriangle">triângulo isósceles</sys:String>
+  <sys:String x:Key="ShapeDetail.RightTriangle">triângulo retângulo</sys:String>
+  <sys:String x:Key="ShapeDetail.RightIsoscelesTriangle">triângulo retângulo isósceles</sys:String>
+  <sys:String x:Key="ShapeDetail.ScaleneTriangle">triângulo escaleno</sys:String>
+  <sys:String x:Key="ShapeDetail.RegularPentagon">pentágono regular</sys:String>
+  <sys:String x:Key="ShapeDetail.Pentagon">pentágono</sys:String>
+  <sys:String x:Key="ShapeDetail.RegularHexagon">hexágono regular</sys:String>
+  <sys:String x:Key="ShapeDetail.Hexagon">hexágono</sys:String>
 
   <!-- Nomes das formas do repertório -->
   <sys:String x:Key="Shape.x">x  (variável; o × desenhado também é lido como x)</sys:String>

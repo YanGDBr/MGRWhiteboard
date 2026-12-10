@@ -42,7 +42,8 @@ public sealed partial class BoardCanvas : Control
     private Point _resizeAnchor;
     private double _resizeScale = 1;
     private Point _lastPointerBoard;
-    private (ItemId Id, List<InkPoint> Points, long EndTimeMs)? _lastLine;
+    private readonly List<(ItemId Id, List<InkPoint> Points, long EndTimeMs)> _recentLines = [];
+    private const long ShapeJoinMs = 3000;
     private const double MinShapeConfidence = 0.5;
     private readonly List<Point> _lasso = [];
     private bool _lassoing;
@@ -253,6 +254,7 @@ public sealed partial class BoardCanvas : Control
 
             DrawSelectionChrome(context);
             DrawEraserCursor(context);
+            DrawSolidPreview(context);
 
             if (_recognition is not null)
             {
@@ -309,6 +311,12 @@ public sealed partial class BoardCanvas : Control
             TextItem? hit = Document?.Items.OfType<TextItem>().LastOrDefault(t => t.Placement.Inflate(4 / _viewport.Scale).Contains(board.X, board.Y));
             TextRequested?.Invoke(this, new TextRequestEventArgs(board, hit, hit?.IsFormula ?? Tool == BoardTool.TypedFormula));
             e.Handled = true;
+            return;
+        }
+
+        if (Tool == BoardTool.Solids)
+        {
+            BeginSolid(board);
             return;
         }
 
@@ -408,6 +416,13 @@ public sealed partial class BoardCanvas : Control
         }
 
         _lastPointerBoard = board;
+        if (_placingSolid)
+        {
+            _solidEnd = board;
+            InvalidateVisual();
+            return;
+        }
+
         if (_dragging)
         {
             _dragOffset = board - _dragStart;
@@ -453,6 +468,13 @@ public sealed partial class BoardCanvas : Control
 
         if (_history is null)
         {
+            return;
+        }
+
+        if (_placingSolid)
+        {
+            FinishSolid(_history);
+            InvalidateVisual();
             return;
         }
 
@@ -785,6 +807,9 @@ public sealed partial class BoardCanvas : Control
             case ShapeItem shape:
                 DrawShape(context, shape, overrideBrush ?? BrushFor(shape.Style));
                 break;
+            case SolidItem solid:
+                DrawSolid(context, solid.Kind, solid.Placement, solid.Style.Width, overrideBrush ?? BrushFor(solid.Style));
+                break;
         }
     }
 
@@ -893,15 +918,24 @@ public sealed partial class BoardCanvas : Control
 
         BoardDocument document = _history.Document;
         StrokeStyle style = PenStyle;
-        if (_lastLine is { } last && document.FindItem(last.Id) is ShapeItem { Kind: ShapeKind.Line }
-            && drawn[0].TimestampMs - last.EndTimeMs < 2000)
+
+        // Só valem as retas desenhadas em seguida (até 3 s entre uma e outra) e que ainda estão na lousa.
+        if (_recentLines.Count > 0 && (drawn[0].TimestampMs - _recentLines[^1].EndTimeMs > ShapeJoinMs
+            || _recentLines.Any(l => document.FindItem(l.Id) is not ShapeItem { Kind: ShapeKind.Line })))
         {
+            _recentLines.Clear();
+        }
+
+        // A ponta desenhada depois da reta vira uma seta.
+        if (_recentLines.Count > 0)
+        {
+            (ItemId Id, List<InkPoint> Points, long EndTimeMs) last = _recentLines[^1];
             FittedShape? combined = ShapeFitter.Fit([last.Points, drawn]);
             if (combined is { Kind: GeometricShapeKind.Arrow, Confidence: >= MinShapeConfidence })
             {
-                ShapeItem arrow = ToShapeItem(combined, style);
-                _history.Execute(DocumentCommands.ReplaceItem(document, last.Id, arrow, "Adicionar forma"));
-                _lastLine = null;
+                _history.Execute(DocumentCommands.ReplaceItem(document, last.Id, ToShapeItem(combined, style), "Adicionar forma"));
+                _recentLines.Clear();
+                ShapeAdded?.Invoke(this, ShapeDetail.Arrow);
                 return;
             }
         }
@@ -911,13 +945,51 @@ public sealed partial class BoardCanvas : Control
         {
             ShapeItem shape = ToShapeItem(fitted, style);
             _history.Execute(DocumentCommands.AddItem(shape));
-            _lastLine = fitted.Kind == GeometricShapeKind.Line ? (shape.Id, drawn, drawn[^1].TimestampMs) : null;
+            if (fitted.Kind != GeometricShapeKind.Line)
+            {
+                _recentLines.Clear();
+            }
+            else
+            {
+                _recentLines.Add((shape.Id, drawn, drawn[^1].TimestampMs));
+                if (CloseRecentLines(document, style))
+                {
+                    return;
+                }
+            }
+
+            ShapeAdded?.Invoke(this, fitted.Detail);
             return;
         }
 
-        _lastLine = null;
+        _recentLines.Clear();
         _history.Execute(DocumentCommands.AddStroke(Stroke.Create(drawn, StrokeKind.Free, PenStyle)));
     }
+
+    /// <summary>
+    /// Retas desenhadas uma depois da outra que fecham um polígono (um triângulo em três traços, um
+    /// quadrado em quatro) viram esse polígono, num único passo de desfazer.
+    /// </summary>
+    private bool CloseRecentLines(BoardDocument document, StrokeStyle style)
+    {
+        for (int count = Math.Min(6, _recentLines.Count); count >= 3; count--)
+        {
+            List<(ItemId Id, List<InkPoint> Points, long EndTimeMs)> lines = _recentLines[^count..];
+            FittedShape? polygon = ShapeFitter.Fit([.. lines.Select(l => (IReadOnlyList<InkPoint>)l.Points)]);
+            if (polygon is { Kind: GeometricShapeKind.Triangle or GeometricShapeKind.Rectangle or GeometricShapeKind.Polygon, Confidence: >= MinShapeConfidence })
+            {
+                _history!.Execute(DocumentCommands.ReplaceItems(document, lines.Select(l => l.Id), ToShapeItem(polygon, style), "Adicionar forma"));
+                _recentLines.Clear();
+                ShapeAdded?.Invoke(this, polygon.Detail);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Uma forma foi reconhecida pela ferramenta Formas (o nome dela, para o aviso).</summary>
+    public event EventHandler<ShapeDetail>? ShapeAdded;
 
     private static ShapeItem ToShapeItem(FittedShape fitted, StrokeStyle style) =>
         new(ItemId.New(), fitted.Kind switch
@@ -926,7 +998,8 @@ public sealed partial class BoardCanvas : Control
             GeometricShapeKind.Arrow => ShapeKind.Arrow,
             GeometricShapeKind.Ellipse => ShapeKind.Ellipse,
             GeometricShapeKind.Rectangle => ShapeKind.Rectangle,
-            _ => ShapeKind.Triangle,
+            GeometricShapeKind.Triangle => ShapeKind.Triangle,
+            _ => ShapeKind.Polygon,
         }, fitted.ControlPoints, style);
 
     private StrokeKind CurrentKind => Tool switch

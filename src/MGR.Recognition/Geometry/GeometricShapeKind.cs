@@ -8,4 +8,7 @@ public enum GeometricShapeKind
     Ellipse,
     Rectangle,
     Triangle,
+
+    /// <summary>Outros polígonos de 4 a 6 lados (losango, paralelogramo, trapézio, pentágono, hexágono).</summary>
+    Polygon,
 }

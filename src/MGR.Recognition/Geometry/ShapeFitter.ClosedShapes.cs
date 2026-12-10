@@ -5,77 +5,7 @@ public static partial class ShapeFitter
     private const int EllipseSampleCount = 96;
 
     private static Candidate? FitClosed(Point[] contour) =>
-        BetterFit(FitPolygon(contour), FitEllipse(ResampleLoop(contour)));
-
-    private static Candidate? FitPolygon(Point[] contour)
-    {
-        int first = FarthestIndex(contour, contour[0]);
-        int opposite = FarthestIndex(contour, contour[first]);
-        if (first == opposite)
-        {
-            return null;
-        }
-
-        Point[] firstArc = ContourArc(contour, first, opposite);
-        Point[] secondArc = ContourArc(contour, opposite, first);
-        const double cornerTolerance = 0.032;
-        List<int>? firstCorners = Simplify(firstArc, cornerTolerance, 4);
-        List<int>? secondCorners = Simplify(secondArc, cornerTolerance, 4);
-        if (firstCorners is null || secondCorners is null)
-        {
-            return null;
-        }
-
-        Point[] corners = [.. firstCorners.SkipLast(1).Select(i => firstArc[i]),
-            .. secondCorners.SkipLast(1).Select(i => secondArc[i])];
-        if (corners.Length is not (3 or 4))
-        {
-            return null;
-        }
-
-        double winding = Math.Sign((corners[1] - corners[0]).Cross(corners[2] - corners[1]));
-        for (int i = 0; i < corners.Length; i++)
-        {
-            Point side = corners[(i + 1) % corners.Length] - corners[i];
-            Point nextSide = corners[(i + 2) % corners.Length] - corners[(i + 1) % corners.Length];
-            if (side.Length < 0.075 || side.Cross(nextSide) * winding < 0.005)
-            {
-                return null;
-            }
-
-            if (corners.Length == 4 && Math.Abs(side.Dot(nextSide)) > 0.35 * side.Length * nextSide.Length)
-            {
-                return null;
-            }
-        }
-
-        Point[] vertices = corners.Length == 4 ? FitRectangle(corners, winding) : corners;
-        int[] sides = [.. firstCorners, .. secondCorners.Skip(1).Select(i => i + firstArc.Length - 1)];
-        Point[] loop = [.. firstArc, .. secondArc.Skip(1)];
-        double sumSquared = 0;
-        for (int i = 0; i < vertices.Length; i++)
-        {
-            double sideLength = (loop[sides[i + 1]] - loop[sides[i]]).Length;
-            if (PathLength(loop.AsSpan(sides[i], sides[i + 1] - sides[i] + 1), 0.018) > 1.20 * sideLength)
-            {
-                return null;
-            }
-
-            for (int j = sides[i]; j < sides[i + 1]; j++)
-            {
-                double error = DistanceToSegmentSquared(loop[j], vertices[i], vertices[(i + 1) % vertices.Length]);
-                if (error > 0.075 * 0.075)
-                {
-                    return null;
-                }
-
-                sumSquared += error;
-            }
-        }
-
-        GeometricShapeKind kind = vertices.Length == 4 ? GeometricShapeKind.Rectangle : GeometricShapeKind.Triangle;
-        return Accept(kind, vertices, Math.Sqrt(sumSquared / (loop.Length - 1)));
-    }
+        BetterFit(FitPolygon(contour), FitEllipse(ResampleLoop(contour, EllipseSampleCount)));
 
     private static Point[] FitRectangle(Point[] corners, double winding)
     {
@@ -115,7 +45,7 @@ public static partial class ShapeFitter
         ? contour[start..(end + 1)]
         : [.. contour[start..], .. contour[..(end + 1)]];
 
-    private static Point[] ResampleLoop(Point[] contour)
+    private static Point[] ResampleLoop(Point[] contour, int count)
     {
         var cumulative = new double[contour.Length + 1];
         for (int i = 1; i < cumulative.Length; i++)
@@ -123,7 +53,7 @@ public static partial class ShapeFitter
             cumulative[i] = cumulative[i - 1] + (contour[i % contour.Length] - contour[i - 1]).Length;
         }
 
-        var samples = new Point[EllipseSampleCount];
+        var samples = new Point[count];
         int end = 1;
         for (int i = 0; i < samples.Length; i++)
         {
@@ -206,7 +136,9 @@ public static partial class ShapeFitter
         Point major = majorAxis * majorRadius;
         Point minor = majorAxis.Perpendicular * minorRadius;
         double error = EllipseError(samples, center, major, minor);
-        return Accept(GeometricShapeKind.Ellipse, [center, center + major, center + minor], error);
+        return Accept(GeometricShapeKind.Ellipse, [center, center + major, center + minor], error) is { } candidate
+            ? candidate with { Detail = majorRadius == minorRadius ? ShapeDetail.Circle : ShapeDetail.Ellipse }
+            : null;
     }
 
     // Eliminação de Gauss–Jordan com pivoteamento parcial sobre a matriz aumentada 5 × 6.

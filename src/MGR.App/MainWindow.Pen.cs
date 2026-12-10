@@ -38,6 +38,7 @@ public partial class MainWindow
     private readonly List<(Button Button, Shape Dot, uint Argb)> _highlighterColorSwatches = [];
     private readonly List<(Button Button, Shape Dot, double Width)> _highlighterWidthSwatches = [];
     private readonly List<(ToggleButton Button, EraserMode Mode)> _eraserModeButtons = [];
+    private readonly List<(ToggleButton Button, MGR.Core.Items.SolidKind Kind)> _solidButtons = [];
     private readonly List<(Button Button, Shape Dot, double Size)> _eraserSizeSwatches = [];
 
     private void SetUpPen()
@@ -89,9 +90,11 @@ public partial class MainWindow
         }
 
         SetUpEraserOptions();
+        SetUpSolidOptions();
         ActualThemeVariantChanged += (_, _) => UpdatePenSwatches();
         Board.PenStyle = new StrokeStyle(_settings.PenColor, _settings.PenWidth);
         Board.EraserMode = _settings.EraserMode;
+        Board.SolidKind = _settings.SolidKind;
         Board.EraserSize = _settings.EraserSize;
         Board.HighlighterStyle = new StrokeStyle(_settings.HighlighterColor, _settings.HighlighterWidth);
         UpdatePenSwatches();
@@ -124,6 +127,30 @@ public partial class MainWindow
         }
     }
 
+    /// <summary>Sólidos 3D: um botão com a miniatura de cada sólido.</summary>
+    private void SetUpSolidOptions()
+    {
+        foreach (MGR.Core.Items.SolidKind kind in Enum.GetValues<MGR.Core.Items.SolidKind>())
+        {
+            var button = new ToggleButton { Content = new SolidIcon { Kind = kind, Width = 22, Height = 22 } };
+            button.Classes.Add("tool");
+            ToolTip.SetTip(button, Text($"Solid.{kind}"));
+            button.Click += (_, _) => SetSolidKind(kind);
+            SolidOptions.Children.Add(button);
+            _solidButtons.Add((button, kind));
+        }
+
+        SolidOptions.Children.Add(new Border { Classes = { "separator" } });
+    }
+
+    /// <summary>Escolhe o sólido da ferramenta Sólidos 3D (exposto para os testes de interface).</summary>
+    internal void SetSolidKind(MGR.Core.Items.SolidKind kind)
+    {
+        Board.SolidKind = kind;
+        UpdatePenSwatches();
+        UpdateSettings(_settings with { SolidKind = kind });
+    }
+
     /// <summary>Muda o modo e o tamanho da borracha (exposto para os testes de interface).</summary>
     internal void SetEraser(EraserMode mode, double size)
     {
@@ -152,7 +179,8 @@ public partial class MainWindow
     /// <summary>O painel só aparece com as ferramentas que desenham: canetas, marca-texto e formas.</summary>
     private void UpdatePenPanel(BoardTool tool)
     {
-        PenPanel.IsVisible = tool is BoardTool.FreePen or BoardTool.FormulaPen or BoardTool.Shapes or BoardTool.Highlighter or BoardTool.Eraser;
+        PenPanel.IsVisible = tool is BoardTool.FreePen or BoardTool.FormulaPen or BoardTool.Shapes or BoardTool.Highlighter or BoardTool.Eraser or BoardTool.Solids;
+        SolidOptions.IsVisible = tool == BoardTool.Solids;
         bool eraser = tool == BoardTool.Eraser;
         PenWidths.IsVisible = !eraser;
         PenSeparator.IsVisible = !eraser;
@@ -184,6 +212,11 @@ public partial class MainWindow
         {
             dot.Fill = SwatchBrush(pen.ColorArgb);
             button.Classes.Set("selected", Math.Abs(width - pen.Width) < 0.01);
+        }
+
+        foreach ((ToggleButton button, MGR.Core.Items.SolidKind kind) in _solidButtons)
+        {
+            button.IsChecked = kind == Board.SolidKind;
         }
 
         foreach ((ToggleButton button, EraserMode mode) in _eraserModeButtons)

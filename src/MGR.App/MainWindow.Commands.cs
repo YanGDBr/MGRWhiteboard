@@ -29,6 +29,7 @@ public partial class MainWindow
             new(Text("Command.FreePen"), "P", () => SelectTool(BoardTool.FreePen)),
             new(Text("Command.Highlighter"), "H", () => SelectTool(BoardTool.Highlighter)),
             new(Text("Command.Shapes"), "G", () => SelectTool(BoardTool.Shapes)),
+            new(Text("Command.Solids"), "S", () => SelectTool(BoardTool.Solids)),
             new(Text("Command.Eraser"), "E", () => SelectTool(BoardTool.Eraser)),
             new(Text("Command.EraserStroke"), string.Empty, () =>
             {
@@ -63,6 +64,12 @@ public partial class MainWindow
             new(Text("Command.Theme"), string.Empty, ToggleTheme),
         };
 
+        commands.AddRange(Enum.GetValues<MGR.Core.Items.SolidKind>().Select(kind =>
+            new AppCommand(Format("Command.Solid", Text($"Solid.{kind}")), string.Empty, () =>
+            {
+                SelectTool(BoardTool.Solids);
+                SetSolidKind(kind);
+            })));
         commands.AddRange(PreferencesWindow.Backgrounds.Select(background =>
             new AppCommand(Format("Command.Background", Text($"Background.{background}")), string.Empty,
                 () => UpdateSettings(_settings with { Background = background }))));

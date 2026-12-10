@@ -192,6 +192,21 @@ public static class DocumentCommands
         return new(description, [new RemoveItemOperation(oldId), new AddItemOperation(replacement, null)]);
     }
 
+    /// <summary>Troca vários itens por um só num único passo (ex.: três retas desenhadas que viraram um triângulo).</summary>
+    public static DocumentCommand ReplaceItems(BoardDocument document, IEnumerable<ItemId> oldIds, BoardItem replacement, string description)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(oldIds);
+        ArgumentNullException.ThrowIfNull(replacement);
+        List<DocumentOperation> operations = [.. oldIds.Distinct().Select(id =>
+        {
+            document.RequireItem(id);
+            return (DocumentOperation)new RemoveItemOperation(id);
+        })];
+        operations.Add(new AddItemOperation(replacement, null));
+        return new(description, operations);
+    }
+
     /// <summary>Apaga uma seleção de traços e itens num único passo.</summary>
     public static DocumentCommand EraseSelection(BoardDocument document, IEnumerable<StrokeId> strokeIds, IEnumerable<ItemId> itemIds)
     {

@@ -64,6 +64,9 @@ public sealed record AppSettings
     /// <summary>Raio da borracha, em pixels da tela.</summary>
     public double EraserSize { get; init; } = EraserDefaults.Size;
 
+    /// <summary>Sólido que a ferramenta Sólidos 3D desenha.</summary>
+    public MGR.Core.Items.SolidKind SolidKind { get; init; } = MGR.Core.Items.SolidKind.Cube;
+
     /// <summary>Usar os exemplos de "Minha caligrafia" no reconhecimento.</summary>
     public bool UsePersonalProfile { get; init; } = true;
 
@@ -91,6 +94,7 @@ public sealed record AppSettings
         Transcription = Enum.IsDefined(Transcription) ? Transcription : Default.Transcription,
         Background = Enum.IsDefined(Background) ? Background : Default.Background,
         EraserMode = Enum.IsDefined(EraserMode) ? EraserMode : Default.EraserMode,
+        SolidKind = Enum.IsDefined(SolidKind) ? SolidKind : Default.SolidKind,
         EraserSize = double.IsFinite(EraserSize) && EraserSize is >= 2 and <= 60 ? EraserSize : Default.EraserSize,
         HighlighterWidth = double.IsFinite(HighlighterWidth) && HighlighterWidth is >= 4 and <= 60 ? HighlighterWidth : Default.HighlighterWidth,
     };

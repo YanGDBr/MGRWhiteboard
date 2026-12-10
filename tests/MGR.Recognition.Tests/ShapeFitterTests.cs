@@ -27,7 +27,7 @@ public sealed class ShapeFitterTests(ITestOutputHelper output)
         { "rabisco sobre a reta", null },
         { "rabisco fechado", null },
         { "círculo percorrido duas vezes", null },
-        { "pentágono", null },
+        { "pentágono", GeometricShapeKind.Polygon },
         { "arco aberto", null },
         { "retângulo aberto", null },
     };
@@ -112,6 +112,8 @@ public sealed class ShapeFitterTests(ITestOutputHelper output)
                 return CheckEllipse(shape, sketch == "círculo", x, y, scale);
             case GeometricShapeKind.Rectangle:
                 return CheckRectangle(shape, sketch != "retângulo a 27°");
+            case GeometricShapeKind.Polygon:
+                return shape.ControlPoints.Length == 5 && shape.Detail == ShapeDetail.RegularPentagon;
             case GeometricShapeKind.Triangle:
                 return shape.ControlPoints.Length == 3
                     && shape.ControlPoints.Any(p => Math.Abs(p.X - (x + (33 * scale))) < 2 * scale

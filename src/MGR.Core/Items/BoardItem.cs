@@ -123,6 +123,9 @@ public enum ShapeKind
     Ellipse,
     Rectangle,
     Triangle,
+
+    /// <summary>Polígono de 3 ou mais vértices (losango, paralelogramo, trapézio, pentágono, hexágono).</summary>
+    Polygon,
 }
 
 /// <summary>
@@ -139,6 +142,7 @@ public sealed class ShapeItem : BoardItem
         {
             ShapeKind.Rectangle => 4,
             ShapeKind.Triangle or ShapeKind.Ellipse => 3,
+            ShapeKind.Polygon => Math.Max(3, points.IsDefault ? 0 : points.Length),
             _ => 2,
         };
         if (points.IsDefault || points.Length != expected)
@@ -176,4 +180,55 @@ public sealed class ShapeItem : BoardItem
         double hy = Math.Sqrt((ay * ay) + (by * by));
         return new Bounds(cx - hx, cy - hy, cx + hx, cy + hy);
     }
+}
+
+/// <summary>Sólidos geométricos que a ferramenta Sólidos 3D desenha.</summary>
+public enum SolidKind
+{
+    Cube,
+
+    /// <summary>Paralelepípedo (bloco retangular).</summary>
+    Box,
+
+    TriangularPrism,
+
+    /// <summary>Pirâmide de base quadrada.</summary>
+    Pyramid,
+
+    Cylinder,
+    Cone,
+    Sphere,
+}
+
+/// <summary>
+/// Sólido geométrico desenhado em perspectiva (como nos livros: frente de face, profundidade em diagonal
+/// e arestas escondidas tracejadas) dentro de <see cref="Placement"/>. O desenho é calculado na hora a
+/// partir do tipo e da área; o documento guarda só isso.
+/// </summary>
+public sealed class SolidItem : BoardItem
+{
+    public SolidItem(ItemId id, SolidKind kind, Bounds placement, StrokeStyle style, int version = 1)
+        : base(id, version)
+    {
+        if (placement.IsEmpty || placement.Width <= 0 || placement.Height <= 0)
+        {
+            throw new ArgumentException("O sólido precisa de uma área.", nameof(placement));
+        }
+
+        Kind = kind;
+        Placement = placement;
+        Style = style;
+    }
+
+    public SolidKind Kind { get; }
+
+    public Bounds Placement { get; }
+
+    public StrokeStyle Style { get; }
+
+    public override Bounds Bounds => Placement.Inflate(Style.Width / 2);
+
+    public override BoardItem Transform(Transform2D transform) => new SolidItem(Id, Kind, transform.Apply(Placement), Style, Version + 1);
+
+    public override BoardItem WithId(ItemId id) => new SolidItem(id, Kind, Placement, Style);
 }

@@ -24,7 +24,12 @@ namespace MGR.Core.Persistence;
 public static class BoardFile
 {
     public const string Extension = ".mgrwb";
-    public const int FormatVersion = 1;
+
+    /// <summary>
+    /// Versão mais nova que este app lê. A gravação usa a versão 1 enquanto a lousa não tem nada da 2
+    /// (sólidos 3D e polígonos além de retângulo e triângulo), para continuar abrindo nas versões anteriores.
+    /// </summary>
+    public const int FormatVersion = 2;
 
     private const string ManifestEntry = "manifest.json";
     private const string BoardEntry = "board.json";
@@ -56,7 +61,7 @@ public static class BoardFile
         var manifest = new JsonObject
         {
             ["format"] = FormatName,
-            ["version"] = FormatVersion,
+            ["version"] = document.Items.Any(i => i is SolidItem or ShapeItem { Kind: ShapeKind.Polygon }) ? 2 : 1,
             ["app"] = "MGRWhiteboard",
             ["savedAt"] = DateTimeOffset.Now.ToString("O", CultureInfo.InvariantCulture),
         };
@@ -246,6 +251,13 @@ public static class BoardFile
                 json["color"] = shape.Style.ColorArgb;
                 json["width"] = shape.Style.Width;
                 break;
+            case SolidItem solid:
+                json["type"] = "solid";
+                json["kind"] = solid.Kind.ToString();
+                json["placement"] = BoundsToJson(solid.Placement);
+                json["color"] = solid.Style.ColorArgb;
+                json["width"] = solid.Style.Width;
+                break;
             default:
                 throw new NotSupportedException($"Item desconhecido: {item.GetType().Name}");
         }
@@ -267,6 +279,12 @@ public static class BoardFile
                 id,
                 Enum.Parse<ShapeKind>((string)json["kind"]!),
                 [.. Array(json, "points").Select(p => Required<JsonArray>(p)).Select(p => ((double)p[0]!, (double)p[1]!))],
+                new StrokeStyle((uint)json["color"]!, (double)json["width"]!),
+                version),
+            "solid" => new SolidItem(
+                id,
+                Enum.Parse<SolidKind>((string)json["kind"]!),
+                BoundsFromJson(json["placement"]),
                 new StrokeStyle((uint)json["color"]!, (double)json["width"]!),
                 version),
             var other => throw new InvalidDataException($"Item desconhecido no arquivo: {other}"),
