@@ -30,6 +30,16 @@ public partial class MainWindow
             new(Text("Command.Highlighter"), "H", () => SelectTool(BoardTool.Highlighter)),
             new(Text("Command.Shapes"), "G", () => SelectTool(BoardTool.Shapes)),
             new(Text("Command.Eraser"), "E", () => SelectTool(BoardTool.Eraser)),
+            new(Text("Command.EraserStroke"), string.Empty, () =>
+            {
+                SelectTool(BoardTool.Eraser);
+                SetEraser(EraserMode.Stroke, Board.EraserSize);
+            }),
+            new(Text("Command.EraserPartial"), string.Empty, () =>
+            {
+                SelectTool(BoardTool.Eraser);
+                SetEraser(EraserMode.Partial, Board.EraserSize);
+            }),
             new(Text("Command.Lasso"), "L", () => SelectTool(BoardTool.Lasso)),
             new(Text("Command.Text"), "T", () => SelectTool(BoardTool.Text)),
             new(Text("Command.TypedFormula"), "M", () => SelectTool(BoardTool.TypedFormula)),
@@ -41,6 +51,9 @@ public partial class MainWindow
             new(Text("Command.Paste"), "Ctrl+V", () => _ = PasteAnythingAsync()),
             new(Text("Command.Duplicate"), "Ctrl+D", () => Duplicate()),
             new(Text("Command.SelectAll"), "Ctrl+A", SelectAllOnBoard),
+            new(Text("Command.FrameBox"), "Ctrl+B", () => FrameSelection(MGR.Rendering.Handwriting.FrameKind.Box)),
+            new(Text("Command.BraceLeft"), "Ctrl+Shift+B", () => FrameSelection(MGR.Rendering.Handwriting.FrameKind.BraceLeft)),
+            new(Text("Command.BraceRight"), string.Empty, () => FrameSelection(MGR.Rendering.Handwriting.FrameKind.BraceRight)),
             new(Text("Command.DeleteSelection"), "Delete", DeleteSelection),
             new(Text("Command.PasteImage"), string.Empty, () => _ = PasteAsync()),
             new(Text("Command.ZoomIn"), "Ctrl+=", () => Board.ZoomBy(1.25)),

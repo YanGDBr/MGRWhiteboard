@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
 using Avalonia.Media;
 
@@ -36,6 +37,8 @@ public partial class MainWindow
     private readonly List<(Button Button, Shape Dot, double Width)> _widthSwatches = [];
     private readonly List<(Button Button, Shape Dot, uint Argb)> _highlighterColorSwatches = [];
     private readonly List<(Button Button, Shape Dot, double Width)> _highlighterWidthSwatches = [];
+    private readonly List<(ToggleButton Button, EraserMode Mode)> _eraserModeButtons = [];
+    private readonly List<(Button Button, Shape Dot, double Size)> _eraserSizeSwatches = [];
 
     private void SetUpPen()
     {
@@ -85,10 +88,49 @@ public partial class MainWindow
             _highlighterColorSwatches.Add((swatch, dot, argb));
         }
 
+        SetUpEraserOptions();
         ActualThemeVariantChanged += (_, _) => UpdatePenSwatches();
         Board.PenStyle = new StrokeStyle(_settings.PenColor, _settings.PenWidth);
+        Board.EraserMode = _settings.EraserMode;
+        Board.EraserSize = _settings.EraserSize;
         Board.HighlighterStyle = new StrokeStyle(_settings.HighlighterColor, _settings.HighlighterWidth);
         UpdatePenSwatches();
+    }
+
+    /// <summary>Borracha: dois modos em texto (traço inteiro, só o pedaço) e três tamanhos como bolinhas.</summary>
+    private void SetUpEraserOptions()
+    {
+        foreach (EraserMode mode in new[] { EraserMode.Stroke, EraserMode.Partial })
+        {
+            var button = new ToggleButton { Content = new TextBlock { Text = Text($"Eraser.{mode}"), Classes = { "toolText" } } };
+            button.Classes.Add("tool");
+            ToolTip.SetTip(button, Text($"Eraser.{mode}.Hint"));
+            button.Click += (_, _) => SetEraser(mode, Board.EraserSize);
+            EraserOptions.Children.Add(button);
+            _eraserModeButtons.Add((button, mode));
+        }
+
+        EraserOptions.Children.Add(new Border { Classes = { "separator" } });
+        foreach ((string key, double size) in EraserDefaults.Sizes)
+        {
+            double diameter = 4 + (size * 0.7);
+            var dot = new Ellipse { Width = diameter, Height = diameter, StrokeThickness = 1.5 };
+            var swatch = new Button { Content = dot };
+            swatch.Classes.Add("swatch");
+            ToolTip.SetTip(swatch, Text(key));
+            swatch.Click += (_, _) => SetEraser(Board.EraserMode, size);
+            EraserOptions.Children.Add(swatch);
+            _eraserSizeSwatches.Add((swatch, dot, size));
+        }
+    }
+
+    /// <summary>Muda o modo e o tamanho da borracha (exposto para os testes de interface).</summary>
+    internal void SetEraser(EraserMode mode, double size)
+    {
+        Board.EraserMode = mode;
+        Board.EraserSize = size;
+        UpdatePenSwatches();
+        UpdateSettings(_settings with { EraserMode = mode, EraserSize = size });
     }
 
     /// <summary>Muda o marca-texto (exposto para os testes de interface).</summary>
@@ -110,7 +152,12 @@ public partial class MainWindow
     /// <summary>O painel só aparece com as ferramentas que desenham: canetas, marca-texto e formas.</summary>
     private void UpdatePenPanel(BoardTool tool)
     {
-        PenPanel.IsVisible = tool is BoardTool.FreePen or BoardTool.FormulaPen or BoardTool.Shapes or BoardTool.Highlighter;
+        PenPanel.IsVisible = tool is BoardTool.FreePen or BoardTool.FormulaPen or BoardTool.Shapes or BoardTool.Highlighter or BoardTool.Eraser;
+        bool eraser = tool == BoardTool.Eraser;
+        PenWidths.IsVisible = !eraser;
+        PenSeparator.IsVisible = !eraser;
+        PenColors.IsVisible = !eraser;
+        EraserOptions.IsVisible = eraser;
         bool highlighter = tool == BoardTool.Highlighter;
         foreach ((Button button, _, _) in _colorSwatches.Concat(_highlighterColorSwatches.Select(s => (s.Button, s.Dot, s.Argb))))
         {
@@ -137,6 +184,17 @@ public partial class MainWindow
         {
             dot.Fill = SwatchBrush(pen.ColorArgb);
             button.Classes.Set("selected", Math.Abs(width - pen.Width) < 0.01);
+        }
+
+        foreach ((ToggleButton button, EraserMode mode) in _eraserModeButtons)
+        {
+            button.IsChecked = mode == Board.EraserMode;
+        }
+
+        foreach ((Button button, Shape dot, double size) in _eraserSizeSwatches)
+        {
+            dot.Stroke = SwatchBrush(StrokeStyle.Default.ColorArgb);
+            button.Classes.Set("selected", Math.Abs(size - Board.EraserSize) < 0.01);
         }
 
         StrokeStyle highlighter = Board.HighlighterStyle;

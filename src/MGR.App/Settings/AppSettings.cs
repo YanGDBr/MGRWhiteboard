@@ -58,6 +58,12 @@ public sealed record AppSettings
     /// <summary>Espessura do marca-texto.</summary>
     public double HighlighterWidth { get; init; } = HighlighterDefaults.Width;
 
+    /// <summary>O que a borracha apaga de um traço: o traço inteiro ou só o pedaço por onde passa.</summary>
+    public EraserMode EraserMode { get; init; } = EraserMode.Stroke;
+
+    /// <summary>Raio da borracha, em pixels da tela.</summary>
+    public double EraserSize { get; init; } = EraserDefaults.Size;
+
     /// <summary>Usar os exemplos de "Minha caligrafia" no reconhecimento.</summary>
     public bool UsePersonalProfile { get; init; } = true;
 
@@ -84,6 +90,8 @@ public sealed record AppSettings
         LetterStyle = Enum.IsDefined(LetterStyle) ? LetterStyle : Default.LetterStyle,
         Transcription = Enum.IsDefined(Transcription) ? Transcription : Default.Transcription,
         Background = Enum.IsDefined(Background) ? Background : Default.Background,
+        EraserMode = Enum.IsDefined(EraserMode) ? EraserMode : Default.EraserMode,
+        EraserSize = double.IsFinite(EraserSize) && EraserSize is >= 2 and <= 60 ? EraserSize : Default.EraserSize,
         HighlighterWidth = double.IsFinite(HighlighterWidth) && HighlighterWidth is >= 4 and <= 60 ? HighlighterWidth : Default.HighlighterWidth,
     };
 }

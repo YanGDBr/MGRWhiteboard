@@ -86,8 +86,9 @@
       <Border x:Name="PenPanel" Classes="floating" HorizontalAlignment="Center" Padding="6,4">
         <StackPanel Orientation="Horizontal" Spacing="4">
           <StackPanel x:Name="PenWidths" Orientation="Horizontal" Spacing="2" />
-          <Border Classes="separator" />
+          <Border x:Name="PenSeparator" Classes="separator" />
           <StackPanel x:Name="PenColors" Orientation="Horizontal" Spacing="2" />
+          <StackPanel x:Name="EraserOptions" Orientation="Horizontal" Spacing="2" IsVisible="False" />
         </StackPanel>
       </Border>
 

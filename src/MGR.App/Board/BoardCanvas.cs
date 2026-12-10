@@ -219,7 +219,11 @@ public sealed partial class BoardCanvas : Control
             List<Stroke> visibleStrokes = [.. document.StrokesIntersecting(visible).Where(s => document.ExpressionFor(s.Id) is null)];
             foreach (Stroke stroke in visibleStrokes.Where(s => s.Kind == StrokeKind.Highlighter).Concat(visibleStrokes.Where(s => s.Kind != StrokeKind.Highlighter)))
             {
-                if (_selection.Contains(stroke.Id))
+                if (_partialPieces.TryGetValue(stroke.Id, out List<System.Collections.Immutable.ImmutableArray<InkPoint>>? pieces))
+                {
+                    DrawPieces(context, stroke, pieces);
+                }
+                else if (_selection.Contains(stroke.Id))
                 {
                     using (context.PushTransform(PreviewMatrix))
                     {
@@ -248,6 +252,7 @@ public sealed partial class BoardCanvas : Control
             }
 
             DrawSelectionChrome(context);
+            DrawEraserCursor(context);
 
             if (_recognition is not null)
             {
@@ -339,7 +344,9 @@ public sealed partial class BoardCanvas : Control
         if (Tool == BoardTool.Eraser)
         {
             _erasing.Clear();
-            EraseAt(board);
+            _partialPieces.Clear();
+            _eraserLast = board;
+            EraseAt(board, board);
             return;
         }
 
@@ -424,7 +431,13 @@ public sealed partial class BoardCanvas : Control
         }
         else if (Tool == BoardTool.Eraser && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
         {
-            EraseAt(board);
+            EraseAt(_eraserLast, board);
+            _eraserLast = board;
+        }
+        else if (Tool == BoardTool.Eraser)
+        {
+            // O círculo da borracha acompanha o mouse.
+            InvalidateVisual();
         }
     }
 
@@ -488,30 +501,9 @@ public sealed partial class BoardCanvas : Control
             _history.Execute(DocumentCommands.TransformSelection(
                 _history.Document, _selection, _selectedItems, Transform2D.ScaleAbout(_resizeAnchor.X, _resizeAnchor.Y, scale, scale), "Redimensionar"));
         }
-        else if (Tool == BoardTool.Eraser && _erasingItems.Count > 0 && _erasing.Count == 0)
+        else if (Tool == BoardTool.Eraser)
         {
-            _history.Execute(DocumentCommands.EraseSelection(_history.Document, [], _erasingItems));
-            _erasingItems.Clear();
-        }
-        else if (Tool == BoardTool.Eraser && _erasing.Count > 0)
-        {
-            if (_erasingItems.Count > 0)
-            {
-                _history.Execute(DocumentCommands.EraseSelection(_history.Document, [], _erasingItems));
-                _erasingItems.Clear();
-            }
-
-            BoardDocument document = _history.Document;
-            Bounds area = document.BoundsOf(_erasing);
-            HashSet<StrokeId> touchedExpressions = [.. _erasing.Select(document.ExpressionFor).OfType<ConvertedExpression>().SelectMany(x => x.Strokes)];
-            _history.Execute(DocumentCommands.EraseStrokes(document, _erasing));
-            _erasing.Clear();
-
-            // O que sobrou de uma expressão apagada em parte volta a ser analisado.
-            if (touchedExpressions.Count > 0)
-            {
-                _recognition?.MarkPending(area.Union(document.BoundsOf(touchedExpressions)));
-            }
+            FinishErasing(_history.Document);
         }
 
         InvalidateVisual();
@@ -566,6 +558,13 @@ public sealed partial class BoardCanvas : Control
 
     private void RequestSymbolContext(Point board)
     {
+        // Dentro da seleção, o clique direito abre o menu da seleção (emoldurar, copiar, apagar...).
+        if (HasSelection && SelectionBounds().Inflate(6 / _viewport.Scale).Contains(board.X, board.Y))
+        {
+            SelectionContextRequested?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
         double radius = EraserRadius / _viewport.Scale;
         SymbolTarget? target = SymbolTargets(board, radius).MinBy(t => t.Distance);
         if (target is not null)
@@ -939,46 +938,6 @@ public sealed partial class BoardCanvas : Control
 
     private IBrush BrushFor(StrokeStyle style) =>
         style.ColorArgb == StrokeStyle.Default.ColorArgb ? InkBrush : new SolidColorBrush(Color.FromUInt32(style.ColorArgb));
-
-    private void EraseAt(Point board)
-    {
-        BoardDocument? document = Document;
-        if (document is null)
-        {
-            return;
-        }
-
-        double radius = EraserRadius / _viewport.Scale;
-        var probe = new Bounds(board.X - radius, board.Y - radius, board.X + radius, board.Y + radius);
-        foreach (BoardItem item in document.ItemsIntersecting(probe))
-        {
-            _erasingItems.Add(item.Id);
-        }
-
-        foreach (Stroke stroke in document.StrokesIntersecting(probe))
-        {
-            ConvertedExpression? expression = document.ExpressionFor(stroke.Id);
-            if (expression is null && IsNear(stroke, board, radius))
-            {
-                _erasing.Add(stroke.Id);
-            }
-        }
-
-        // Em expressões convertidas, a borracha apaga só o símbolo atingido diretamente; a margem do
-        // raio serve apenas para desempatar pelo símbolo mais próximo (mirar no expoente não apaga a base).
-        List<SymbolTarget> hits = [.. SymbolTargets(board, radius)];
-        List<SymbolTarget> direct = [.. hits.Where(h => h.Distance == 0)];
-        if (direct.Count > 0)
-        {
-            direct.ForEach(h => _erasing.UnionWith(h.Strokes));
-        }
-        else if (hits.Count > 0)
-        {
-            _erasing.UnionWith(hits.MinBy(h => h.Distance)!.Strokes);
-        }
-
-        InvalidateVisual();
-    }
 
     private static bool IsNear(Stroke stroke, Point p, double radius)
     {

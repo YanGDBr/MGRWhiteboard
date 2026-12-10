@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 using MGR.Core.Documents;
 using MGR.Core.Expressions;
 using MGR.Core.Geometry;
@@ -12,10 +14,40 @@ namespace MGR.Core.Commands;
 /// </summary>
 public static class DocumentCommands
 {
-    public static DocumentCommand AddStroke(Stroke stroke)
+    public static DocumentCommand AddStroke(Stroke stroke, string description = "Desenhar")
     {
         ArgumentNullException.ThrowIfNull(stroke);
-        return new("Desenhar", [new AddStrokeOperation(stroke)]);
+        return new(description, [new AddStrokeOperation(stroke)]);
+    }
+
+    /// <summary>
+    /// Borracha parcial, num único passo: cada traço indicado é trocado pelos pedaços que sobraram (traços
+    /// novos, com a mesma cor, espessura e tipo). Expressões e decisões manuais que usavam esses traços são
+    /// desfeitas, como na borracha de traço inteiro. Devolve também os traços novos.
+    /// </summary>
+    public static (DocumentCommand Command, ImmutableArray<StrokeId> Pieces) ErasePartially(
+        BoardDocument document, IReadOnlyDictionary<StrokeId, IReadOnlyList<ImmutableArray<InkPoint>>> remaining)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(remaining);
+        var ids = remaining.Keys.Where(id => document.FindStroke(id) is not null).ToHashSet();
+        var operations = new List<DocumentOperation>();
+        operations.AddRange(RemoveExpressionsTouching(document, ids));
+        operations.AddRange(RemoveDecisionsTouching(document, ids));
+        var pieces = ImmutableArray.CreateBuilder<StrokeId>();
+        foreach (StrokeId id in ids)
+        {
+            Stroke original = document.RequireStroke(id);
+            operations.Add(new RemoveStrokeOperation(id));
+            foreach (ImmutableArray<InkPoint> points in remaining[id].Where(p => !p.IsDefaultOrEmpty))
+            {
+                var piece = new Stroke(StrokeId.New(), points, original.Style, original.Kind);
+                operations.Add(new AddStrokeOperation(piece));
+                pieces.Add(piece.Id);
+            }
+        }
+
+        return (new DocumentCommand("Apagar", operations), pieces.ToImmutable());
     }
 
     /// <summary>

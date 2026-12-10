@@ -54,6 +54,7 @@ public partial class MainWindow : Window
         SetUpItems();
         SetUpPen();
         SetUpCommands();
+        SetUpFrames();
         ApplyAppearance();
         ReopenLastBoard();
 
@@ -348,6 +349,7 @@ public partial class MainWindow : Window
                 items.Add(Item(Text("Menu.MoveStrokeToPrevious"), () => Correct(DocumentCommands.MoveStrokeToNeighbor(document, symbol.Strokes, preceding), area)));
             }
 
+            items.Add(Item(Text("Menu.FrameExpression"), () => FrameExpression(symbol.Expression)));
             items.Add(Item(Text("Menu.RestoreInk"), () => _history.Execute(DocumentCommands.RestoreInk(document, symbol.Expression.Id))));
             // Só símbolos que existem em "Minha caligrafia" (o ponto da multiplicação é reconhecido pela forma).
             if (HandwritingWindow.RepertoireEntryFor(symbol.Text) is not null)

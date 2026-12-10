@@ -60,6 +60,12 @@ public partial class MainWindow
             case Key.A when ctrl:
                 SelectAllOnBoard();
                 return true;
+            case Key.B when ctrl && e.KeyModifiers.HasFlag(KeyModifiers.Shift):
+                FrameSelection(MGR.Rendering.Handwriting.FrameKind.BraceLeft);
+                return true;
+            case Key.B when ctrl:
+                FrameSelection(MGR.Rendering.Handwriting.FrameKind.Box);
+                return true;
         }
 
         if (!ctrl && e.Key == Key.T)

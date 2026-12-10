@@ -13,6 +13,20 @@ public sealed partial class BoardCanvas
 {
     private bool _pointerInside;
 
+    /// <summary>Clique direito dentro da seleção.</summary>
+    public event EventHandler? SelectionContextRequested;
+
+    /// <summary>Área da seleção, incluindo a notação desenhada das expressões convertidas.</summary>
+    internal Bounds SelectionArea => SelectionBounds();
+
+    /// <summary>Área da notação desenhada de uma expressão convertida (que pode diferir da área do manuscrito).</summary>
+    internal Bounds DrawnBounds(MGR.Core.Expressions.ConvertedExpression expression)
+    {
+        (MGR.Rendering.MathLayout layout, _) = LayoutFor(expression);
+        Point origin = LayoutOrigin(expression, layout);
+        return new Bounds(origin.X, origin.Y - layout.Ascent, origin.X + layout.Width, origin.Y + layout.Descent);
+    }
+
     /// <summary>Há traços ou itens selecionados.</summary>
     internal bool HasAnySelection => HasSelection;
 
