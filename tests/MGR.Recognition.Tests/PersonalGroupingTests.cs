@@ -74,6 +74,56 @@ public sealed class PersonalGroupingTests
             s => s.Strokes.Length == 3);
     }
 
+    [Fact]
+    public void PiAndDeltaWithLoosePartsAreReadWithoutBeingTaught()
+    {
+        // Sem exemplo pessoal: o modelo lê o π de três traços (barra um pouco ondulada, perna direita curva,
+        // como na escrita à mão) e o Δ de dois com bastante certeza.
+        ExpressionRecognizer recognizer = Recognizer(HandwritingProfile.Empty);
+        List<Stroke> pi =
+        [
+            Curve(t => (t * 42, 2 - (4 * Math.Sin(t * Math.PI))), 0),
+            Curve(t => (12 - (2 * t), 9 + (31 * t)), 300),
+            Curve(t => (27 + (2 * t) + (6 * t * t), 9 + (29 * t) - (4 * t * t * t)), 600),
+        ];
+        Assert.Equal("π", string.Concat(recognizer.Recognize(Snapshot(pi)).Expressions.Select(e => MathText.Format(e.Root))));
+
+        List<Stroke> delta =
+        [
+            Polyline([(0, 40), (20, 0), (40, 40)], 0),
+            Line(-1, 46, 42, 47, 300),
+        ];
+        Assert.Equal("Δ", string.Concat(recognizer.Recognize(Snapshot(delta)).Expressions.Select(e => MathText.Format(e.Root))));
+
+        // Desligado (sem a lista de símbolos de partes soltas), as partes continuam separadas.
+        var off = Recognizer(HandwritingProfile.Empty, RecognitionOptions.Default with { MultiPartSymbols = [] });
+        Assert.NotEqual("π", string.Concat(off.Recognize(Snapshot(pi)).Expressions.Select(e => MathText.Format(e.Root))));
+    }
+
+    private static Stroke Curve(Func<double, (double X, double Y)> at, long start) =>
+        Stroke.Create([.. Enumerable.Range(0, 24).Select(i =>
+        {
+            (double x, double y) = at(i / 23.0);
+            return new InkPoint(x, y, start + (i * 10));
+        })], StrokeKind.Formula);
+
+    private static Stroke Polyline(IReadOnlyList<(double X, double Y)> corners, long start)
+    {
+        var points = new List<InkPoint>();
+        long time = start;
+        for (int c = 1; c < corners.Count; c++)
+        {
+            for (int i = 0; i < 15; i++)
+            {
+                double t = i / 15.0;
+                points.Add(new InkPoint(corners[c - 1].X + ((corners[c].X - corners[c - 1].X) * t), corners[c - 1].Y + ((corners[c].Y - corners[c - 1].Y) * t), time += 10));
+            }
+        }
+
+        points.Add(new InkPoint(corners[^1].X, corners[^1].Y, time + 10));
+        return Stroke.Create(points, StrokeKind.Formula);
+    }
+
     private static ExpressionRecognizer Recognizer(HandwritingProfile profile, RecognitionOptions? options = null) =>
         new(NeuralShapeClassifier.CreateDefault()!.WithProfile(profile), options ?? RecognitionOptions.Default);
 

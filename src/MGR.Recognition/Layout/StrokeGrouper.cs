@@ -178,9 +178,14 @@ public sealed class StrokeGrouper
 
                 // Grupo que só se forma pela folga maior: vale só se for lido como um símbolo ensinado pela pessoa
                 // e tiver o tamanho de um símbolo (não o de uma barra de fração com o que está embaixo).
+                // Também vale um π ou Δ que o modelo lê com bastante certeza (as partes deles ficam soltas).
                 bool personalOnly = ink.Length >= 2 && !Connected(group, component, strong);
+                ShapeCandidate best = hypothesis.Candidates.FirstOrDefault(c => !c.IsJunk);
+                bool taught = best.FromPersonalTemplate;
+                bool multiPart = best.ShapeClass is { } label && _options.MultiPartSymbols.Contains(label)
+                    && best.HasProbability && best.Probability >= _options.MultiPartProbability;
                 bool accepted = !personalOnly || (
-                    hypothesis.Candidates.FirstOrDefault(c => !c.IsJunk) is { FromPersonalTemplate: true }
+                    (taught || multiPart)
                     && Math.Max(hypothesis.Bounds.Width, hypothesis.Bounds.Height) <= _options.PersonalGroupMaxSize * typical
                     && !BarServesAFraction(ink, strokes, typical));
                 entry = (hypothesis, accepted ? GroupCost(hypothesis) : double.PositiveInfinity);
@@ -458,7 +463,13 @@ public sealed class StrokeGrouper
                     continue;
                 }
 
+                // Outra barra do outro lado (a de uma fração, embaixo do Δ de "Δs/Δt") não é numerador.
                 Bounds o = other.Bounds;
+                if (o.Width >= 2.5 * Math.Max(o.Height, 1e-9))
+                {
+                    continue;
+                }
+
                 double overlap = Math.Min(o.Right, b.Right) - Math.Max(o.Left, b.Left);
                 double gap = restBelow ? b.Top - o.Bottom : o.Top - b.Bottom;
                 if (overlap >= 0.3 * Math.Max(o.Width, 1e-9) && gap >= -0.1 * typical && gap <= typical)
