@@ -181,7 +181,8 @@ public sealed class StrokeGrouper
                 bool personalOnly = ink.Length >= 2 && !Connected(group, component, strong);
                 bool accepted = !personalOnly || (
                     hypothesis.Candidates.FirstOrDefault(c => !c.IsJunk) is { FromPersonalTemplate: true }
-                    && Math.Max(hypothesis.Bounds.Width, hypothesis.Bounds.Height) <= _options.PersonalGroupMaxSize * typical);
+                    && Math.Max(hypothesis.Bounds.Width, hypothesis.Bounds.Height) <= _options.PersonalGroupMaxSize * typical
+                    && !BarServesAFraction(ink, strokes, typical));
                 entry = (hypothesis, accepted ? GroupCost(hypothesis) : double.PositiveInfinity);
                 hypotheses.Add(group, entry);
             }
@@ -437,6 +438,37 @@ public sealed class StrokeGrouper
         double distance = Math.Min(hypothesis.BestDistance, _options.AcceptDistance * 3);
         double cost = distance + _options.SymbolPenalty;
         return allCross ? cost - _options.CrossingBonus : cost;
+    }
+
+    /// <summary>
+    /// Um traço horizontal do grupo tem, do outro lado, um traço que não é do grupo, logo acima ou logo abaixo
+    /// dele: é a barra de uma fração ("1/2", "3/4"), não a barra de um π com as pernas embaixo.
+    /// </summary>
+    private static bool BarServesAFraction(ImmutableArray<Stroke> group, Stroke[] all, double typical)
+    {
+        foreach (Stroke bar in group.Where(s => s.Bounds.Width >= 2.5 * Math.Max(s.Bounds.Height, 1e-9)))
+        {
+            Bounds b = bar.Bounds;
+            Stroke[] rest = [.. group.Where(s => !ReferenceEquals(s, bar))];
+            bool restBelow = rest.Average(s => s.Bounds.CenterY) > b.CenterY;
+            foreach (Stroke other in all)
+            {
+                if (group.Contains(other))
+                {
+                    continue;
+                }
+
+                Bounds o = other.Bounds;
+                double overlap = Math.Min(o.Right, b.Right) - Math.Max(o.Left, b.Left);
+                double gap = restBelow ? b.Top - o.Bottom : o.Top - b.Bottom;
+                if (overlap >= 0.3 * Math.Max(o.Width, 1e-9) && gap >= -0.1 * typical && gap <= typical)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Os traços do grupo se ligam só pelas ligações fortes (encostam ou estão bem perto e seguidos).</summary>

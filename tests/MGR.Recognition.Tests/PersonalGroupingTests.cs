@@ -58,6 +58,22 @@ public sealed class PersonalGroupingTests
     }
 
     // O mesmo classificador do app: o modelo neural com os exemplos de Minha caligrafia.
+    [Fact]
+    public void AFractionBarWithAStrokeAboveIsNotTakenForTheTaughtPi()
+    {
+        // "3/4" pequeno: barra do tamanho de uma letra, o 3 em cima e o 4 (dois traços) embaixo, que lembra
+        // o π com as pernas soltas. O traço do outro lado da barra mostra que ela é de uma fração.
+        List<Stroke> fraction =
+        [
+            Line(8, -40, 32, -10, 0),
+            .. Pi(0, 0, 1).Select((s, i) => Line(s.Points[0].X, s.Points[0].Y, s.Points[^1].X, s.Points[^1].Y, 400 + (i * 300))),
+        ];
+
+        Assert.DoesNotContain(
+            Recognizer(ProfileWithPi()).Recognize(Snapshot(fraction)).Expressions.SelectMany(e => e.Symbols),
+            s => s.Strokes.Length == 3);
+    }
+
     private static ExpressionRecognizer Recognizer(HandwritingProfile profile, RecognitionOptions? options = null) =>
         new(NeuralShapeClassifier.CreateDefault()!.WithProfile(profile), options ?? RecognitionOptions.Default);
 
