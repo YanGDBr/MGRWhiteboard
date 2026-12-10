@@ -435,6 +435,10 @@
   <sys:String x:Key="Element.Lv">Livermório</sys:String>
   <sys:String x:Key="Element.Ts">Tennesso</sys:String>
   <sys:String x:Key="Element.Og">Oganessônio</sys:String>
+  <sys:String x:Key="Menu.FullScreen">Tela cheia</sys:String>
+  <sys:String x:Key="Command.FullScreen">Tela cheia (liga e desliga)</sys:String>
+  <sys:String x:Key="FullScreen.On">Tela cheia: F11 ou Esc para sair</sys:String>
+  <sys:String x:Key="FullScreen.Off">Saiu da tela cheia.</sys:String>
   <sys:String x:Key="Command.BringToFront">Trazer para frente</sys:String>
   <sys:String x:Key="Command.SendToBack">Enviar para trás</sys:String>
   <sys:String x:Key="Order.Nothing">Selecione com o laço{0} as formas, textos ou imagens que quer pôr na frente ou atrás. A escrita fica sempre por cima.</sys:String>

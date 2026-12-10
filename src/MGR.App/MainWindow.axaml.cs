@@ -144,9 +144,24 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (e.Key == Key.F11)
+        {
+            ToggleFullScreen();
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key == Key.Escape && Board.IsReplaying)
         {
             Board.StopReplay();
+            e.Handled = true;
+            return;
+        }
+
+        // Esc sai da tela cheia quando não há outra coisa para fechar (apresentação, seleção).
+        if (e.Key == Key.Escape && IsFullScreen && !Presenting && !Board.HasAnySelection)
+        {
+            ToggleFullScreen();
             e.Handled = true;
             return;
         }

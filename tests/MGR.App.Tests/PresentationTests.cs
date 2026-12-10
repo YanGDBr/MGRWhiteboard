@@ -32,6 +32,31 @@ public sealed class PresentationTests
         });
 
     [Fact]
+    public Task F11TogglesFullScreenAndRestoresTheWindow() =>
+        BoardDriver.RunAsync(board =>
+        {
+            board.Window.WindowState = Avalonia.Controls.WindowState.Maximized;
+
+            board.Key(Key.F11);
+            Assert.True(board.Window.IsFullScreen);
+            Assert.True(board.Window.FullScreenMenuItem.IsChecked);
+
+            board.Key(Key.F11);
+            Assert.Equal(Avalonia.Controls.WindowState.Maximized, board.Window.WindowState);
+
+            // Esc também sai, mas antes fecha a apresentação.
+            board.Key(Key.F11);
+            board.Key(Key.F5);
+            board.Key(Key.Escape);
+            Assert.True(board.Window.IsFullScreen);
+            Assert.False(board.Window.Presenting);
+            board.Key(Key.Escape);
+            Assert.False(board.Window.IsFullScreen);
+            Assert.Contains(board.Window.BuildCommands(), c => c.Shortcut == "F11");
+            return Task.CompletedTask;
+        });
+
+    [Fact]
     public Task F5HidesThePanelsAndEscBringsThemBack() =>
         BoardDriver.RunAsync(board =>
         {

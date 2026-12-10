@@ -15,6 +15,7 @@ public partial class MainWindow
     private void SetUpCommands()
     {
         CommandsMenuItem.Click += (_, _) => OpenCommandPalette();
+        FullScreenMenuItem.Click += (_, _) => ToggleFullScreen();
         CommandsButton.Click += (_, _) => OpenCommandPalette();
         PaletteSearch.TextChanged += (_, _) => FilterCommands();
         PaletteList.Tapped += (_, _) => RunSelectedCommand();
@@ -31,6 +32,7 @@ public partial class MainWindow
             new(Text("Command.Chemistry"), KeyLabel(BoardTool.Chemistry), () => SelectTool(BoardTool.Chemistry)),
             new(Text("Command.Physics"), KeyLabel(BoardTool.Physics), () => SelectTool(BoardTool.Physics)),
             new(Text("Command.Presentation"), "F5", () => SetPresenting(!Presenting)),
+            new(Text("Command.FullScreen"), "F11", ToggleFullScreen),
             new(Text("Command.FormulaPen"), KeyLabel(BoardTool.FormulaPen), () => SelectTool(BoardTool.FormulaPen)),
             new(Text("Command.FreePen"), KeyLabel(BoardTool.FreePen), () => SelectTool(BoardTool.FreePen)),
             new(Text("Command.Highlighter"), KeyLabel(BoardTool.Highlighter), () => SelectTool(BoardTool.Highlighter)),
