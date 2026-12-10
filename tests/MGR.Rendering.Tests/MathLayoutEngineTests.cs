@@ -205,10 +205,39 @@ public sealed class MathLayoutEngineTests
         PlacedGlyph b = list.Glyphs.Single(g => g.Text == "b");
         Assert.True(b.X - (separator.X + separator.Metrics.Width) >= 0.15 * 20, "a, b com espaço depois da vírgula");
 
+        // Dízima: a vírgula antes do algarismo com barra continua decimal.
+        MathLayout repeating = _engine.Layout(MathTextParser.Parse(@"0,\overline{3}"), 20);
+        PlacedGlyph decimalComma = repeating.Glyphs.Single(g => g.Text == ",");
+        Assert.True(repeating.Glyphs.Single(g => g.Text == "3").X - (decimalComma.X + decimalComma.Metrics.Width) < 1e-9);
+
         MathLayout percent = _engine.Layout(MathTextParser.Parse("25%+30°"), 20);
         PlacedGlyph five = percent.Glyphs.Single(g => g.Text == "5");
         PlacedGlyph sign = percent.Glyphs.Single(g => g.Text == "%");
         Assert.True(sign.X - (five.X + five.Metrics.Width) < 1e-9, "25% colado");
+    }
+
+    [Fact]
+    public void BarAndArrowSitAboveTheBase()
+    {
+        MathLayout mean = _engine.Layout(MathTextParser.Parse(@"\overline{x}"), 20);
+        PlacedGlyph x = mean.Glyphs.Single();
+        PlacedRule bar = Assert.Single(mean.Rules);
+        Assert.True(bar.Y + bar.Thickness < x.BaselineY - (0.46 * 20), "a barra fica acima da altura do x");
+        Assert.True(bar.X < x.X + x.Metrics.Width && bar.X + bar.Width > x.X, "a barra fica sobre a letra");
+
+        MathLayout vector = _engine.Layout(MathTextParser.Parse(@"\vec{AB}"), 20);
+        Assert.Equal(2, vector.Paths.Length);
+        Assert.All(vector.Paths, p => Assert.Equal("→", p.Label));
+        PlacedPath shaft = vector.Paths[0], head = vector.Paths[1];
+        PlacedGlyph a = vector.Glyphs.Single(g => g.Text == "A"), b = vector.Glyphs.Single(g => g.Text == "B");
+        Assert.True(shaft.Bottom < a.Top, "a seta fica acima das maiúsculas");
+        Assert.True(shaft.Left <= a.X + (0.3 * a.Metrics.Width) && shaft.Right >= b.X + (0.7 * b.Metrics.Width), "a seta cobre as duas letras");
+        Assert.Equal(shaft.Right, head.Points[1].X, 6);
+
+        // Sobre uma base estreita, a seta tem pelo menos a largura de uma letra e nada sai para a esquerda.
+        MathLayout narrow = _engine.Layout(MathTextParser.Parse(@"\vec{1}"), 20);
+        Assert.True(narrow.Paths[0].Right - narrow.Paths[0].Left >= 0.45 * 20 - 1e-9);
+        Assert.True(narrow.Paths[0].Left >= -1e-9);
     }
 
     private sealed class FixedMeasurer : IGlyphMeasurer

@@ -515,6 +515,13 @@ public static class BoardFile
             ["superscript"] = s.Superscript is null ? null : NodeToJson(s.Superscript),
             ["subscript"] = s.Subscript is null ? null : NodeToJson(s.Subscript),
         },
+        AccentNode a => new JsonObject
+        {
+            ["type"] = "accent",
+            ["kind"] = a.Kind == AccentKind.Arrow ? "arrow" : "bar",
+            ["base"] = NodeToJson(a.Base),
+            ["mark"] = Ids(a.AccentStrokes),
+        },
         RootNode o => new JsonObject
         {
             ["type"] = "root",
@@ -549,6 +556,15 @@ public static class BoardFile
             NodeFromJson(Required(json["base"])),
             json["superscript"] is JsonObject sup ? NodeFromJson(sup) : null,
             json["subscript"] is JsonObject sub ? NodeFromJson(sub) : null),
+        "accent" => new AccentNode(
+            NodeFromJson(Required(json["base"])),
+            (string?)json["kind"] switch
+            {
+                "arrow" => AccentKind.Arrow,
+                "bar" => AccentKind.Bar,
+                var other => throw new InvalidDataException($"Acento desconhecido no arquivo: {other}"),
+            },
+            StrokeIds(json, "mark")),
         "root" => new RootNode(
             NodeFromJson(Required(json["radicand"])),
             json["index"] is JsonObject index ? NodeFromJson(index) : null,

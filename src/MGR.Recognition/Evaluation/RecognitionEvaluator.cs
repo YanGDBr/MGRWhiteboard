@@ -135,6 +135,9 @@ public static class RecognitionEvaluator
             .Concat(script.Superscript is null ? [] : Leaves(script.Superscript))
             .Concat(script.Subscript is null ? [] : Leaves(script.Subscript)),
         SystemNode system => system.Lines.SelectMany(Leaves),
+        // A seta do vetor conta como "→" e a barra de cima como "−", como o gravador anota os traços soltos.
+        AccentNode accent => Leaves(accent.Base)
+            .Append(new SymbolNode(accent.Kind == AccentKind.Arrow ? "→" : "−", SymbolRole.Other, accent.AccentStrokes)),
         // O sinal da raiz conta como o símbolo "√".
         RootNode root => new[] { new SymbolNode("√", SymbolRole.Operator, root.RadicalStrokes) }
             .Concat(root.Index is null ? [] : Leaves(root.Index))

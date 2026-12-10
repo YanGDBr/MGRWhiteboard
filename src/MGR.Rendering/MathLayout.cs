@@ -68,9 +68,10 @@ public sealed record PlacedRule(double X, double Y, double Width, double Thickne
 
 /// <summary>
 /// Traço em linhas retas posicionado, como o sinal da raiz: os pontos, na ordem em que a caneta passa,
-/// são relativos à origem da expressão; <see cref="Thickness"/> é a espessura da linha.
+/// são relativos à origem da expressão; <see cref="Thickness"/> é a espessura da linha e <see cref="Label"/>, o
+/// símbolo que ele representa ("√" no sinal da raiz, "→" na seta de um vetor).
 /// </summary>
-public sealed record PlacedPath(ImmutableArray<(double X, double Y)> Points, double Thickness, ImmutableArray<StrokeId> SourceStrokes)
+public sealed record PlacedPath(ImmutableArray<(double X, double Y)> Points, double Thickness, ImmutableArray<StrokeId> SourceStrokes, string Label)
 {
     public double Left => Points.Min(p => p.X);
 

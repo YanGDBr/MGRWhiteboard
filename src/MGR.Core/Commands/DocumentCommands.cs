@@ -220,6 +220,11 @@ public static class DocumentCommands
             Superscript = script.Superscript is null ? null : RemapStrokes(script.Superscript, map),
             Subscript = script.Subscript is null ? null : RemapStrokes(script.Subscript, map),
         },
+        AccentNode accent => accent with
+        {
+            Base = RemapStrokes(accent.Base, map),
+            AccentStrokes = [.. accent.AccentStrokes.Select(id => map[id])],
+        },
         RootNode root => root with
         {
             Radicand = RemapStrokes(root.Radicand, map),

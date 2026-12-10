@@ -230,6 +230,12 @@ public sealed class ExpressionRecognizer
         double near = 0.2 * size;
         bool barAbove = upper.Any(s => Bar(s) && bandTop - s.Bounds.Bottom <= near && Covered(s.Bounds, down) >= 0.6);
         bool barBelow = lower.Any(s => Bar(s) && s.Bounds.Top - bandBottom <= near && Covered(s.Bounds, up) >= 0.6);
-        return !barAbove && !barBelow;
+
+        // Só marcas achatadas em cima (setas de vetor, barras de média, a ponta ">" de uma seta em dois traços),
+        // baixas e perto: são acentos da linha de baixo (F⃗, x̄ + ȳ), não outra linha.
+        bool accents = up.Height <= 0.6 * size && bandBottom - bandTop <= 0.5 * size
+            && upper.All(s => s.BestShape is "→" or "⇀" or "−" or ">" or ShapeClasses.ArrowRight or ShapeClasses.HarpoonRight or ShapeClasses.HorizontalLine
+                && s.Bounds.Width >= 1.5 * s.Bounds.Height);
+        return !barAbove && !barBelow && !accents;
     }
 }

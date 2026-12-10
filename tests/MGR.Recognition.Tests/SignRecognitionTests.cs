@@ -66,6 +66,24 @@ public sealed class SignRecognitionTests
         Assert.Equal(["|x−2|"], Read([bars[0], .. ink.Strokes, bars[1]]));
     }
 
+    [Fact]
+    public void BarOverALetterIsTheMean()
+    {
+        Handwriting ink = new Handwriting().Write(ShapeClasses.X, 0, 14, 22);
+
+        Assert.Equal([@"\overline{x}"], Read([Polyline(5000, (0, 4), (22, 4)), .. ink.Strokes]));
+    }
+
+    [Fact]
+    public void ArrowOverALetterIsAVector()
+    {
+        // Seta em dois traços: o corpo e a ponta.
+        Handwriting ink = new Handwriting().Write(ShapeClasses.X, 0, 14, 22);
+        List<Stroke> arrow = [Polyline(5000, (0, 4), (24, 4)), Polyline(5500, (18, -1), (24, 4), (18, 9))];
+
+        Assert.Equal([@"\vec{x}"], Read([.. arrow, .. ink.Strokes]));
+    }
+
     private static double Right(Handwriting ink) => ink.Strokes.Max(s => s.Bounds.Right);
 
     private static Stroke Circle(long start, double centerX, double centerY, double radius) =>

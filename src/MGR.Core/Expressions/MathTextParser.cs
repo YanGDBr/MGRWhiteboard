@@ -162,6 +162,18 @@ public static class MathTextParser
         _ => null,
     };
 
+    private const string CombiningArrow = "\u20D7";
+    private const string CombiningMacron = "\u0304";
+    private const string CombiningOverline = "\u0305";
+
+    /// <summary>Acento de um comando: \vec e \overrightarrow (seta), \bar e \overline (barra).</summary>
+    private static AccentKind? AccentOf(string command) => command switch
+    {
+        @"\vec" or @"\overrightarrow" => AccentKind.Arrow,
+        @"\bar" or @"\overline" => AccentKind.Bar,
+        _ => null,
+    };
+
     private static string? CommandSymbol(string value) => value switch
     {
         @"\alpha" => "α",
@@ -268,7 +280,9 @@ public static class MathTextParser
             }
 
             string command = text[start..position];
-            return command is @"\frac" or @"\sqrt" ? command : CommandSymbol(command) ?? MathFunctions.MeaningOf(command[1..])
+            return command is @"\frac" or @"\sqrt" ? command
+                : AccentOf(command) is not null ? command
+                : CommandSymbol(command) ?? MathFunctions.MeaningOf(command[1..])
                 ?? throw Error(start, $"Comando desconhecido '{command}'");
         }
 
@@ -434,6 +448,7 @@ public static class MathTextParser
         private bool StartsOperand() => Current.Value switch
         {
             "{" or @"\frac" or @"\sqrt" or "√" or "∛" or "∜" => true,
+            string accent when AccentOf(accent) is not null => true,
             "(" or "[" => Current.ClosingIndex >= 0,
             ")" or "]" or "" => false,
             string value => SymbolRoles.Of(value) is SymbolRole.Identifier or SymbolRole.Digit or SymbolRole.Other,
@@ -516,6 +531,9 @@ public static class MathTextParser
                     return new FractionNode(ReadGroup(), ReadGroup(), []);
                 case @"\sqrt" or "√" or "∛" or "∜":
                     return ReadRoot();
+                case string command when AccentOf(command) is { } kind:
+                    _index++;
+                    return new AccentNode(Current.Value == "{" ? ReadGroup() : ReadAtom(), kind, []);
                 case "^" or "_":
                     throw Error(token.Position, "Marcador de expoente ou índice inesperado");
                 case "/":
@@ -524,7 +542,17 @@ public static class MathTextParser
                     throw Error(token.Position, "Esperava um átomo");
                 default:
                     _index++;
-                    return Symbol(token.Value);
+                    MathNode atom = Symbol(token.Value);
+
+                    // Marca combinante colada (F⃗, x̄, colados de outro lugar): vira o acento.
+                    while (Current.Value is CombiningArrow or CombiningMacron or CombiningOverline)
+                    {
+                        AccentKind kind = Current.Value == CombiningArrow ? AccentKind.Arrow : AccentKind.Bar;
+                        _index++;
+                        atom = new AccentNode(atom, kind, []);
+                    }
+
+                    return atom;
             }
         }
 

@@ -38,6 +38,7 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? lette
         FractionNode fraction => LayoutFraction(fraction, size),
         SystemNode system => LayoutSystem(system, size),
         RootNode root => LayoutRoot(root, size),
+        AccentNode accent => LayoutAccent(accent, size),
         _ => throw new NotSupportedException($"Nó desconhecido: {node.GetType().Name}"),
     };
 
@@ -45,7 +46,16 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? lette
     private const double SeparatorSpace = 0.2;
 
     private static bool IsDigit(ImmutableArray<MathNode> children, int index) =>
-        index >= 0 && index < children.Length && children[index] is SymbolNode { Role: SymbolRole.Digit } or ScriptNode { Base: SymbolNode { Role: SymbolRole.Digit } };
+        index >= 0 && index < children.Length && IsDigit(children[index]);
+
+    /// <summary>Algarismo, mesmo com expoente ou com barra em cima (a dízima de 0,3̄).</summary>
+    private static bool IsDigit(MathNode node) => node switch
+    {
+        SymbolNode symbol => symbol.Role == SymbolRole.Digit,
+        ScriptNode script => IsDigit(script.Base),
+        AccentNode accent => IsDigit(accent.Base),
+        _ => false,
+    };
 
     /// <summary>Espaço antes e depois do nome de uma função (sen x, 2 cos t), em tamanhos de letra.</summary>
     private const double FunctionSpaceBefore = 0.08;
@@ -196,6 +206,47 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? lette
     }
 
     /// <summary>
+    /// Acento: barra ou seta sobre a base, da largura dela (no mínimo a de uma letra, para "i" e "1"). Sobre
+    /// letra sem haste (x, v, a) a marca fica logo acima da altura do x; sobre maiúsculas, algarismos e letras
+    /// com haste, acima deles. Em letra inclinada, a marca vai um pouco para a direita, como a letra.
+    /// </summary>
+    private Box LayoutAccent(AccentNode accent, double size)
+    {
+        Box content = LayoutNode(accent.Base, size);
+        double thickness = RuleThickness * size;
+        bool letter = accent.Base is SymbolNode { Role: SymbolRole.Identifier };
+        double inkTop = accent.Base is SymbolNode { Role: SymbolRole.Identifier, Value: [char c] } && ShortLetters.Contains(c)
+            ? 0.5 * size
+            : content.Ascent;
+        double y = -(inkTop + (0.14 * size));
+        double width = Math.Max(content.Width - (0.08 * size), 0.45 * size);
+        double center = (content.Width / 2) + (letter ? 0.06 * size : 0);
+        double offset = Math.Max(0, (width / 2) - center);
+        double left = offset + center - (width / 2), right = offset + center + (width / 2);
+
+        var result = new Box(0, 0, 0);
+        result.Append(content, offset, 0);
+        double head = 0;
+        if (accent.Kind == AccentKind.Arrow)
+        {
+            head = 0.09 * size;
+            result.Paths.Add(new PlacedPath([(left, y), (right, y)], thickness, accent.AccentStrokes, "→"));
+            result.Paths.Add(new PlacedPath(
+                [(right - (0.16 * size), y - head), (right, y), (right - (0.16 * size), y + head)], thickness, accent.AccentStrokes, "→"));
+        }
+        else
+        {
+            result.Rules.Add(new PlacedRule(left, y - (thickness / 2), right - left, thickness, accent.AccentStrokes));
+        }
+
+        result.Append(new Box(right + (0.04 * size), -y + head + thickness, 0), 0, 0);
+        return result;
+    }
+
+    /// <summary>Letras sem haste, cujo alto fica na altura do x.</summary>
+    private const string ShortLetters = "acemnorsuvwxzαγεηικμνπρστυω";
+
+    /// <summary>
     /// Raiz: o sinal (ponta curta, descida até embaixo e subida até o traço de cima) cresce com o radicando, e
     /// o traço de cima o cobre inteiro. O índice, menor, fica no canto acima da ponta; se for largo, empurra o
     /// sinal para a direita.
@@ -232,7 +283,7 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? lette
             (shift + hookX, bottom),
             (shift + riseX, top),
             (barEnd, top),
-        ], thickness, root.RadicalStrokes));
+        ], thickness, root.RadicalStrokes, "√"));
         result.Append(new Box(barEnd + (0.06 * size), -top + thickness, bottom + (thickness / 2)), 0, 0);
         return result;
     }

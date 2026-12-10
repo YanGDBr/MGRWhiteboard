@@ -45,6 +45,7 @@ public static partial class LayoutParser
         units = ExtractRoots(units);
         units = ExtractFractions(units);
         units = CombinePairs(units);
+        units = ExtractAccents(units);
         units = MarkDecimalCommasAndDegrees(units);
         units = MarkAbsoluteBars(units);
         bool chemistry = IsChemistry(units);
@@ -372,6 +373,51 @@ public static partial class LayoutParser
     internal static SymbolRole RoleOf(string label) => SymbolRoles.Of(label);
 
     /// <summary>
+    /// Barra ou seta logo acima de letras ou algarismos vira acento: seta (lida como "→" ou "⇀") é vetor, F⃗;
+    /// traço horizontal é barra, x̄, AB̄, 0,3̄. A marca precisa ser achatada, cobrir a base na horizontal sem
+    /// passar muito dela e ficar perto do alto da base (frações já saíram antes). A unidade nova fica com a
+    /// caixa da base, para índice e expoente se prenderem a ela como a uma letra (F⃗₁, v⃗₀).
+    /// </summary>
+    private static List<Unit> ExtractAccents(List<Unit> units)
+    {
+        var remaining = new List<Unit>(units);
+        foreach (Unit mark in units.Where(u => u.Node is null && u.ForcedLabel is null
+            && (u.IsDash || u.Shape is ShapeClasses.ArrowRight or ShapeClasses.HarpoonRight)))
+        {
+            if (!remaining.Contains(mark))
+            {
+                continue;
+            }
+
+            Bounds m = mark.Bounds;
+            List<Unit> below = [.. remaining.Where(u => u != mark && u.Node is null && !u.IsOperatorShape && !u.IsNeverScript
+                && u.Bounds.CenterX >= m.Left - (0.1 * m.Width) && u.Bounds.CenterX <= m.Right + (0.1 * m.Width)
+                && u.Bounds.Top >= m.Bottom - (0.25 * u.Bounds.Height) && u.Bounds.Top - m.Bottom <= 0.8 * u.Bounds.Height)];
+            if (below.Count == 0)
+            {
+                continue;
+            }
+
+            Bounds span = Span(below);
+            double height = below.Max(u => u.Bounds.Height);
+            bool sameLine = below.All(u => Math.Abs(u.Bounds.Bottom - span.Bottom) <= 0.5 * height);
+            bool flat = m.Height <= 0.5 * height;
+            bool fits = m.Width >= 0.5 * span.Width && m.Width <= (2.5 * span.Width) + (0.5 * height);
+            if (!sameLine || !flat || !fits)
+            {
+                continue;
+            }
+
+            AccentKind kind = mark.IsDash ? AccentKind.Bar : AccentKind.Arrow;
+            var node = new AccentNode(ParseRow(below), kind, mark.Strokes);
+            remaining.RemoveAll(u => u == mark || below.Contains(u));
+            remaining.Add(Unit.FromNode(node, span));
+        }
+
+        return remaining;
+    }
+
+    /// <summary>
     /// Vírgula decimal e grau, pela posição (o modelo não tem vírgula, e um círculo pequeno sozinho parece um
     /// zero): uma marca pequena e baixa (lida como ponto, "1", "/" ou parêntese) entre dois algarismos da mesma
     /// linha é a vírgula (o Brasil escreve
@@ -478,7 +524,8 @@ public static partial class LayoutParser
         return [.. units.Select(u => bars.GetValueOrDefault(u, u))];
     }
 
-    private static bool IsDigitUnit(Unit unit) => unit.Node is null && (unit.ForcedLabel ?? unit.Shape) is [char c] && char.IsAsciiDigit(c);
+    private static bool IsDigitUnit(Unit unit) => unit.Node is AccentNode { Base: SymbolNode { Role: SymbolRole.Digit } }
+        || (unit.Node is null && (unit.ForcedLabel ?? unit.Shape) is [char c] && char.IsAsciiDigit(c));
 
     private static bool IsThinStem(Unit unit) => unit.Node is null && unit.ForcedLabel is null && unit.Shape == "1"
         && unit.Strokes.Length == 1 && unit.Bounds.Width <= 0.2 * unit.Bounds.Height;
@@ -861,7 +908,7 @@ public static partial class LayoutParser
             : Shape is not null && (OperatorShapes.Contains(Shape)
                 || RoleOf(Shape) is SymbolRole.Operator or SymbolRole.Relation or SymbolRole.Arrow);
 
-        public bool CanCarryScripts => Node is null && !IsOperatorShape && (ForcedLabel ?? Shape) is not ("," or "°");
+        public bool CanCarryScripts => (Node is null || Node is AccentNode) && !IsOperatorShape && (ForcedLabel ?? Shape) is not ("," or "°");
 
         /// <summary>
         /// Traço reto horizontal: lido como "−", ou como ponto mas achatado (um traço curto do "=" que o

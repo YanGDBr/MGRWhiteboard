@@ -51,6 +51,19 @@ public sealed record ScriptNode(MathNode Base, MathNode? Superscript, MathNode? 
 }
 
 /// <summary>Fração empilhada, com os traços da barra desenhada.</summary>
+/// <summary>Marca sobre a base: barra (média x̄, segmento AB̄, conjugado z̄, dízima) ou seta (vetor F⃗).</summary>
+public enum AccentKind
+{
+    Bar,
+    Arrow,
+}
+
+/// <summary>Base com uma marca em cima. <see cref="AccentStrokes"/> são os traços da marca.</summary>
+public sealed record AccentNode(MathNode Base, AccentKind Kind, ImmutableArray<StrokeId> AccentStrokes) : MathNode
+{
+    public override IEnumerable<StrokeId> SourceStrokes() => Base.SourceStrokes().Concat(AccentStrokes);
+}
+
 /// <summary>
 /// Raiz: o radicando sob o traço e, se houver, o índice (o 3 da raiz cúbica) no canto. Sem índice é a
 /// raiz quadrada. <see cref="RadicalStrokes"/> são os traços do sinal da raiz.

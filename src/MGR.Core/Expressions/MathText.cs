@@ -66,6 +66,10 @@ public static class MathText
                 }
 
                 break;
+            case AccentNode accent:
+                builder.Append(accent.Kind == AccentKind.Arrow ? @"\vec" : @"\overline");
+                AppendGrouped(builder, accent.Base, alwaysBrace: true);
+                break;
             case RootNode root:
                 builder.Append(@"\sqrt");
                 if (root.Index is not null)

@@ -464,6 +464,24 @@ public sealed class LayoutParserTests
             Neural("=", 42, 16, 56, 26), Neural("2", 62, 0, 80, 40)));
     }
 
+    [Fact]
+    public void ArrowOrBarJustAboveIsAnAccent()
+    {
+        Assert.Equal(@"\vec{F}", Parse(Neural("→", 0, 0, 22, 6), Neural("F", 2, 10, 20, 40)));
+        Assert.Equal(@"\overline{x}", Parse(Neural("−", 2, 8, 18, 10), Neural("x", 2, 18, 18, 40)));
+        Assert.Equal(@"\overline{AB}", Parse(Neural("−", 0, 2, 44, 4), Neural("A", 0, 10, 20, 40), Neural("B", 24, 10, 44, 40)));
+
+        // O índice se prende ao vetor, e a vírgula da dízima continua decimal.
+        Assert.Equal(@"\vec{F}_{1}=0", Parse(
+            Neural("→", 0, 0, 22, 6), Neural("F", 2, 10, 20, 40), Neural("1", 22, 32, 25, 48),
+            Neural("=", 32, 20, 46, 30), Neural("0", 52, 10, 70, 40)));
+        Assert.Equal(@"0,\overline{3}", Parse(
+            Neural("0", 0, 0, 20, 40), Neural("·", 23, 34, 27, 40), Neural("−", 30, -8, 48, -6), Neural("3", 30, 0, 48, 40)));
+
+        // Sinal de menos na linha, entre letras, não é barra.
+        Assert.Equal("x−y", Parse(Neural("x", 0, 18, 16, 40), Neural("−", 22, 28, 34, 30), Neural("y", 40, 18, 56, 50)));
+    }
+
     private static SymbolHypothesis Neural(string label, double left, double top, double right, double bottom) =>
         new([Stroke(left, top, right, bottom)], [new ShapeCandidate(label, 0.01, false, 0.99)]);
 
