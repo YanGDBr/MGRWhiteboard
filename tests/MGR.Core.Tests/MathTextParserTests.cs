@@ -70,6 +70,8 @@ public sealed class MathTextParserTests
     [InlineData(@"\sqrt{\frac{a}{b}}", @"\sqrt{\frac{a}{b}}")]
     [InlineData("d = sqrt(x^2 + y^2)", @"d=\sqrt{x^{2}+y^{2}}")]
     [InlineData(@"\sin x + \cos x", @"\sin x+\cos x")]
+    [InlineData("3,14 + 25% + 30° + 45º + |x - 2| + P(2, 3)", "3,14+25%+30°+45°+|x−2|+P(2,3)")]
+    [InlineData(@"\degree C", "°C")]
     [InlineData("sen x + cos(x)", @"\sin x+\cos(x)")]
     [InlineData("tg^2 x", @"\tan^{2}x")]
     [InlineData("log_2 8 = 3", @"\log_{2}8=3")]

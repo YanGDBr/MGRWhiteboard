@@ -191,6 +191,26 @@ public sealed class MathLayoutEngineTests
         Assert.True(open.X - (cotg.X + cotg.Metrics.Width) < 0.05 * 20);
     }
 
+    [Fact]
+    public void DecimalCommaIsTightAndSeparatorCommaHasRoomAfter()
+    {
+        MathLayout number = _engine.Layout(MathTextParser.Parse("3,14"), 20);
+        PlacedGlyph three = number.Glyphs.Single(g => g.Text == "3");
+        PlacedGlyph comma = number.Glyphs.Single(g => g.Text == ",");
+        PlacedGlyph one = number.Glyphs.Single(g => g.Text == "1");
+        Assert.True(comma.X - (three.X + three.Metrics.Width) < 1e-9 && one.X - (comma.X + comma.Metrics.Width) < 1e-9, "3,14 sem espaços");
+
+        MathLayout list = _engine.Layout(MathTextParser.Parse("a, b"), 20);
+        PlacedGlyph separator = list.Glyphs.Single(g => g.Text == ",");
+        PlacedGlyph b = list.Glyphs.Single(g => g.Text == "b");
+        Assert.True(b.X - (separator.X + separator.Metrics.Width) >= 0.15 * 20, "a, b com espaço depois da vírgula");
+
+        MathLayout percent = _engine.Layout(MathTextParser.Parse("25%+30°"), 20);
+        PlacedGlyph five = percent.Glyphs.Single(g => g.Text == "5");
+        PlacedGlyph sign = percent.Glyphs.Single(g => g.Text == "%");
+        Assert.True(sign.X - (five.X + five.Metrics.Width) < 1e-9, "25% colado");
+    }
+
     private sealed class FixedMeasurer : IGlyphMeasurer
     {
         public GlyphExtent Measure(string text, double fontSize, GlyphStyle style) =>

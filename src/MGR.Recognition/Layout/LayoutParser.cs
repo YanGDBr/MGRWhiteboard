@@ -45,6 +45,8 @@ public static partial class LayoutParser
         units = ExtractRoots(units);
         units = ExtractFractions(units);
         units = CombinePairs(units);
+        units = MarkDecimalCommasAndDegrees(units);
+        units = MarkAbsoluteBars(units);
         bool chemistry = IsChemistry(units);
         if (chemistry)
         {
@@ -368,6 +370,118 @@ public static partial class LayoutParser
 
     /// <summary>Papel do símbolo: a mesma regra da entrada digitada (<see cref="SymbolRoles"/>).</summary>
     internal static SymbolRole RoleOf(string label) => SymbolRoles.Of(label);
+
+    /// <summary>
+    /// Vírgula decimal e grau, pela posição (o modelo não tem vírgula, e um círculo pequeno sozinho parece um
+    /// zero): uma marca pequena e baixa (lida como ponto, "1", "/" ou parêntese) entre dois algarismos da mesma
+    /// linha é a vírgula (o Brasil escreve
+    /// 3,14); um círculo pequeno e redondo no alto, logo depois de um algarismo, é o grau (30°). Um zero de
+    /// expoente comum (2⁰) é maior que a metade do algarismo ou mais alto que largo, e continua expoente.
+    /// </summary>
+    private static List<Unit> MarkDecimalCommasAndDegrees(List<Unit> units)
+    {
+        List<Unit> ordered = [.. units.OrderBy(u => u.Bounds.Left)];
+        var marked = new Dictionary<Unit, Unit>();
+        for (int i = 1; i < ordered.Count; i++)
+        {
+            Unit unit = ordered[i], left = ordered[i - 1];
+            if (unit.Node is not null || unit.ForcedLabel is not null || !IsDigitUnit(left))
+            {
+                continue;
+            }
+
+            Bounds u = unit.Bounds, l = left.Bounds;
+            if (i + 1 < ordered.Count && IsDigitUnit(ordered[i + 1]))
+            {
+                Bounds r = ordered[i + 1].Bounds;
+                double h = Math.Max(l.Height, r.Height);
+                bool sameLine = l.VerticalOverlapRatio(r) >= 0.5 && Math.Min(l.Height, r.Height) >= 0.6 * h;
+                // Com o mouse, a vírgula sai como ponto, tracinho inclinado ou risquinho: o modelo lê ponto, "1",
+                // "/" ou parêntese. Operadores e relações ("−", "=") nunca são vírgula.
+                bool commaShape = unit.Shape is ShapeClasses.Dot or "1" or "/" or "(" or ")";
+                bool small = Math.Max(u.Width, u.Height) <= 0.4 * h;
+                bool low = u.Top >= Math.Min(l.Top, r.Top) + (0.5 * h);
+                bool between = u.CenterX > l.CenterX && u.CenterX < r.CenterX && r.Left - l.Right <= 0.8 * h;
+                if (commaShape && sameLine && small && low && between)
+                {
+                    marked[unit] = unit.WithShape(",");
+                    continue;
+                }
+            }
+
+            bool circle = unit.Shape == "0" && u.Height <= 0.45 * l.Height && u.Width >= 0.75 * u.Height;
+            // Lido como ponto, só no quarto de cima do algarismo e sem algarismo logo depois: o ponto da
+            // multiplicação da pessoa fica a um terço da altura ("2·3", visto no treino em 10/12/2026).
+            bool dot = unit.Shape == ShapeClasses.Dot && Math.Max(u.Width, u.Height) <= 0.45 * l.Height
+                && u.CenterY <= l.Top + (0.25 * l.Height) && !(i + 1 < ordered.Count && IsDigitUnit(ordered[i + 1]));
+            bool high = u.Bottom <= l.Top + (0.5 * l.Height);
+            bool next = u.CenterX > l.CenterX && u.Left - l.Right <= 0.6 * l.Height;
+            if ((circle || dot) && high && next)
+            {
+                marked[unit] = unit.WithShape("°");
+            }
+        }
+
+        return [.. units.Select(u => marked.GetValueOrDefault(u, u))];
+    }
+
+    /// <summary>
+    /// Módulo: dois traços verticais finos da mesma altura (o modelo lê "1", pois não separa | de 1) que cobrem
+    /// na vertical a escrita entre eles viram as barras de |x|. Dentro precisa haver um operando, nenhuma
+    /// relação, nenhum outro traço tão alto quanto as barras, e o conteúdo não pode começar com operador (a não
+    /// ser o "−") nem terminar com um: "1 + 1" e "12x − 11" continuam números. Se dentro só houver algarismos e
+    /// sinais, as barras precisam ser bem mais altas que eles ("|−3|"); senão "1 − 31" viraria módulo.
+    /// </summary>
+    private static List<Unit> MarkAbsoluteBars(List<Unit> units)
+    {
+        List<Unit> ordered = [.. units.OrderBy(u => u.Bounds.Left)];
+        var bars = new Dictionary<Unit, Unit>();
+        for (int i = 0; i < ordered.Count; i++)
+        {
+            if (!IsThinStem(ordered[i]) || bars.ContainsKey(ordered[i]))
+            {
+                continue;
+            }
+
+            for (int j = i + 2; j < ordered.Count; j++)
+            {
+                Unit left = ordered[i], right = ordered[j];
+                if (!IsThinStem(right))
+                {
+                    continue;
+                }
+
+                List<Unit> inside = ordered[(i + 1)..j];
+                Bounds content = Span(inside);
+                double barHeight = Math.Min(left.Bounds.Height, right.Bounds.Height);
+                bool similar = Math.Abs(left.Bounds.Height - right.Bounds.Height) <= 0.25 * Math.Max(left.Bounds.Height, right.Bounds.Height)
+                    && Math.Abs(left.Bounds.Top - right.Bounds.Top) <= 0.25 * barHeight;
+                bool covers = new[] { left, right }.All(b => b.Bounds.Top <= content.Top + (0.15 * content.Height)
+                    && b.Bounds.Bottom >= content.Bottom - (0.15 * content.Height));
+                bool operand = inside.Any(u => !u.IsOperatorShape && !u.IsNeverScript);
+                bool relation = inside.Any(u => ValueOf(u) is ShapeClasses.EqualsSign or EqualsCombined or Equilibrium
+                    || (ValueOf(u) is { } v && RoleOf(v) is SymbolRole.Relation or SymbolRole.Arrow));
+                bool firstOk = !inside[0].IsOperatorShape || inside[0].IsDash;
+                bool lastOk = !inside[^1].IsOperatorShape;
+                bool innerBar = inside.Any(u => IsThinStem(u) && u.Bounds.Height >= 0.9 * barHeight);
+                bool onlyNumbers = inside.All(u => u.IsOperatorShape || IsDigitUnit(u));
+                bool tallEnough = !onlyNumbers || barHeight >= 1.15 * content.Height;
+                if (similar && covers && operand && !relation && firstOk && lastOk && !innerBar && tallEnough)
+                {
+                    bars[left] = left.WithShape("|");
+                    bars[right] = right.WithShape("|");
+                    break;
+                }
+            }
+        }
+
+        return [.. units.Select(u => bars.GetValueOrDefault(u, u))];
+    }
+
+    private static bool IsDigitUnit(Unit unit) => unit.Node is null && (unit.ForcedLabel ?? unit.Shape) is [char c] && char.IsAsciiDigit(c);
+
+    private static bool IsThinStem(Unit unit) => unit.Node is null && unit.ForcedLabel is null && unit.Shape == "1"
+        && unit.Strokes.Length == 1 && unit.Bounds.Width <= 0.2 * unit.Bounds.Height;
 
     /// <summary>
     /// Letras seguidas que formam o nome de uma função (sen, cos, tg, cotg, sec, cossec, log, ln, e as grafias
@@ -747,7 +861,7 @@ public static partial class LayoutParser
             : Shape is not null && (OperatorShapes.Contains(Shape)
                 || RoleOf(Shape) is SymbolRole.Operator or SymbolRole.Relation or SymbolRole.Arrow);
 
-        public bool CanCarryScripts => Node is null && !IsOperatorShape;
+        public bool CanCarryScripts => Node is null && !IsOperatorShape && (ForcedLabel ?? Shape) is not ("," or "°");
 
         /// <summary>
         /// Traço reto horizontal: lido como "−", ou como ponto mas achatado (um traço curto do "=" que o
@@ -761,7 +875,7 @@ public static partial class LayoutParser
 
         /// <summary>Relações, setas e o ponto da multiplicação: ficam sempre na linha.</summary>
         public bool IsNeverScript => (ForcedLabel ?? Shape) is { } value
-            && (value is ShapeClasses.Dot or "·" or ShapeClasses.EqualsSign or EqualsCombined or Equilibrium
+            && (value is ShapeClasses.Dot or "·" or "," or "°" or ShapeClasses.EqualsSign or EqualsCombined or Equilibrium
                     or ShapeClasses.ArrowRight or ShapeClasses.ArrowLeft or ShapeClasses.HarpoonRight or ShapeClasses.HarpoonLeft
                 || RoleOf(value) is SymbolRole.Relation or SymbolRole.Arrow);
 

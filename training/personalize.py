@@ -35,7 +35,7 @@ VOCABULARY = set("0123456789") | set("abcdefghijkmnpqrstuvwxyz") | set("ABDEFGHJ
     "α", "β", "δ", "Δ", "θ", "λ", "μ", "π", "ρ", "σ", "Σ", "ω",
     # As gregas de RareSymbols (γ ε ζ η ι ν ξ τ φ ψ Γ Λ Ξ Φ Ψ Ω) só entram no app depois de ensinadas: ficam fora daqui.
     "+", "−", "=", "·", "±", "/", "<", ">", "≤", "≥", "≠", "∞",
-    "→", "←", "⇀", "↽", "⇌", "⇒", "(", ")", "[", "]", "√"}
+    "→", "←", "⇀", "↽", "⇌", "⇒", "(", ")", "[", "]", "√", "%"}
 MERGES = {"×": "x", "X": "x", "C": "c", "K": "k", "P": "p", "S": "s", "U": "u", "V": "v", "W": "w", "Z": "z",
           "o": "0", "O": "0", "l": "1", "I": "1", "|": "1", "\\Sigma": "Σ", "\\triangle": "Δ", "\\vartriangle": "Δ"}
 ELIGIBLE = VOCABULARY | set(MERGES)

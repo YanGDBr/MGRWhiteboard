@@ -41,6 +41,8 @@ APP_LABELS = {
     "\\Omega": "Ω",
     # Raiz (C1, 10/12/2026): o sinal sozinho; o radicando sob o traço é montado pelo analisador.
     "\\sqrt{}": "√",
+    # Porcentagem (C3, 10/12/2026).
+    "\\%": "%",
     "\\rho": "ρ",
     "\\pm": "±",
     "\\neq": "≠",

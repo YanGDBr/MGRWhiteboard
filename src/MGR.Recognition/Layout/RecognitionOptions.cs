@@ -42,11 +42,12 @@ public sealed record RecognitionOptions
     public double PersonalGroupMaxSize { get; init; } = 2.0;
 
     /// <summary>
-    /// Símbolos de partes que costumam ficar soltas (o π de três traços, o Δ de dois): o grupo formado pela
+    /// Símbolos de partes que costumam ficar soltas (o π de três traços, o Δ de dois, o % com os círculos fora
+    /// da barra): o grupo formado pela
     /// folga de <see cref="PersonalGroupingGap"/> também vale, mesmo sem exemplo pessoal, quando o modelo lê o
     /// conjunto como um deles com pelo menos <see cref="MultiPartProbability"/> de certeza.
     /// </summary>
-    public ImmutableArray<string> MultiPartSymbols { get; init; } = ["π", "Δ"];
+    public ImmutableArray<string> MultiPartSymbols { get; init; } = ["π", "Δ", "%"];
 
     /// <summary>
     /// Certeza mínima para aceitar um símbolo de <see cref="MultiPartSymbols"/> pelas partes soltas. Escolhida

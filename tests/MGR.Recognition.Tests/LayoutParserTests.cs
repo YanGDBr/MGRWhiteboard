@@ -413,6 +413,57 @@ public sealed class LayoutParserTests
             Neural("=", 56, 24, 70, 36), Neural("1", 76, 0, 80, 40)));
     }
 
+    [Fact]
+    public void SmallLowMarkBetweenDigitsIsTheDecimalComma()
+    {
+        // Lida como ponto ou como um "1" pequeno: entre algarismos e lá embaixo, é a vírgula.
+        Assert.Equal("3,14", Parse(
+            Neural("3", 0, 0, 20, 40), Neural("·", 23, 34, 27, 40), Neural("1", 30, 0, 33, 40), Neural("4", 38, 0, 58, 40)));
+        Assert.Equal("2,5", Parse(
+            Neural("2", 0, 0, 20, 40), Neural("1", 23, 32, 25, 46), Neural("5", 30, 0, 50, 40)));
+
+        // O ponto da multiplicação, no meio da altura, continua ponto.
+        Assert.Equal("2·5", Parse(
+            Neural("2", 0, 0, 20, 40), Neural("·", 24, 18, 28, 22), Neural("5", 32, 0, 52, 40)));
+    }
+
+    [Fact]
+    public void SmallRoundCircleHighAfterANumberIsTheDegree()
+    {
+        Assert.Equal("30°", Parse(
+            Neural("3", 0, 0, 20, 40), Neural("0", 24, 0, 44, 40), Neural("0", 48, -2, 58, 8)));
+        Assert.Equal("25°C", Parse(
+            Neural("2", 0, 0, 20, 40), Neural("5", 24, 0, 44, 40), Neural("0", 47, -1, 56, 8), Neural("C", 60, 0, 80, 40)));
+
+        // Ponto de multiplicação alto (a um terço da altura, como na escrita da pessoa) continua multiplicação.
+        Assert.Equal("2·3", Parse(
+            Neural("2", 0, 10, 30, 52), Neural("·", 43, 20, 48, 26), Neural("3", 65, 0, 82, 42)));
+
+        // Zero de expoente, mais alto que largo: continua expoente (2⁰ = 1).
+        Assert.Equal("2^{0}=1", Parse(
+            Neural("2", 0, 0, 20, 40), Neural("0", 23, -6, 33, 10),
+            Neural("=", 42, 18, 56, 28), Neural("1", 64, 0, 67, 40)));
+    }
+
+    [Fact]
+    public void TwoThinBarsAroundAnExpressionAreAbsoluteValue()
+    {
+        Assert.Equal("|x−2|", Parse(
+            Neural("1", 0, 0, 3, 44), Neural("x", 10, 18, 26, 40), Neural("−", 32, 28, 44, 30),
+            Neural("2", 50, 4, 68, 40), Neural("1", 74, 0, 77, 44)));
+
+        // Só números dentro: as barras precisam ser bem mais altas.
+        Assert.Equal("|−3|", Parse(
+            Neural("1", 0, -4, 3, 48), Neural("−", 10, 22, 20, 24), Neural("3", 24, 6, 42, 40), Neural("1", 48, -4, 51, 48)));
+        Assert.Equal("1−31", Parse(
+            Neural("1", 0, 0, 3, 40), Neural("−", 10, 20, 20, 22), Neural("3", 24, 0, 42, 40), Neural("1", 48, 0, 51, 40)));
+
+        // Uns com operador no meio ou no fim continuam uns.
+        Assert.Equal("1+1=2", Parse(
+            Neural("1", 0, 0, 3, 40), Neural("+", 10, 12, 26, 28), Neural("1", 32, 0, 35, 40),
+            Neural("=", 42, 16, 56, 26), Neural("2", 62, 0, 80, 40)));
+    }
+
     private static SymbolHypothesis Neural(string label, double left, double top, double right, double bottom) =>
         new([Stroke(left, top, right, bottom)], [new ShapeCandidate(label, 0.01, false, 0.99)]);
 

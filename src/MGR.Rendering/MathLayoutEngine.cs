@@ -41,6 +41,12 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? lette
         _ => throw new NotSupportedException($"Nó desconhecido: {node.GetType().Name}"),
     };
 
+    /// <summary>Espaço depois da vírgula que separa (não a decimal) e do ponto e vírgula, em tamanhos de letra.</summary>
+    private const double SeparatorSpace = 0.2;
+
+    private static bool IsDigit(ImmutableArray<MathNode> children, int index) =>
+        index >= 0 && index < children.Length && children[index] is SymbolNode { Role: SymbolRole.Digit } or ScriptNode { Base: SymbolNode { Role: SymbolRole.Digit } };
+
     /// <summary>Espaço antes e depois do nome de uma função (sen x, 2 cos t), em tamanhos de letra.</summary>
     private const double FunctionSpaceBefore = 0.08;
     private const double FunctionSpaceAfter = 0.17;
@@ -88,6 +94,14 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? lette
         {
             MathNode child = row.Children[i];
             result.Append(LayoutNode(child, size), result.Width, 0);
+
+            // Vírgula: sem espaço entre algarismos (3,14, a vírgula decimal); depois dela, espaço quando separa
+            // (P(2, 3), [a, b]). Ponto e vírgula sempre separa.
+            if (child is SymbolNode { Value: ";" }
+                || (child is SymbolNode { Value: "," } && !(IsDigit(row.Children, i - 1) && IsDigit(row.Children, i + 1))))
+            {
+                result.Width += SeparatorSpace * size;
+            }
 
             // Nome de função colado ao parêntese: cotg(x), sem o espaço de depois do nome.
             bool function = child is SymbolNode { Role: SymbolRole.Function } or ScriptNode { Base: SymbolNode { Role: SymbolRole.Function } };

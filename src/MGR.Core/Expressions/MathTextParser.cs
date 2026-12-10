@@ -197,6 +197,7 @@ public static class MathTextParser
         @"\Psi" => "Ψ",
         @"\Omega" => "Ω",
         @"\infty" => "∞",
+        @"\degree" => "°",
         @"\cdot" => "·",
         @"\times" => "×",
         @"\pm" => "±",
@@ -315,6 +316,8 @@ public static class MathTextParser
         {
             '-' => "−",
             '*' => "·",
+            // O indicador ordinal (º, AltGr no teclado brasileiro) é digitado no lugar do grau.
+            'º' => "°",
             _ when IsStyledLetter(rune) => Unstyle(rune, start),
             _ => rune.ToString(),
         };

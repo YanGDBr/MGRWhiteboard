@@ -549,21 +549,26 @@ public sealed class StrokeGrouper
         // Traços seguidos no tempo e perto um do outro: as partes soltas de um símbolo (π de três traços)
         // passam a ser tentadas juntas. Bem perto vale para todos; com a folga maior, só se o grupo for lido
         // como um símbolo ensinado em Minha caligrafia (decidido na escolha da partição).
+        // A folga maior também liga um traço ao de dois antes: no "%" feito barra, círculo, círculo, os dois
+        // círculos pequenos ficam longe um do outro para o tamanho deles, mas perto da barra.
         int[] order = [.. Enumerable.Range(0, strokes.Length).OrderBy(i => strokes[i].StartTimeMs)];
         for (int n = 1; n < order.Length; n++)
         {
-            int a = order[n - 1], b = order[n];
-            Bounds ba = strokes[a].Bounds;
-            Bounds bb = strokes[b].Bounds;
-            double size = Math.Max(Math.Max(ba.Width, ba.Height), Math.Max(bb.Width, bb.Height));
-            double gap = ba.DistanceTo(bb);
-            if (_options.SequentialGroupingGap > 0 && gap <= _options.SequentialGroupingGap * size)
+            for (int back = 1; back <= 2 && n - back >= 0; back++)
             {
-                Link(a, b, isStrong: true);
-            }
-            else if (_options.PersonalGroupingGap > 0 && gap <= _options.PersonalGroupingGap * size)
-            {
-                Link(a, b, isStrong: false);
+                int a = order[n - back], b = order[n];
+                Bounds ba = strokes[a].Bounds;
+                Bounds bb = strokes[b].Bounds;
+                double size = Math.Max(Math.Max(ba.Width, ba.Height), Math.Max(bb.Width, bb.Height));
+                double gap = ba.DistanceTo(bb);
+                if (back == 1 && _options.SequentialGroupingGap > 0 && gap <= _options.SequentialGroupingGap * size)
+                {
+                    Link(a, b, isStrong: true);
+                }
+                else if (_options.PersonalGroupingGap > 0 && gap <= _options.PersonalGroupingGap * size)
+                {
+                    Link(a, b, isStrong: false);
+                }
             }
         }
 
