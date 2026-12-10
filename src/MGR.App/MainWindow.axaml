@@ -136,6 +136,12 @@
                 <TextBlock Classes="toolText" Text="{DynamicResource Variant.Solids}" />
               </StackPanel>
             </ToggleButton>
+            <ToggleButton x:Name="PhysicsButton" Classes="tool variant">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Path Classes="icon" Data="{StaticResource Icon.Physics}" />
+                <TextBlock Classes="toolText" Text="{DynamicResource Variant.Physics}" />
+              </StackPanel>
+            </ToggleButton>
             <ToggleButton x:Name="ChemistryButton" Classes="tool variant">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <Path Classes="icon" Data="{StaticResource Icon.Chemistry}" />
@@ -173,7 +179,9 @@
           <StackPanel x:Name="SolidOptions" Orientation="Horizontal" Spacing="2" IsVisible="False" HorizontalAlignment="Center" />
           <StackPanel x:Name="CircuitOptions" Orientation="Horizontal" Spacing="2" IsVisible="False" HorizontalAlignment="Center" />
           <StackPanel x:Name="ChemistryOptions" Orientation="Horizontal" Spacing="2" IsVisible="False" HorizontalAlignment="Center" />
+          <StackPanel x:Name="PhysicsOptions" Orientation="Horizontal" Spacing="2" IsVisible="False" HorizontalAlignment="Center" />
           <StackPanel x:Name="StyleRow" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center">
+            <StackPanel x:Name="DiagramSizeOptions" Orientation="Horizontal" Spacing="2" IsVisible="False" />
             <StackPanel x:Name="FillOptions" Orientation="Horizontal" Spacing="2" IsVisible="False" />
             <StackPanel x:Name="PenWidths" Orientation="Horizontal" Spacing="2" />
             <Border x:Name="PenSeparator" Classes="separator" />

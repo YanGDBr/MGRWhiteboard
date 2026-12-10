@@ -24,7 +24,8 @@ public sealed partial class BoardCanvas
         var start = new Point(vector.Start.X, vector.Start.Y);
         var end = new Point(vector.End.X, vector.End.Y);
         var pen = new Pen(brush, vector.Style.Width, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
-        DrawArrow(context, pen, start, end);
+        double k = vector.Size;
+        DrawArrow(context, pen, start, end, k);
         (string main, string sub) = SplitLabel(vector.Label);
 
         Vector direction = end - start;
@@ -37,24 +38,24 @@ public sealed partial class BoardCanvas
             var yTip = new Point(start.X, end.Y);
             if (Math.Abs(direction.X) > 2)
             {
-                DrawArrow(context, dashed, start, xTip);
+                DrawArrow(context, dashed, start, xTip, k);
                 context.DrawLine(thin, end, xTip);
-                DrawLabel(context, main, sub + "x", new Point((start.X + xTip.X) / 2, start.Y + (direction.Y > 0 ? -22 : 6)), brush, LabelSize * 0.85);
+                DrawLabel(context, main, sub + "x", new Point((start.X + xTip.X) / 2, start.Y + ((direction.Y > 0 ? -22 : 6) * k)), brush, LabelSize * 0.85 * k);
             }
 
             if (Math.Abs(direction.Y) > 2)
             {
-                DrawArrow(context, dashed, start, yTip);
+                DrawArrow(context, dashed, start, yTip, k);
                 context.DrawLine(thin, end, yTip);
-                DrawLabel(context, main, sub + "y", new Point(start.X + (direction.X > 0 ? -30 : 8), (start.Y + yTip.Y) / 2), brush, LabelSize * 0.85);
+                DrawLabel(context, main, sub + "y", new Point(start.X + ((direction.X > 0 ? -30 : 8) * k), (start.Y + yTip.Y) / 2), brush, LabelSize * 0.85 * k);
             }
 
             // Ângulo com a horizontal, do lado para onde o vetor aponta.
             double toward = direction.X >= 0 ? 0 : 180;
             double angle = Math.Atan2(-direction.Y, direction.X) * 180 / Math.PI;
-            DrawArc(context, new Pen(brush, 1.2), start, Math.Min(30, length * 0.4), toward, angle);
+            DrawArc(context, new Pen(brush, 1.2 * k), start, Math.Min(30 * k, length * 0.4), toward, angle);
             double sweep = Math.Abs(Math.IEEERemainder(angle - toward, 360));
-            DrawAngleLabel(context, start, Math.Min(30, length * 0.4) + 14, toward, angle, $"θ = {sweep.ToString("0", CultureInfo.InvariantCulture)}°", brush);
+            DrawAngleLabel(context, start, Math.Min(30 * k, length * 0.4) + (14 * k), toward, angle, $"θ = {sweep.ToString("0", CultureInfo.InvariantCulture)}°", brush, k);
         }
 
         // Rótulo ao lado do meio da seta, do lado de cima (ou da esquerda, numa seta vertical).
@@ -64,8 +65,8 @@ public sealed partial class BoardCanvas
             normal = -normal;
         }
 
-        Point middle = start + (direction / 2) + (normal * 20);
-        DrawLabel(context, main, sub, new Point(middle.X - 6, middle.Y - (LabelSize / 2)), brush, LabelSize, arrow: true);
+        Point middle = start + (direction / 2) + (normal * 20 * k);
+        DrawLabel(context, main, sub, new Point(middle.X - (6 * k), middle.Y - (LabelSize * k / 2)), brush, LabelSize * k, arrow: true);
     }
 
     internal static void DrawAngle(DrawingContext context, AngleItem angle, IBrush brush)
@@ -87,7 +88,7 @@ public sealed partial class BoardCanvas
         string text = angle.Label.Length > 0 && degrees.Length > 0 ? $"{angle.Label} = {degrees}" : angle.Label + degrees;
         if (text.Length > 0)
         {
-            DrawAngleLabel(context, vertex, angle.Radius + 14, angle.FromDegrees, angle.ToDegrees, text, brush);
+            DrawAngleLabel(context, vertex, angle.Radius + (14 * angle.Size), angle.FromDegrees, angle.ToDegrees, text, brush, angle.Size);
         }
     }
 
@@ -121,15 +122,15 @@ public sealed partial class BoardCanvas
         context.DrawGeometry(null, pen, geometry);
     }
 
-    private static void DrawAngleLabel(DrawingContext context, Point center, double distance, double fromDegrees, double toDegrees, string text, IBrush brush)
+    private static void DrawAngleLabel(DrawingContext context, Point center, double distance, double fromDegrees, double toDegrees, string text, IBrush brush, double size = 1)
     {
         double middle = fromDegrees + (Math.IEEERemainder(toDegrees - fromDegrees, 360) / 2);
         Point at = center + (Direction(middle) * distance);
-        FormattedText label = AvaloniaGlyphMeasurer.Format(text, 14, GlyphStyle.Upright, brush);
+        FormattedText label = AvaloniaGlyphMeasurer.Format(text, 14 * size, GlyphStyle.Upright, brush);
         context.DrawText(label, new Point(at.X - (label.Width / 2), at.Y - (label.Height / 2)));
     }
 
-    private static void DrawArrow(DrawingContext context, Pen pen, Point from, Point to)
+    private static void DrawArrow(DrawingContext context, Pen pen, Point from, Point to, double size = 1)
     {
         context.DrawLine(pen, from, to);
         Vector direction = to - from;
@@ -140,7 +141,7 @@ public sealed partial class BoardCanvas
         }
 
         Vector unit = direction / length;
-        double head = Math.Clamp(0.18 * length, 7, 14);
+        double head = Math.Clamp(0.18 * length, 7 * size, 14 * size);
         var normal = new Vector(-unit.Y, unit.X);
         context.DrawLine(pen, to, to - (unit * head) + (normal * head * 0.5));
         context.DrawLine(pen, to, to - (unit * head) - (normal * head * 0.5));

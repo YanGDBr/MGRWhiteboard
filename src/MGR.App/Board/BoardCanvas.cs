@@ -431,7 +431,7 @@ public sealed partial class BoardCanvas : Control
             return;
         }
 
-        if (Tool == BoardTool.Shapes && ShapePreset != ShapePreset.Freehand)
+        if ((Tool == BoardTool.Shapes && ShapePreset != ShapePreset.Freehand) || Tool == BoardTool.Physics)
         {
             BeginShape(SnapToGrid(board, e.KeyModifiers.HasFlag(KeyModifiers.Alt)));
             return;

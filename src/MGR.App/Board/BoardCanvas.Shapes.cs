@@ -41,7 +41,7 @@ public sealed partial class BoardCanvas
     private void FinishShape(CommandHistory history)
     {
         _placingShape = false;
-        if (ShapePreset == ShapePreset.InclinedPlane)
+        if (ActivePreset == ShapePreset.InclinedPlane)
         {
             history.Execute(DocumentCommands.AddItems(PlacedGroup(), "Adicionar plano inclinado", group: true));
             return;
@@ -63,12 +63,12 @@ public sealed partial class BoardCanvas
         (double X, double Y) start = (_shapeStart.X, _shapeStart.Y), end = (_shapeEnd.X, _shapeEnd.Y);
         double dx = end.X - start.X, dy = end.Y - start.Y;
         double distance = Math.Sqrt((dx * dx) + (dy * dy));
-        return ShapePreset switch
+        return ActivePreset switch
         {
             ShapePreset.Table => ShapePresets.BuildTable(start, end, PenStyle with { Width = Math.Min(PenStyle.Width, 1.5) }),
-            ShapePreset.Vector => new VectorItem(ItemId.New(), start, distance < 12 / _viewport.Scale ? (start.X + (120 / _viewport.Scale), start.Y) : end, "", PenStyle),
+            ShapePreset.Vector => new VectorItem(ItemId.New(), start, distance < 12 / _viewport.Scale ? (start.X + (120 * DiagramFactor / _viewport.Scale), start.Y) : end, "", PenStyle, size: DiagramFactor),
             ShapePreset.Angle => new AngleItem(ItemId.New(), start, 0, distance < 12 / _viewport.Scale ? 30 : Math.Atan2(-dy, dx) * 180 / Math.PI,
-                Math.Clamp(distance, 24 / _viewport.Scale, 70 / _viewport.Scale), "θ", PenStyle with { Width = Math.Min(PenStyle.Width, 1.8) }),
+                Math.Clamp(distance, 24 / _viewport.Scale, 70 * DiagramFactor / _viewport.Scale), "θ", PenStyle with { Width = Math.Min(PenStyle.Width, 1.8) }, size: DiagramFactor),
             _ => PlacedShape(),
         };
     }
@@ -82,7 +82,7 @@ public sealed partial class BoardCanvas
             end = (start.X + (220 / _viewport.Scale), start.Y + (120 / _viewport.Scale));
         }
 
-        return PhysicsPresets.InclinedPlane(start, end, PenStyle);
+        return PhysicsPresets.InclinedPlane(start, end, PenStyle, DiagramFactor);
     }
 
     /// <summary>A forma sendo arrastada; um clique sem arrastar põe uma de tamanho padrão (a reta, para a direita).</summary>
@@ -93,12 +93,12 @@ public sealed partial class BoardCanvas
         if (Math.Abs(end.X - start.X) < minimum && Math.Abs(end.Y - start.Y) < minimum)
         {
             double size = 120 / _viewport.Scale;
-            (start, end) = ShapePreset is ShapePreset.Line or ShapePreset.Arrow
+            (start, end) = ActivePreset is ShapePreset.Line or ShapePreset.Arrow
                 ? (start, (start.X + size, start.Y))
                 : ((start.X - (size / 2), start.Y - (size / 2)), (start.X + (size / 2), start.Y + (size / 2)));
         }
 
-        return ShapePresets.Build(ShapePreset, start, end) is { } built
+        return ShapePresets.Build(ActivePreset, start, end) is { } built
             ? new ShapeItem(ItemId.New(), built.Kind, built.Points, PenStyle, fill: ShapeFill)
             : null;
     }
@@ -110,7 +110,7 @@ public sealed partial class BoardCanvas
             return;
         }
 
-        IEnumerable<BoardItem> preview = ShapePreset == ShapePreset.InclinedPlane ? PlacedGroup() : PlacedItem() is { } one ? [one] : [];
+        IEnumerable<BoardItem> preview = ActivePreset == ShapePreset.InclinedPlane ? PlacedGroup() : PlacedItem() is { } one ? [one] : [];
         foreach (BoardItem item in preview)
         {
             switch (item)

@@ -27,6 +27,12 @@
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
+  <!-- Painéis largos (a tabela periódica): sem o limite de largura padrão do Avalonia. -->
+  <Style Selector="FlyoutPresenter.wide">
+    <Setter Property="MaxWidth" Value="1200" />
+    <Setter Property="MaxHeight" Value="900" />
+  </Style>
+
   <!-- Variantes de um grupo (com nome) e o canto marcado dos botões de grupo. -->
   <Style Selector="Button.variant, ToggleButton.variant">
     <Setter Property="Padding" Value="8,5" />

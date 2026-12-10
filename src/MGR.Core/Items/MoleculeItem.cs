@@ -152,6 +152,36 @@ public sealed class MoleculeItem : BoardItem
         return With([.. atoms], [.. bonds]);
     }
 
+    /// <summary>Liga dois átomos que já existem (qualquer distância); se já estão ligados, muda a ordem.</summary>
+    public MoleculeItem AddBondBetween(int a, int b, int order = 1)
+    {
+        if (a == b)
+        {
+            return this;
+        }
+
+        int existing = -1;
+        for (int i = 0; i < Bonds.Length && existing < 0; i++)
+        {
+            if ((Bonds[i].A == a && Bonds[i].B == b) || (Bonds[i].A == b && Bonds[i].B == a))
+            {
+                existing = i;
+            }
+        }
+
+        return existing >= 0
+            ? With(Atoms, Bonds.SetItem(existing, Bonds[existing] with { Order = Math.Clamp(order, 1, 3) }))
+            : With(Atoms, Bonds.Add(new MoleculeBond(a, b, Math.Clamp(order, 1, 3))));
+    }
+
+    /// <summary>Um átomo novo no ponto, ligado a um átomo que já existe.</summary>
+    public MoleculeItem AddBondToAtom((double X, double Y) start, int atom, int order = 1)
+    {
+        List<MoleculeAtom> atoms = [.. Atoms];
+        int a = AddAtom(atoms, start.X, start.Y);
+        return new MoleculeItem(Id, [.. atoms], Bonds, Style, BondLength, Version).AddBondBetween(a, atom, order);
+    }
+
     public MoleculeItem SetBondOrder(int bond, int order) =>
         With(Atoms, Bonds.SetItem(bond, Bonds[bond] with { Order = Math.Clamp(order, 1, 3) }));
 

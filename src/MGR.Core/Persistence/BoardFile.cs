@@ -363,6 +363,7 @@ public static class BoardFile
                 json["end"] = new JsonArray(vector.End.X, vector.End.Y);
                 json["label"] = vector.Label;
                 json["components"] = vector.ShowComponents;
+                json["size"] = vector.Size;
                 json["color"] = vector.Style.ColorArgb;
                 json["width"] = vector.Style.Width;
                 break;
@@ -374,6 +375,7 @@ public static class BoardFile
                 json["radius"] = angle.Radius;
                 json["label"] = angle.Label;
                 json["degrees"] = angle.ShowDegrees;
+                json["size"] = angle.Size;
                 json["color"] = angle.Style.ColorArgb;
                 json["width"] = angle.Style.Width;
                 break;
@@ -442,10 +444,10 @@ public static class BoardFile
             "cover" => new CoverItem(id, BoundsFromJson(json["placement"]), version),
             "vector" => new VectorItem(
                 id, PointFromJson(json["start"]), PointFromJson(json["end"]), (string?)json["label"] ?? "",
-                new StrokeStyle((uint)json["color"]!, (double)json["width"]!), (bool?)json["components"] ?? false, version),
+                new StrokeStyle((uint)json["color"]!, (double)json["width"]!), (bool?)json["components"] ?? false, version, (double?)json["size"] ?? 1),
             "angle" => new AngleItem(
                 id, PointFromJson(json["vertex"]), (double)json["from"]!, (double)json["to"]!, (double)json["radius"]!, (string?)json["label"] ?? "",
-                new StrokeStyle((uint)json["color"]!, (double)json["width"]!), (bool?)json["degrees"] ?? true, version),
+                new StrokeStyle((uint)json["color"]!, (double)json["width"]!), (bool?)json["degrees"] ?? true, version, (double?)json["size"] ?? 1),
             "molecule" => new MoleculeItem(
                 id,
                 [.. Array(json, "atoms").Select(Required).Select(a => new MoleculeAtom((double)a["x"]!, (double)a["y"]!, (string?)a["label"] ?? "", (int?)a["charge"] ?? 0))],

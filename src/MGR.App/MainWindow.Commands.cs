@@ -29,6 +29,7 @@ public partial class MainWindow
             new(Text("Command.Laser"), KeyLabel(BoardTool.Laser), () => SelectTool(BoardTool.Laser)),
             new(Text("Command.Circuit"), KeyLabel(BoardTool.Circuit), () => SelectTool(BoardTool.Circuit)),
             new(Text("Command.Chemistry"), KeyLabel(BoardTool.Chemistry), () => SelectTool(BoardTool.Chemistry)),
+            new(Text("Command.Physics"), KeyLabel(BoardTool.Physics), () => SelectTool(BoardTool.Physics)),
             new(Text("Command.Presentation"), "F5", () => SetPresenting(!Presenting)),
             new(Text("Command.FormulaPen"), KeyLabel(BoardTool.FormulaPen), () => SelectTool(BoardTool.FormulaPen)),
             new(Text("Command.FreePen"), KeyLabel(BoardTool.FreePen), () => SelectTool(BoardTool.FreePen)),
@@ -89,7 +90,9 @@ public partial class MainWindow
         commands.InsertRange(gestures < 0 ? commands.Count : gestures, Enum.GetValues<PageTemplate>()
             .Select(t => new AppCommand(Format("Command.Template", Text($"Template.{t}")), string.Empty, () => InsertTemplate(t))));
 
-        commands.AddRange(Enum.GetValues<MGR.Core.Items.ShapePreset>().Select(preset =>
+        commands.AddRange(Enum.GetValues<PhysicsChoice>().Select(choice =>
+            new AppCommand(Format("Command.PhysicsChoice", Text($"Physics.{choice}")), string.Empty, () => SetPhysicsChoice(choice))));
+        commands.AddRange(Enum.GetValues<MGR.Core.Items.ShapePreset>().Where(p => !IsPhysicsPreset(p)).Select(preset =>
             new AppCommand(Format("Command.ShapePreset", Text($"ShapePreset.{preset}")), string.Empty, () =>
             {
                 SelectTool(BoardTool.Shapes);

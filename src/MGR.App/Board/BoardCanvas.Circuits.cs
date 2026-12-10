@@ -136,7 +136,7 @@ public sealed partial class BoardCanvas
         }
         else
         {
-            var circuit = new CircuitItem(ItemId.New(), [], [], PenStyle with { Width = Math.Min(PenStyle.Width, 2) });
+            var circuit = new CircuitItem(ItemId.New(), [], [], PenStyle with { Width = Math.Min(PenStyle.Width, 2) * Math.Sqrt(DiagramFactor) }, CircuitItem.DefaultSize * DiagramFactor);
             _history!.Execute(DocumentCommands.AddItem(circuit.AddComponent(CircuitChoice.Value, center.X, center.Y)));
         }
     }
@@ -224,7 +224,7 @@ public sealed partial class BoardCanvas
         CircuitItem? b = endCircuit is ItemId ib ? document.FindItem(ib) as CircuitItem : null;
         if (a is null && b is null)
         {
-            var circuit = new CircuitItem(ItemId.New(), [], [], PenStyle with { Width = Math.Min(PenStyle.Width, 2) });
+            var circuit = new CircuitItem(ItemId.New(), [], [], PenStyle with { Width = Math.Min(PenStyle.Width, 2) * Math.Sqrt(DiagramFactor) }, CircuitItem.DefaultSize * DiagramFactor);
             _history!.Execute(DocumentCommands.AddItem(circuit.AddWire(start.End, end)));
         }
         else if (a is null || b is null || a.Id == b.Id)
@@ -412,8 +412,9 @@ public sealed partial class BoardCanvas
         {
             // Rótulo do lado de cima (ou à esquerda, no componente em pé).
             (string main, string sub) = SplitLabel(c.Label);
-            Point at = c.Rotation % 180 == 0 ? new Point(c.X - (s * 0.2), c.Y - (s * 0.62) - 16) : new Point(c.X + (s * 0.55), c.Y - 9);
-            DrawLabel(context, main, sub, at, brush, 16);
+            double k = s / CircuitItem.DefaultSize;
+            Point at = c.Rotation % 180 == 0 ? new Point(c.X - (s * 0.2), c.Y - (s * 0.62) - (16 * k)) : new Point(c.X + (s * 0.55), c.Y - (9 * k));
+            DrawLabel(context, main, sub, at, brush, 16 * k);
         }
     }
 }

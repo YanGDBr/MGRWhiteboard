@@ -1,8 +1,14 @@
+using System.Globalization;
+
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
 
 using MGR.App.Board;
+using MGR.Core.Chemistry;
 using MGR.Core.Commands;
 using MGR.Core.Items;
 
@@ -12,6 +18,12 @@ namespace MGR.App;
 public partial class MainWindow
 {
     private readonly List<(ToggleButton Button, ChemistryChoice Choice)> _chemistryButtons = [];
+    private ToggleButton? _pickedElementButton;
+    private Button? _periodicTableButton;
+    private Flyout? _periodicTable;
+
+    /// <summary>Botão que abre a tabela periódica (para os testes).</summary>
+    internal Button PeriodicTableButton => _periodicTableButton!;
 
     private void SetUpChemistry()
     {
@@ -26,6 +38,22 @@ public partial class MainWindow
             button.Classes.Add("tool");
             ToolTip.SetTip(button, Text($"Chemistry.{choice}"));
             button.Click += (_, _) => SetChemistryChoice(choice);
+            if (choice == ChemistryChoice.PickedElement)
+            {
+                // O elemento escolhido na tabela aparece aqui depois da primeira escolha, seguido do botão da tabela.
+                button.Content = new TextBlock { Classes = { "toolText" }, FontWeight = FontWeight.SemiBold };
+                button.IsVisible = false;
+                _pickedElementButton = button;
+                ChemistryOptions.Children.Add(button);
+                _periodicTableButton = new Button { Content = new TextBlock { Text = "Tp", Classes = { "toolText" }, FontWeight = FontWeight.SemiBold } };
+                _periodicTableButton.Classes.Add("tool");
+                ToolTip.SetTip(_periodicTableButton, Text("Chemistry.PeriodicTable"));
+                _periodicTableButton.Click += (_, _) => OpenPeriodicTable();
+                ChemistryOptions.Children.Add(_periodicTableButton);
+                _chemistryButtons.Add((button, choice));
+                continue;
+            }
+
             ChemistryOptions.Children.Add(button);
             _chemistryButtons.Add((button, choice));
         }
@@ -46,6 +74,114 @@ public partial class MainWindow
         {
             button.IsChecked = choice == Board.ChemistryChoice;
         }
+    }
+
+    /// <summary>Abre a tabela periódica sobre o botão (montada na primeira vez).</summary>
+    internal void OpenPeriodicTable()
+    {
+        if (_periodicTable is null)
+        {
+            _periodicTable = new Flyout { Placement = PlacementMode.Top, Content = BuildPeriodicTable() };
+            _periodicTable.FlyoutPresenterClasses.Add("wide");
+        }
+
+        // Centrada sobre o painel da química, para caber inteira mesmo com o botão perto da borda.
+        _periodicTable.ShowAt(ChemistryOptions);
+    }
+
+    /// <summary>Escolhe um elemento da tabela para pôr nos átomos (exposto para os testes).</summary>
+    internal void PickElement(string symbol)
+    {
+        Board.PickedElement = symbol;
+        if (_pickedElementButton is not null)
+        {
+            ((TextBlock)_pickedElementButton.Content!).Text = symbol;
+            _pickedElementButton.IsVisible = true;
+            ToolTip.SetTip(_pickedElementButton, Format("Chemistry.Picked", $"{Text($"Element.{symbol}")} ({symbol})"));
+        }
+
+        _periodicTable?.Hide();
+        SetChemistryChoice(ChemistryChoice.PickedElement);
+        StatusText.Text = Format("Chemistry.Picked", $"{Text($"Element.{symbol}")} ({symbol})");
+        ShowToast();
+    }
+
+    /// <summary>A tabela periódica: 18 colunas, 7 períodos e, separados, lantanídeos e actinídeos; cores por família.</summary>
+    internal Control BuildPeriodicTable()
+    {
+        const double Cell = 34;
+        var grid = new Grid();
+        for (int c = 0; c < 18; c++)
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition(Cell, GridUnitType.Pixel));
+        }
+
+        for (int r = 0; r < 10; r++)
+        {
+            grid.RowDefinitions.Add(new RowDefinition(r == 7 ? 10 : Cell + 4, GridUnitType.Pixel));
+        }
+
+        foreach (ChemicalElement element in PeriodicTable.Elements)
+        {
+            var symbol = new TextBlock { Text = element.Symbol, FontSize = 13, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center };
+            var number = new TextBlock { Text = element.Number.ToString(CultureInfo.InvariantCulture), FontSize = 8, HorizontalAlignment = HorizontalAlignment.Center, Opacity = 0.75 };
+            var button = new Button
+            {
+                Width = Cell - 2,
+                Height = Cell + 2,
+                Padding = new Thickness(0),
+                Margin = new Thickness(1),
+                CornerRadius = new CornerRadius(4),
+                Background = new SolidColorBrush(CategoryColor(element.Category)),
+                Content = new StackPanel { Spacing = 0, VerticalAlignment = VerticalAlignment.Center, Children = { number, symbol } },
+                HorizontalContentAlignment = HorizontalAlignment.Center,
+                VerticalContentAlignment = VerticalAlignment.Center,
+            };
+            ToolTip.SetTip(button, Format("Element.Tip", Text($"Element.{element.Symbol}"), element.Symbol, element.Number, element.MassText(CultureInfo.CurrentCulture)));
+            string chosen = element.Symbol;
+            button.Click += (_, _) => PickElement(chosen);
+            Grid.SetRow(button, element.Row - 1);
+            Grid.SetColumn(button, element.Column - 1);
+            grid.Children.Add(button);
+        }
+
+        // Onde ficariam lantanídeos e actinídeos na tabela principal.
+        foreach ((int row, string text) in new[] { (5, "57–71"), (6, "89–103") })
+        {
+            var mark = new TextBlock { Text = text, FontSize = 8, Opacity = 0.6, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetRow(mark, row);
+            Grid.SetColumn(mark, 2);
+            grid.Children.Add(mark);
+        }
+
+        return new StackPanel
+        {
+            Spacing = 8,
+            Children =
+            {
+                new TextBlock { Text = Text("Chemistry.PeriodicTable.Title"), FontWeight = FontWeight.SemiBold },
+                grid,
+            },
+        };
+    }
+
+    /// <summary>Tom claro de cada família, translúcido para servir nos dois temas.</summary>
+    private static Color CategoryColor(ElementCategory category)
+    {
+        uint rgb = category switch
+        {
+            ElementCategory.AlkaliMetal => 0xFF8A8A,
+            ElementCategory.AlkalineEarthMetal => 0xFFB86B,
+            ElementCategory.TransitionMetal => 0xF2D45C,
+            ElementCategory.PostTransitionMetal => 0x8FD18A,
+            ElementCategory.Metalloid => 0x6FD3C0,
+            ElementCategory.Nonmetal => 0x7FB5FF,
+            ElementCategory.Halogen => 0xB39BFF,
+            ElementCategory.NobleGas => 0xF09BD8,
+            ElementCategory.Lanthanide => 0xFFA98A,
+            _ => 0xD9A87A,
+        };
+        return Color.FromArgb(0x70, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
     }
 
     private void ShowChemistryMenu(ItemId moleculeId, int? atom, int? bond)

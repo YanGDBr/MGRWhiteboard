@@ -153,7 +153,7 @@ public partial class MainWindow
     /// <summary>Formas: o desenho livre (reconhecido) e as formas prontas, cada uma com a sua miniatura.</summary>
     private void SetUpShapeOptions()
     {
-        foreach (MGR.Core.Items.ShapePreset preset in Enum.GetValues<MGR.Core.Items.ShapePreset>())
+        foreach (MGR.Core.Items.ShapePreset preset in Enum.GetValues<MGR.Core.Items.ShapePreset>().Where(p => !IsPhysicsPreset(p)))
         {
             Control icon = preset == MGR.Core.Items.ShapePreset.Freehand
                 ? new Avalonia.Controls.Shapes.Path { Data = (Geometry)this.FindResource("Icon.Shapes")!, Classes = { "icon" } }
@@ -278,7 +278,9 @@ public partial class MainWindow
     {
         bool selection = tool == BoardTool.Lasso && Board.HasAnySelection;
         // Linha de estilo (cor, espessura, preenchimento) só com o que desenha; as variantes do grupo, sempre.
-        bool styles = selection || tool is BoardTool.FreePen or BoardTool.FormulaPen or BoardTool.Shapes or BoardTool.Highlighter or BoardTool.Eraser or BoardTool.Solids or BoardTool.Circuit or BoardTool.Chemistry;
+        bool styles = selection || tool is BoardTool.FreePen or BoardTool.FormulaPen or BoardTool.Shapes or BoardTool.Highlighter or BoardTool.Eraser or BoardTool.Solids or BoardTool.Circuit or BoardTool.Chemistry or BoardTool.Physics;
+        PhysicsOptions.IsVisible = tool == BoardTool.Physics;
+        DiagramSizeOptions.IsVisible = tool is BoardTool.Physics or BoardTool.Chemistry or BoardTool.Circuit || (selection && SelectedDiagrams().Any());
         StyleRow.IsVisible = styles;
         PenPanel.IsVisible = styles || GroupOf(tool) is not null;
         CircuitOptions.IsVisible = tool == BoardTool.Circuit;

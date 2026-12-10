@@ -9,16 +9,21 @@ namespace MGR.Core.Items;
 /// </summary>
 public sealed class VectorItem : BoardItem
 {
-    public VectorItem(ItemId id, (double X, double Y) start, (double X, double Y) end, string label, StrokeStyle style, bool showComponents = false, int version = 1)
+    public VectorItem(ItemId id, (double X, double Y) start, (double X, double Y) end, string label, StrokeStyle style, bool showComponents = false, int version = 1, double size = 1)
         : base(id, version)
     {
         ArgumentNullException.ThrowIfNull(label);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(size);
         Start = start;
         End = end;
         Label = label;
         Style = style;
         ShowComponents = showComponents;
+        Size = size;
     }
+
+    /// <summary>Tamanho do rótulo e da ponta da seta (1 é o normal); cresce junto quando o vetor é redimensionado.</summary>
+    public double Size { get; }
 
     public (double X, double Y) Start { get; }
 
@@ -46,21 +51,22 @@ public sealed class VectorItem : BoardItem
         get
         {
             // Com folga para o rótulo e a ponta da seta.
-            double pad = 18 + Style.Width;
+            double pad = (18 * Size) + Style.Width;
             return new Bounds(Math.Min(Start.X, End.X), Math.Min(Start.Y, End.Y), Math.Max(Start.X, End.X), Math.Max(Start.Y, End.Y)).Inflate(pad);
         }
     }
 
     public VectorItem With(string? label = null, bool? showComponents = null, StrokeStyle? style = null) =>
-        new(Id, Start, End, label ?? Label, style ?? Style, showComponents ?? ShowComponents, Version + 1);
+        new(Id, Start, End, label ?? Label, style ?? Style, showComponents ?? ShowComponents, Version + 1, Size);
 
     public VectorItem Rotate(double centerX, double centerY, double angle) =>
-        new(Id, Transform2D.Rotate(Start.X, Start.Y, centerX, centerY, angle), Transform2D.Rotate(End.X, End.Y, centerX, centerY, angle), Label, Style, ShowComponents, Version + 1);
+        new(Id, Transform2D.Rotate(Start.X, Start.Y, centerX, centerY, angle), Transform2D.Rotate(End.X, End.Y, centerX, centerY, angle), Label, Style, ShowComponents, Version + 1, Size);
 
     public override BoardItem Transform(Transform2D transform) =>
-        new VectorItem(Id, transform.Apply(Start.X, Start.Y), transform.Apply(End.X, End.Y), Label, Style, ShowComponents, Version + 1);
+        new VectorItem(Id, transform.Apply(Start.X, Start.Y), transform.Apply(End.X, End.Y), Label, Style, ShowComponents, Version + 1,
+            Size * Math.Sqrt(Math.Abs(transform.ScaleX * transform.ScaleY)));
 
-    public override BoardItem WithId(ItemId id) => new VectorItem(id, Start, End, Label, Style, ShowComponents);
+    public override BoardItem WithId(ItemId id) => new VectorItem(id, Start, End, Label, Style, ShowComponents, 1, Size);
 }
 
 /// <summary>
@@ -69,9 +75,11 @@ public sealed class VectorItem : BoardItem
 /// </summary>
 public sealed class AngleItem : BoardItem
 {
-    public AngleItem(ItemId id, (double X, double Y) vertex, double fromDegrees, double toDegrees, double radius, string label, StrokeStyle style, bool showDegrees = true, int version = 1)
+    public AngleItem(ItemId id, (double X, double Y) vertex, double fromDegrees, double toDegrees, double radius, string label, StrokeStyle style, bool showDegrees = true, int version = 1, double size = 1)
         : base(id, version)
     {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(size);
+        Size = size;
         ArgumentNullException.ThrowIfNull(label);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(radius);
         Vertex = vertex;
@@ -93,6 +101,9 @@ public sealed class AngleItem : BoardItem
 
     public double Radius { get; }
 
+    /// <summary>Tamanho do rótulo (1 é o normal); cresce junto quando o ângulo é redimensionado.</summary>
+    public double Size { get; }
+
     public string Label { get; }
 
     public StrokeStyle Style { get; }
@@ -110,7 +121,7 @@ public sealed class AngleItem : BoardItem
     }
 
     public override Bounds Bounds =>
-        new Bounds(Vertex.X - Radius, Vertex.Y - Radius, Vertex.X + Radius, Vertex.Y + Radius).Inflate(30);
+        new Bounds(Vertex.X - Radius, Vertex.Y - Radius, Vertex.X + Radius, Vertex.Y + Radius).Inflate(30 * Size);
 
     public override BoardItem Transform(Transform2D transform)
     {
@@ -124,19 +135,19 @@ public sealed class AngleItem : BoardItem
             (from, to) = (-from, -to);
         }
 
-        return new AngleItem(Id, (x, y), from, to, Radius * scale, Label, Style, ShowDegrees, Version + 1);
+        return new AngleItem(Id, (x, y), from, to, Radius * scale, Label, Style, ShowDegrees, Version + 1, Size * scale);
     }
 
     public AngleItem Rotate(double centerX, double centerY, double angle)
     {
         double turn = -angle * 180 / Math.PI;
-        return new AngleItem(Id, Transform2D.Rotate(Vertex.X, Vertex.Y, centerX, centerY, angle), FromDegrees + turn, ToDegrees + turn, Radius, Label, Style, ShowDegrees, Version + 1);
+        return new AngleItem(Id, Transform2D.Rotate(Vertex.X, Vertex.Y, centerX, centerY, angle), FromDegrees + turn, ToDegrees + turn, Radius, Label, Style, ShowDegrees, Version + 1, Size);
     }
 
     public AngleItem With(string? label = null, StrokeStyle? style = null) =>
-        new(Id, Vertex, FromDegrees, ToDegrees, Radius, label ?? Label, style ?? Style, ShowDegrees, Version + 1);
+        new(Id, Vertex, FromDegrees, ToDegrees, Radius, label ?? Label, style ?? Style, ShowDegrees, Version + 1, Size);
 
-    public override BoardItem WithId(ItemId id) => new AngleItem(id, Vertex, FromDegrees, ToDegrees, Radius, Label, Style, ShowDegrees);
+    public override BoardItem WithId(ItemId id) => new AngleItem(id, Vertex, FromDegrees, ToDegrees, Radius, Label, Style, ShowDegrees, 1, Size);
 }
 
 /// <summary>Montagens prontas de física.</summary>
@@ -146,7 +157,7 @@ public static class PhysicsPresets
     /// Plano inclinado na caixa arrastada: o triângulo retângulo (rampa subindo para a direita), um bloco
     /// apoiado no meio da rampa e o ângulo θ marcado na base.
     /// </summary>
-    public static List<BoardItem> InclinedPlane((double X, double Y) start, (double X, double Y) end, StrokeStyle style)
+    public static List<BoardItem> InclinedPlane((double X, double Y) start, (double X, double Y) end, StrokeStyle style, double size = 1)
     {
         double left = Math.Min(start.X, end.X), right = Math.Max(start.X, end.X);
         double top = Math.Min(start.Y, end.Y), bottom = Math.Max(start.Y, end.Y);
@@ -166,7 +177,7 @@ public static class PhysicsPresets
         var block = new ShapeItem(ItemId.New(), ShapeKind.Polygon,
             [At(-side / 2, 0), At(side / 2, 0), At(side / 2, side), At(-side / 2, side)], style, fill: FillStyle.Light);
 
-        var angle = new AngleItem(ItemId.New(), (left, bottom), 0, slope * 180 / Math.PI, Math.Min(width, height) * 0.35, "θ", style);
+        var angle = new AngleItem(ItemId.New(), (left, bottom), 0, slope * 180 / Math.PI, Math.Min(width, height) * 0.35, "θ", style, size: size);
         return [ramp, block, angle];
     }
 }

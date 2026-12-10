@@ -1,5 +1,6 @@
 using Avalonia.Media;
 
+using MGR.Core.Items;
 using MGR.Rendering.Ink;
 
 namespace MGR.App.Board;
@@ -28,6 +29,23 @@ public enum WheelSpeed
     Slow,
     Normal,
     Fast,
+}
+
+/// <summary>Tamanho dos desenhos de física, química e circuitos.</summary>
+public enum DiagramSize
+{
+    Small,
+    Medium,
+    Large,
+    ExtraLarge,
+}
+
+/// <summary>O que a ferramenta Física desenha.</summary>
+public enum PhysicsChoice
+{
+    Vector,
+    Angle,
+    InclinedPlane,
 }
 
 /// <summary>Preferências de desenho e de navegação da lousa (traço, papel, fundo, roda e encaixe).</summary>
@@ -105,6 +123,31 @@ public sealed partial class BoardCanvas
         WheelSpeed.Slow => 0.5,
         WheelSpeed.Fast => 2,
         _ => 1,
+    };
+
+    /// <summary>Tamanho dos vetores, ângulos, moléculas e circuitos novos.</summary>
+    public DiagramSize DiagramSize { get; set; } = DiagramSize.Medium;
+
+    /// <summary>Fator do tamanho: P 0,7; M 1; G 1,4; GG 1,9.</summary>
+    internal static double FactorOf(DiagramSize size) => size switch
+    {
+        DiagramSize.Small => 0.7,
+        DiagramSize.Large => 1.4,
+        DiagramSize.ExtraLarge => 1.9,
+        _ => 1,
+    };
+
+    internal double DiagramFactor => FactorOf(DiagramSize);
+
+    /// <summary>O que a ferramenta Física desenha.</summary>
+    public PhysicsChoice PhysicsChoice { get; set; } = PhysicsChoice.Vector;
+
+    /// <summary>A forma que a colocação usa agora: a escolhida em Formas ou a de Física.</summary>
+    internal ShapePreset ActivePreset => Tool != BoardTool.Physics ? ShapePreset : PhysicsChoice switch
+    {
+        PhysicsChoice.Angle => ShapePreset.Angle,
+        PhysicsChoice.InclinedPlane => ShapePreset.InclinedPlane,
+        _ => ShapePreset.Vector,
     };
 
     /// <summary>Encaixar nas guias e na grade ao mover e ao desenhar formas.</summary>

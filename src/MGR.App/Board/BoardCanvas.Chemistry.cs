@@ -24,6 +24,9 @@ public enum ChemistryChoice
     Chlorine,
     Bromine,
     Hydrogen,
+
+    /// <summary>O elemento escolhido na tabela periódica (<see cref="BoardCanvas.PickedElement"/>).</summary>
+    PickedElement,
     Plus,
     Minus,
 }
@@ -43,6 +46,13 @@ public sealed partial class BoardCanvas
 
     private (ItemId? Molecule, int? Atom, Point Start)? _chemDrag;
     private Point _chemDragNow;
+    private (ItemId Molecule, int Atom)? _chemHover;
+
+    /// <summary>Elemento escolhido na tabela periódica (vale com a opção <see cref="ChemistryChoice.PickedElement"/>).</summary>
+    public string PickedElement { get; set; } = "Fe";
+
+    /// <summary>Átomo sob o mouse com a ferramenta Química (destacado, para mirar).</summary>
+    internal (ItemId Molecule, int Atom)? ChemistryHover => _chemHover;
 
     private static IEnumerable<MoleculeItem> Molecules(BoardDocument document) => document.Items.OfType<MoleculeItem>().Reverse();
 
@@ -50,7 +60,8 @@ public sealed partial class BoardCanvas
     {
         foreach (MoleculeItem molecule in Molecules(document))
         {
-            if (molecule.AtomAt(p.X, p.Y, 10 / _viewport.Scale) is int atom)
+            // Fácil de pegar: pelo menos 12 px na tela ou um terço da ligação (mais, num átomo com rótulo).
+            if (molecule.AtomAt(p.X, p.Y, Math.Max(12 / _viewport.Scale, molecule.BondLength * 0.38)) is int atom)
             {
                 return (molecule, atom);
             }
@@ -100,10 +111,13 @@ public sealed partial class BoardCanvas
         _ => null,
     };
 
+    private string? ChosenElement => ChemistryChoice == ChemistryChoice.PickedElement ? PickedElement : ElementOf(ChemistryChoice);
+
     private void Replace(MoleculeItem before, MoleculeItem after, string description) =>
         _history!.Execute(DocumentCommands.ReplaceItem(_history.Document, before.Id, after, description));
 
-    private MoleculeItem NewMolecule() => new(ItemId.New(), [], [], PenStyle with { Width = Math.Min(PenStyle.Width, 2) });
+    private MoleculeItem NewMolecule() =>
+        new(ItemId.New(), [], [], PenStyle with { Width = Math.Min(PenStyle.Width, 2) * Math.Sqrt(DiagramFactor) }, MoleculeItem.DefaultBondLength * DiagramFactor);
 
     private void PressChemistry(BoardDocument document, Point board)
     {
@@ -141,7 +155,7 @@ public sealed partial class BoardCanvas
             return;
         }
 
-        if (ElementOf(ChemistryChoice) is string element)
+        if (ChosenElement is string element)
         {
             if (atom is { } labelled)
             {
@@ -163,6 +177,17 @@ public sealed partial class BoardCanvas
 
     private bool MoveChemistry(Point board)
     {
+        if (Tool == BoardTool.Chemistry && Document is { } document)
+        {
+            // O átomo sob o mouse fica destacado (também durante o arraste: é onde a ligação vai chegar).
+            (ItemId, int)? hover = AtomAt(document, board) is { } hit ? (hit.Molecule.Id, hit.Atom) : null;
+            if (hover != _chemHover)
+            {
+                _chemHover = hover;
+                InvalidateVisual();
+            }
+        }
+
         if (_chemDrag is null)
         {
             return false;
@@ -173,6 +198,37 @@ public sealed partial class BoardCanvas
         return true;
     }
 
+    /// <summary>Átomo onde o arraste terminou (qualquer distância e direção), se não for o de partida.</summary>
+    private (MoleculeItem Molecule, int Atom)? DropTarget(BoardDocument document, (ItemId? Molecule, int? Atom, Point Start) drag)
+    {
+        if ((Math.Abs(_chemDragNow.X - drag.Start.X) + Math.Abs(_chemDragNow.Y - drag.Start.Y)) * _viewport.Scale <= 8)
+        {
+            return null;
+        }
+
+        return AtomAt(document, _chemDragNow) is { } target && !(target.Molecule.Id == drag.Molecule && target.Atom == drag.Atom) ? target : null;
+    }
+
+    /// <summary>Liga direto ao átomo onde o arraste terminou, juntando as moléculas se forem duas.</summary>
+    private void BondToTarget(BoardDocument document, (ItemId? Molecule, int? Atom, Point Start) drag, (MoleculeItem Molecule, int Atom) target, int order)
+    {
+        MoleculeItem? source = drag.Molecule is ItemId id ? document.FindItem(id) as MoleculeItem : null;
+        if (source is null || drag.Atom is not int from)
+        {
+            // Começou no vazio: um átomo novo ali, ligado ao átomo de chegada.
+            _history!.Execute(DocumentCommands.ReplaceItem(document, target.Molecule.Id, target.Molecule.AddBondToAtom((drag.Start.X, drag.Start.Y), target.Atom, order), "Adicionar ligação"));
+        }
+        else if (source.Id == target.Molecule.Id)
+        {
+            _history!.Execute(DocumentCommands.ReplaceItem(document, source.Id, source.AddBondBetween(from, target.Atom, order), "Adicionar ligação"));
+        }
+        else
+        {
+            MoleculeItem merged = source.Merge(target.Molecule).AddBondBetween(from, target.Atom + source.Atoms.Length, order);
+            _history!.Execute(DocumentCommands.ReplaceItems(document, [source.Id, target.Molecule.Id], merged, "Ligar"));
+        }
+    }
+
     private bool ReleaseChemistry(BoardDocument document)
     {
         if (_chemDrag is not { } drag)
@@ -181,9 +237,16 @@ public sealed partial class BoardCanvas
         }
 
         _chemDrag = null;
+        int order = OrderOf(ChemistryChoice) ?? 1;
+        if (DropTarget(document, drag) is { } dropped)
+        {
+            BondToTarget(document, drag, dropped, order);
+            InvalidateVisual();
+            return true;
+        }
+
         MoleculeItem molecule = drag.Molecule is ItemId id && document.FindItem(id) is MoleculeItem existing ? existing : NewMolecule();
         double direction = ChemDirection(molecule, drag);
-        int order = OrderOf(ChemistryChoice) ?? 1;
 
         // A ponta caiu num átomo de outra molécula: as duas viram uma só.
         (double X, double Y) end = EndOf(molecule, drag, direction);
@@ -244,14 +307,30 @@ public sealed partial class BoardCanvas
 
     private void DrawChemistryPreview(DrawingContext context, BoardDocument document)
     {
+        if (Tool == BoardTool.Chemistry && _chemHover is { } hover && document.FindItem(hover.Molecule) is MoleculeItem hovered && hover.Atom < hovered.Atoms.Length)
+        {
+            MoleculeAtom atom = hovered.Atoms[hover.Atom];
+            double r = Math.Max(10 / _viewport.Scale, hovered.BondLength * 0.3);
+            context.DrawEllipse(TranslucentAccentBrush, new Pen(AccentBrush, 1.2 / _viewport.Scale), new Point(atom.X, atom.Y), r, r);
+        }
+
         if (_chemDrag is not { } drag)
         {
             return;
         }
 
+        var dashed = new Pen(AccentBrush, 1.6 / _viewport.Scale, new DashStyle([4, 3], 0));
+        if (DropTarget(document, drag) is { } target)
+        {
+            // Vai ligar direto ao átomo destacado.
+            MoleculeAtom end = target.Molecule.Atoms[target.Atom];
+            context.DrawLine(dashed, drag.Start, new Point(end.X, end.Y));
+            return;
+        }
+
         MoleculeItem molecule = drag.Molecule is ItemId id && document.FindItem(id) is MoleculeItem existing ? existing : NewMolecule();
         (double x, double y) = EndOf(molecule, drag, ChemDirection(molecule, drag));
-        context.DrawLine(new Pen(AccentBrush, 1.6 / _viewport.Scale, new DashStyle([4, 3], 0)), drag.Start, new Point(x, y));
+        context.DrawLine(dashed, drag.Start, new Point(x, y));
     }
 
     /// <summary>Desenha a molécula: ligações (duplas por dentro nos anéis), rótulos com índices e cargas.</summary>

@@ -6,6 +6,9 @@ public enum BoardTool
     /// <summary>Mão: arrastar move a lousa em qualquer direção (como segurar Espaço com outra ferramenta).</summary>
     Hand,
 
+    /// <summary>Física: vetores com rótulo, marcas de ângulo e plano inclinado.</summary>
+    Physics,
+
     /// <summary>Química: fórmulas estruturais (ligações, anéis, elementos e cargas).</summary>
     Chemistry,
 

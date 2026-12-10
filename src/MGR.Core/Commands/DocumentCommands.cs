@@ -375,6 +375,16 @@ public static class DocumentCommands
         return new(description, operations);
     }
 
+    /// <summary>Troca vários itens pelas versões novas deles (mesmos ids), num passo só.</summary>
+    public static DocumentCommand ReplaceEach(BoardDocument document, IEnumerable<BoardItem> replacements, string description)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(replacements);
+        return new(description, [.. replacements
+            .Where(r => document.FindItem(r.Id) is not null)
+            .Select(r => (DocumentOperation)new ReplaceItemOperation(document.RequireItem(r.Id), r))]);
+    }
+
     /// <summary>Troca um item por outro num único passo (ex.: a reta que ganhou ponta e virou seta).</summary>
     public static DocumentCommand ReplaceItem(BoardDocument document, ItemId oldId, BoardItem replacement, string description)
     {

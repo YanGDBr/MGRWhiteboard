@@ -19,7 +19,7 @@ public partial class MainWindow
     [
         ("Nav", [BoardTool.Hand, BoardTool.Laser]),
         ("Pens", [BoardTool.FormulaPen, BoardTool.FreePen, BoardTool.Highlighter]),
-        ("Draw", [BoardTool.Shapes, BoardTool.Solids, BoardTool.Chemistry, BoardTool.Circuit]),
+        ("Draw", [BoardTool.Shapes, BoardTool.Solids, BoardTool.Physics, BoardTool.Chemistry, BoardTool.Circuit]),
         ("Insert", [BoardTool.TypedFormula, BoardTool.Text]),
     ];
 
@@ -72,6 +72,7 @@ public partial class MainWindow
         BoardTool.Shapes => "Icon.Shapes",
         BoardTool.Solids => "Icon.Solids",
         BoardTool.Chemistry => "Icon.Chemistry",
+        BoardTool.Physics => "Icon.Physics",
         BoardTool.Circuit => "Icon.Circuit",
         BoardTool.TypedFormula => "Icon.TypedFormula",
         _ => "Icon.Text",

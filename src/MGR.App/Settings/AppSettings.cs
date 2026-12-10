@@ -95,6 +95,9 @@ public sealed record AppSettings
 
     public WheelSpeed WheelSpeed { get; init; } = WheelSpeed.Normal;
 
+    /// <summary>Tamanho dos vetores, moléculas e circuitos novos.</summary>
+    public DiagramSize DiagramSize { get; init; } = DiagramSize.Medium;
+
     /// <summary>Tamanho dos painéis flutuantes.</summary>
     public HudSize HudSize { get; init; } = HudSize.Medium;
 
@@ -162,7 +165,9 @@ public sealed record AppSettings
         HudSize = Enum.IsDefined(HudSize) ? HudSize : Default.HudSize,
         EraserMode = Enum.IsDefined(EraserMode) ? EraserMode : Default.EraserMode,
         SolidKind = Enum.IsDefined(SolidKind) ? SolidKind : Default.SolidKind,
-        ShapePreset = Enum.IsDefined(ShapePreset) ? ShapePreset : Default.ShapePreset,
+        // Vetor, ângulo e plano inclinado foram para a ferramenta Física.
+        ShapePreset = Enum.IsDefined(ShapePreset) && !MainWindow.IsPhysicsPreset(ShapePreset) ? ShapePreset : Default.ShapePreset,
+        DiagramSize = Enum.IsDefined(DiagramSize) ? DiagramSize : Default.DiagramSize,
         ShapeFill = Enum.IsDefined(ShapeFill) ? ShapeFill : Default.ShapeFill,
         EraserSize = double.IsFinite(EraserSize) && EraserSize is >= 2 and <= 60 ? EraserSize : Default.EraserSize,
         ToolKeys = ToolShortcuts.Sanitize(ToolKeys),
