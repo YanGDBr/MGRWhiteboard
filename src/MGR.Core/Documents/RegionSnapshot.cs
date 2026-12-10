@@ -15,13 +15,17 @@ namespace MGR.Core.Documents;
 /// </summary>
 public sealed class RegionSnapshot
 {
-    private RegionSnapshot(Bounds area, long revision, ImmutableArray<Stroke> strokes, ImmutableArray<SymbolDecision> decisions)
+    private RegionSnapshot(Bounds area, long revision, ImmutableArray<Stroke> strokes, ImmutableArray<SymbolDecision> decisions, ImmutableArray<Segment> barriers)
     {
         Area = area;
         Revision = revision;
         Strokes = strokes;
         Decisions = decisions;
+        Barriers = barriers;
     }
+
+    /// <summary>Linhas que separam expressões (as das tabelas): escrita dos dois lados não vira uma expressão só.</summary>
+    public ImmutableArray<Segment> Barriers { get; }
 
     public Bounds Area { get; }
 
@@ -46,7 +50,8 @@ public sealed class RegionSnapshot
                 .DistinctBy(d => d.Id),
         ];
 
-        return new RegionSnapshot(area, document.Revision, strokes, decisions);
+        ImmutableArray<Segment> barriers = [.. document.ItemsIntersecting(area).OfType<Items.TableItem>().SelectMany(t => t.Lines)];
+        return new RegionSnapshot(area, document.Revision, strokes, decisions, barriers);
     }
 
     /// <summary>Verdadeiro se nada mudou na área do documento desde a captura.</summary>

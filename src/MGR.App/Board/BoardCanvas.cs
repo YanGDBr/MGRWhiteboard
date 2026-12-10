@@ -1047,6 +1047,29 @@ public sealed partial class BoardCanvas : Control
             case CoverItem:
                 // Os cartões são desenhados por último, por cima da escrita (DrawCovers).
                 break;
+            case TableItem table:
+                DrawTable(context, table, overrideBrush ?? BrushFor(table.Style));
+                break;
+        }
+    }
+
+    /// <summary>Grade da tabela; o traço abaixo do cabeçalho é mais grosso.</summary>
+    internal static void DrawTable(DrawingContext context, TableItem table, IBrush brush)
+    {
+        var pen = new Pen(brush, table.Style.Width, lineCap: PenLineCap.Square);
+        var header = new Pen(brush, table.Style.Width * 1.8, lineCap: PenLineCap.Square);
+        Bounds p = table.Placement;
+        context.DrawRectangle(null, pen, new Rect(p.Left, p.Top, p.Width, p.Height));
+        for (int r = 1; r < table.Rows; r++)
+        {
+            double y = p.Top + (r * table.CellHeight);
+            context.DrawLine(r == 1 ? header : pen, new Point(p.Left, y), new Point(p.Right, y));
+        }
+
+        for (int c = 1; c < table.Columns; c++)
+        {
+            double x = p.Left + (c * table.CellWidth);
+            context.DrawLine(pen, new Point(x, p.Top), new Point(x, p.Bottom));
         }
     }
 

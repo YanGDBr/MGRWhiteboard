@@ -25,6 +25,9 @@ public enum ShapePreset
     Trapezoid,
     Pentagon,
     Hexagon,
+
+    /// <summary>Tabela: linhas e colunas pelo tamanho da área arrastada (cria uma <see cref="TableItem"/>).</summary>
+    Table,
 }
 
 /// <summary>Monta a forma pronta a partir do arraste (de <c>start</c> a <c>end</c>, nas coordenadas da lousa).</summary>
@@ -65,6 +68,16 @@ public static class ShapePresets
             ShapePreset.Hexagon => (ShapeKind.Polygon, Regular(6, cx, cy, w / 2, h / 2, 0)),
             _ => null,
         };
+    }
+
+    /// <summary>Tabela para a área arrastada: células de cerca de 110 × 44, com pelo menos 2 linhas e 2 colunas.</summary>
+    public static TableItem BuildTable((double X, double Y) start, (double X, double Y) end, Ink.StrokeStyle style)
+    {
+        double left = Math.Min(start.X, end.X), top = Math.Min(start.Y, end.Y);
+        double width = Math.Max(Math.Abs(end.X - start.X), 220), height = Math.Max(Math.Abs(end.Y - start.Y), 88);
+        int columns = Math.Clamp((int)Math.Round(width / 110), 2, 12);
+        int rows = Math.Clamp((int)Math.Round(height / 44), 2, 30);
+        return new TableItem(ItemId.New(), new Geometry.Bounds(left, top, left + width, top + height), rows, columns, style);
     }
 
     /// <summary>Polígono regular (lados iguais) do maior tamanho que cabe na caixa, centrado nela.</summary>

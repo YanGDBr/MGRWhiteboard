@@ -24,7 +24,12 @@ public sealed class ShapePresetIcon : Control
             ShapePreset.Rectangle or ShapePreset.Ellipse => ((2.0, 6.0), (w - 2, h - 6)),
             _ => ((3.0, 3.0), (w - 3, h - 3)),
         };
-        if (ShapePresets.Build(Preset, start, end) is { } built)
+        if (Preset == ShapePreset.Table)
+        {
+            var table = new TableItem(ItemId.New(), new MGR.Core.Geometry.Bounds(2, 4, w - 2, h - 4), 3, 3, new StrokeStyle(0, 1.2));
+            BoardCanvas.DrawTable(context, table, brush);
+        }
+        else if (ShapePresets.Build(Preset, start, end) is { } built)
         {
             BoardCanvas.DrawShape(context, new ShapeItem(ItemId.New(), built.Kind, built.Points, new StrokeStyle(0, 1.4)), brush);
         }

@@ -41,11 +41,17 @@ public sealed partial class BoardCanvas
     private void FinishShape(CommandHistory history)
     {
         _placingShape = false;
-        if (PlacedShape() is { } shape)
+        if (PlacedItem() is { } item)
         {
-            history.Execute(DocumentCommands.AddItem(shape));
+            history.Execute(DocumentCommands.AddItem(item));
         }
     }
+
+    /// <summary>A forma (ou a tabela) sendo arrastada.</summary>
+    private BoardItem? PlacedItem() =>
+        ShapePreset == ShapePreset.Table
+            ? ShapePresets.BuildTable((_shapeStart.X, _shapeStart.Y), (_shapeEnd.X, _shapeEnd.Y), PenStyle with { Width = Math.Min(PenStyle.Width, 1.5) })
+            : PlacedShape();
 
     /// <summary>A forma sendo arrastada; um clique sem arrastar põe uma de tamanho padrão (a reta, para a direita).</summary>
     private ShapeItem? PlacedShape()
@@ -67,9 +73,16 @@ public sealed partial class BoardCanvas
 
     private void DrawShapePreview(DrawingContext context)
     {
-        if (_placingShape && PlacedShape() is { } shape)
+        if (_placingShape && PlacedItem() is { } item)
         {
-            DrawShape(context, shape, AccentBrush);
+            if (item is TableItem table)
+            {
+                DrawTable(context, table, AccentBrush);
+            }
+            else if (item is ShapeItem shape)
+            {
+                DrawShape(context, shape, AccentBrush);
+            }
         }
     }
 

@@ -385,6 +385,7 @@ public static class DocumentCommands
                 ShapeItem shape when Apply(shape.Style) != shape.Style || (fill ?? shape.Fill) != shape.Fill => shape.Restyle(Apply(shape.Style), fill ?? shape.Fill),
                 SolidItem solid when Apply(solid.Style) != solid.Style || (fill ?? solid.Fill) != solid.Fill => solid.Restyle(Apply(solid.Style), fill ?? solid.Fill),
                 TextItem text when color is { } c && c != text.ColorArgb => text.WithColor(c),
+                TableItem table when Apply(table.Style) != table.Style => table.Restyle(Apply(table.Style)),
                 _ => null,
             };
             if (updated is not null)

@@ -3,6 +3,7 @@ using MGR.Core.Documents;
 using MGR.Core.Expressions;
 using MGR.Core.Geometry;
 using MGR.Core.Ink;
+using MGR.Core.Items;
 using MGR.Recognition.Shapes;
 
 namespace MGR.Recognition.Tests;
@@ -165,6 +166,23 @@ public sealed class ExpressionRecognizerTests
             document, [new SymbolDecision([ink.Strokes[0].Id], SymbolDecisionKind.KeepInk)], "Manter"));
 
         Assert.Equal("3", MathText.Format(Single(document).Root));
+    }
+
+    [Fact]
+    public void TableLinesKeepNeighbouringCellsApart()
+    {
+        // "2" e "3" lado a lado viram uma expressão só; com a linha de uma tabela entre eles, duas.
+        Handwriting ink = new Handwriting()
+            .Write(ShapeClasses.Digit(2), 0, 0, 30)
+            .Write(ShapeClasses.Digit(3), 36, 0, 30);
+        Assert.Single(Recognize(ink.Strokes).Expressions);
+
+        BoardDocument document = DocumentWith(ink.Strokes);
+        var history = new CommandHistory(document);
+        var table = new TableItem(ItemId.New(), new Bounds(-6, -6, 66, 40), 1, 2, StrokeStyle.Default);
+        history.Execute(DocumentCommands.AddItem(table));
+
+        Assert.Equal(2, Recognizer.Recognize(RegionSnapshot.Capture(document, Everything)).Expressions.Length);
     }
 
     private RecognizedExpression Single(Handwriting ink) => Single(DocumentWith(ink.Strokes));

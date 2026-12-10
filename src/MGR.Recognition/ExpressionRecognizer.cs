@@ -66,7 +66,7 @@ public sealed class ExpressionRecognizer
         IReadOnlyList<SymbolHypothesis> symbols = _grouper.Group(snapshot.Strokes, snapshot.Decisions);
         ImmutableArray<RecognizedExpression> expressions =
         [
-            .. Cluster(symbols).Select(cluster =>
+            .. Cluster(symbols, snapshot.Barriers).Select(cluster =>
             {
                 MathNode root = LayoutParser.Parse(cluster);
                 bool confident = cluster.All(s => s.IsConfident(Options));
@@ -79,8 +79,20 @@ public sealed class ExpressionRecognizer
         return new RegionRecognition(snapshot, expressions);
     }
 
+    /// <summary>Uma linha de tabela passa entre os dois símbolos (cruza o segmento entre os centros).</summary>
+    private static bool Separated(Bounds a, Bounds b, ImmutableArray<Segment> barriers)
+    {
+        if (barriers.IsDefaultOrEmpty)
+        {
+            return false;
+        }
+
+        var between = new Segment(a.CenterX, a.CenterY, b.CenterX, b.CenterY);
+        return barriers.Any(between.Crosses);
+    }
+
     /// <summary>Separa os símbolos em expressões: símbolos próximos (em relação à altura típica) ficam juntos.</summary>
-    private List<List<SymbolHypothesis>> Cluster(IReadOnlyList<SymbolHypothesis> symbols)
+    private List<List<SymbolHypothesis>> Cluster(IReadOnlyList<SymbolHypothesis> symbols, ImmutableArray<Segment> barriers)
     {
         if (symbols.Count == 0)
         {
@@ -97,7 +109,7 @@ public sealed class ExpressionRecognizer
         {
             for (int b = a + 1; b < symbols.Count; b++)
             {
-                if (symbols[a].Bounds.DistanceTo(symbols[b].Bounds) <= gap)
+                if (symbols[a].Bounds.DistanceTo(symbols[b].Bounds) <= gap && !Separated(symbols[a].Bounds, symbols[b].Bounds, barriers))
                 {
                     parent[Find(a)] = Find(b);
                 }

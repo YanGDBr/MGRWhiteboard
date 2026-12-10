@@ -28,9 +28,10 @@ public static class BoardFile
     /// <summary>
     /// Versão mais nova que este app lê. A gravação usa a menor versão que descreve a lousa, para ela
     /// continuar abrindo nas versões anteriores do app: 1 sem nada novo, 2 com sólidos 3D e polígonos além de
-    /// retângulo e triângulo, 3 com cartões que escondem a resposta.
+    /// retângulo e triângulo, 3 com cartões que escondem a resposta, 4 com tabelas, vetores, ângulos,
+    /// circuitos e moléculas.
     /// </summary>
-    public const int FormatVersion = 3;
+    public const int FormatVersion = 4;
 
     private const string ManifestEntry = "manifest.json";
     private const string BoardEntry = "board.json";
@@ -62,8 +63,7 @@ public static class BoardFile
         var manifest = new JsonObject
         {
             ["format"] = FormatName,
-            ["version"] = document.Items.Any(i => i is CoverItem) ? 3
-                : document.Items.Any(i => i is SolidItem or ShapeItem { Kind: ShapeKind.Polygon }) ? 2 : 1,
+            ["version"] = RequiredVersion(document),
             ["app"] = "MGRWhiteboard",
             ["savedAt"] = DateTimeOffset.Now.ToString("O", CultureInfo.InvariantCulture),
         };
@@ -263,6 +263,12 @@ public static class BoardFile
             new Bounds((double)b[0]!, (double)b[1]!, (double)b[2]!, (double)b[3]!));
     }
 
+    /// <summary>A menor versão do formato que guarda tudo o que a lousa tem.</summary>
+    private static int RequiredVersion(BoardDocument document) =>
+        document.Items.Any(i => i is TableItem) ? 4
+        : document.Items.Any(i => i is CoverItem) ? 3
+        : document.Items.Any(i => i is SolidItem or ShapeItem { Kind: ShapeKind.Polygon }) ? 2 : 1;
+
     private static JsonObject ItemToJson(BoardItem item)
     {
         var json = new JsonObject { ["id"] = item.Id.Value, ["version"] = item.Version };
@@ -305,6 +311,14 @@ public static class BoardFile
                 json["type"] = "cover";
                 json["placement"] = BoundsToJson(cover.Placement);
                 break;
+            case TableItem table:
+                json["type"] = "table";
+                json["placement"] = BoundsToJson(table.Placement);
+                json["rows"] = table.Rows;
+                json["columns"] = table.Columns;
+                json["color"] = table.Style.ColorArgb;
+                json["width"] = table.Style.Width;
+                break;
             default:
                 throw new NotSupportedException($"Item desconhecido: {item.GetType().Name}");
         }
@@ -337,6 +351,9 @@ public static class BoardFile
                 version,
                 ReadFill(json)),
             "cover" => new CoverItem(id, BoundsFromJson(json["placement"]), version),
+            "table" => new TableItem(
+                id, BoundsFromJson(json["placement"]), (int)json["rows"]!, (int)json["columns"]!,
+                new StrokeStyle((uint)json["color"]!, (double)json["width"]!), version),
             var other => throw new InvalidDataException($"Item desconhecido no arquivo: {other}"),
         };
     }

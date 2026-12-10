@@ -101,6 +101,80 @@ public sealed class CoverItem : BoardItem
     public override BoardItem WithId(ItemId id) => new CoverItem(id, Placement);
 }
 
+/// <summary>
+/// Tabela: grade de linhas e colunas iguais (tabela de valores, dados de laboratório). A escrita dentro
+/// das células é escrita comum; as linhas da tabela separam as expressões de células vizinhas no
+/// reconhecimento. A primeira linha é o cabeçalho, marcado com um traço mais grosso.
+/// </summary>
+public sealed class TableItem : BoardItem
+{
+    public TableItem(ItemId id, Bounds placement, int rows, int columns, StrokeStyle style, int version = 1)
+        : base(id, version)
+    {
+        if (placement.IsEmpty || placement.Width <= 0 || placement.Height <= 0)
+        {
+            throw new ArgumentException("A tabela precisa de uma área com largura e altura.", nameof(placement));
+        }
+
+        ArgumentOutOfRangeException.ThrowIfLessThan(rows, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(columns, 1);
+        Placement = placement;
+        Rows = rows;
+        Columns = columns;
+        Style = style;
+    }
+
+    public Bounds Placement { get; }
+
+    public int Rows { get; }
+
+    public int Columns { get; }
+
+    public StrokeStyle Style { get; }
+
+    public double CellWidth => Placement.Width / Columns;
+
+    public double CellHeight => Placement.Height / Rows;
+
+    public override Bounds Bounds => Placement;
+
+    /// <summary>Todas as linhas da grade: a borda e as divisões entre células.</summary>
+    public IEnumerable<Segment> Lines
+    {
+        get
+        {
+            Bounds p = Placement;
+            for (int r = 0; r <= Rows; r++)
+            {
+                double y = p.Top + (r * CellHeight);
+                yield return new Segment(p.Left, y, p.Right, y);
+            }
+
+            for (int c = 0; c <= Columns; c++)
+            {
+                double x = p.Left + (c * CellWidth);
+                yield return new Segment(x, p.Top, x, p.Bottom);
+            }
+        }
+    }
+
+    /// <summary>Com uma linha ou coluna a mais ou a menos (a área cresce ou encolhe uma célula).</summary>
+    public TableItem Resize(int rowDelta, int columnDelta)
+    {
+        int rows = Math.Max(1, Rows + rowDelta), columns = Math.Max(1, Columns + columnDelta);
+        var placement = new Bounds(
+            Placement.Left, Placement.Top, Placement.Left + (CellWidth * columns), Placement.Top + (CellHeight * rows));
+        return new TableItem(Id, placement, rows, columns, Style, Version + 1);
+    }
+
+    public TableItem Restyle(StrokeStyle style) => new(Id, Placement, Rows, Columns, style, Version + 1);
+
+    public override BoardItem Transform(Transform2D transform) =>
+        new TableItem(Id, transform.Apply(Placement), Rows, Columns, Style, Version + 1);
+
+    public override BoardItem WithId(ItemId id) => new TableItem(id, Placement, Rows, Columns, Style);
+}
+
 /// <summary>Texto digitado. A área é medida pela interface ao criar ou editar.</summary>
 public sealed class TextItem : BoardItem
 {

@@ -50,7 +50,33 @@ public partial class MainWindow
     }
 
     /// <summary>Itens do clique direito sobre a seleção: emoldurar, chaves, copiar, recortar, duplicar e apagar.</summary>
-    internal List<MenuItem> BuildSelectionMenu() =>
+    internal List<MenuItem> BuildSelectionMenu() => [.. TableMenu(), .. CommonSelectionMenu()];
+
+    /// <summary>Com uma tabela selecionada: mais ou menos linhas e colunas.</summary>
+    private List<MenuItem> TableMenu()
+    {
+        if (Board.Selection.Count > 0 || Board.SelectedItems.Count != 1 ||
+            _history.Document.FindItem(Board.SelectedItems.First()) is not MGR.Core.Items.TableItem table)
+        {
+            return [];
+        }
+
+        void Resize(int rows, int columns)
+        {
+            var current = (MGR.Core.Items.TableItem)_history.Document.FindItem(table.Id)!;
+            _history.Execute(DocumentCommands.ReplaceItem(_history.Document, table.Id, current.Resize(rows, columns), "Mudar a tabela"));
+        }
+
+        return
+        [
+            Item(Text("Table.AddRow"), () => Resize(1, 0)),
+            Item(Text("Table.AddColumn"), () => Resize(0, 1)),
+            Item(Text("Table.RemoveRow"), () => Resize(-1, 0)),
+            Item(Text("Table.RemoveColumn"), () => Resize(0, -1)),
+        ];
+    }
+
+    private List<MenuItem> CommonSelectionMenu() =>
     [
         Item(Text("Menu.FrameBox"), () => FrameSelection(FrameKind.Box)),
         Item(Text("Menu.BraceLeft"), () => FrameSelection(FrameKind.BraceLeft)),
