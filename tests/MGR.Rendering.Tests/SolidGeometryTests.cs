@@ -69,3 +69,37 @@ public sealed class SolidGeometryTests
         }
     }
 }
+
+public sealed class SolidFaceTests
+{
+    private static readonly Bounds Area = new(100, 100, 260, 240);
+
+    [Fact]
+    public void CubeShowsThreeFacesWithTheTopLighterAndTheSideDarker()
+    {
+        var faces = SolidGeometry.Faces(SolidKind.Cube, Area);
+
+        Assert.Equal(3, faces.Length);
+        SolidFace front = faces.Single(f => f.Points.All(p => p.X <= faces.SelectMany(g => g.Points).Max(q => q.X) - 1));
+        Assert.Equal(1, faces.Count(f => f.Shade > front.Shade));
+        Assert.Equal(1, faces.Count(f => f.Shade < front.Shade));
+    }
+
+    [Theory]
+    [InlineData(SolidKind.Box, 3)]
+    [InlineData(SolidKind.Cylinder, 2)]
+    [InlineData(SolidKind.Cone, 1)]
+    [InlineData(SolidKind.Sphere, 1)]
+    public void EverySolidHasVisibleFacesInsideItsArea(SolidKind kind, int count)
+    {
+        var faces = SolidGeometry.Faces(kind, Area);
+
+        Assert.Equal(count, faces.Length);
+        Assert.All(faces.SelectMany(f => f.Points), p =>
+        {
+            Assert.InRange(p.X, Area.Left - 1e-6, Area.Right + 1e-6);
+            Assert.InRange(p.Y, Area.Top - 1e-6, Area.Bottom + 1e-6);
+        });
+        Assert.All(faces, f => Assert.InRange(f.Shade, -1, 1));
+    }
+}

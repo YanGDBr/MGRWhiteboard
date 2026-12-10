@@ -64,6 +64,14 @@ public partial class MainWindow
             new(Text("Command.Theme"), string.Empty, ToggleTheme),
         };
 
+        commands.AddRange(Enum.GetValues<MGR.Core.Items.ShapePreset>().Select(preset =>
+            new AppCommand(Format("Command.ShapePreset", Text($"ShapePreset.{preset}")), string.Empty, () =>
+            {
+                SelectTool(BoardTool.Shapes);
+                SetShapePreset(preset);
+            })));
+        commands.AddRange(Enum.GetValues<MGR.Core.Items.FillStyle>().Select(fill =>
+            new AppCommand(Format("Command.Fill", Text($"Fill.{fill}")), string.Empty, () => SetShapeFill(fill))));
         commands.AddRange(Enum.GetValues<MGR.Core.Items.SolidKind>().Select(kind =>
             new AppCommand(Format("Command.Solid", Text($"Solid.{kind}")), string.Empty, () =>
             {

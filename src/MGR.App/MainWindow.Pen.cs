@@ -39,6 +39,8 @@ public partial class MainWindow
     private readonly List<(Button Button, Shape Dot, double Width)> _highlighterWidthSwatches = [];
     private readonly List<(ToggleButton Button, EraserMode Mode)> _eraserModeButtons = [];
     private readonly List<(ToggleButton Button, MGR.Core.Items.SolidKind Kind)> _solidButtons = [];
+    private readonly List<(ToggleButton Button, MGR.Core.Items.ShapePreset Preset)> _shapeButtons = [];
+    private readonly List<(ToggleButton Button, MGR.Core.Items.FillStyle Fill)> _fillButtons = [];
     private readonly List<(Button Button, Shape Dot, double Size)> _eraserSizeSwatches = [];
 
     private void SetUpPen()
@@ -50,7 +52,7 @@ public partial class MainWindow
             var swatch = new Button { Content = dot };
             swatch.Classes.Add("swatch");
             ToolTip.SetTip(swatch, Text(key));
-            swatch.Click += (_, _) => SetPenStyle(Board.PenStyle with { Width = width });
+            swatch.Click += (_, _) => ChoosePenWidth(width);
             PenWidths.Children.Add(swatch);
             _widthSwatches.Add((swatch, dot, width));
         }
@@ -61,7 +63,7 @@ public partial class MainWindow
             var swatch = new Button { Content = dot };
             swatch.Classes.Add("swatch");
             ToolTip.SetTip(swatch, Text(key));
-            swatch.Click += (_, _) => SetPenStyle(Board.PenStyle with { ColorArgb = argb });
+            swatch.Click += (_, _) => ChoosePenColor(argb);
             PenColors.Children.Add(swatch);
             _colorSwatches.Add((swatch, dot, argb));
         }
@@ -91,10 +93,15 @@ public partial class MainWindow
 
         SetUpEraserOptions();
         SetUpSolidOptions();
+        SetUpShapeOptions();
+        SetUpFillOptions();
+        Board.SelectionChanged += (_, _) => UpdatePenPanel(Board.Tool);
         ActualThemeVariantChanged += (_, _) => UpdatePenSwatches();
         Board.PenStyle = new StrokeStyle(_settings.PenColor, _settings.PenWidth);
         Board.EraserMode = _settings.EraserMode;
         Board.SolidKind = _settings.SolidKind;
+        Board.ShapePreset = _settings.ShapePreset;
+        Board.ShapeFill = _settings.ShapeFill;
         Board.EraserSize = _settings.EraserSize;
         Board.HighlighterStyle = new StrokeStyle(_settings.HighlighterColor, _settings.HighlighterWidth);
         UpdatePenSwatches();
@@ -139,8 +146,93 @@ public partial class MainWindow
             SolidOptions.Children.Add(button);
             _solidButtons.Add((button, kind));
         }
+    }
 
-        SolidOptions.Children.Add(new Border { Classes = { "separator" } });
+    /// <summary>Formas: o desenho livre (reconhecido) e as formas prontas, cada uma com a sua miniatura.</summary>
+    private void SetUpShapeOptions()
+    {
+        foreach (MGR.Core.Items.ShapePreset preset in Enum.GetValues<MGR.Core.Items.ShapePreset>())
+        {
+            Control icon = preset == MGR.Core.Items.ShapePreset.Freehand
+                ? new Avalonia.Controls.Shapes.Path { Data = (Geometry)this.FindResource("Icon.Shapes")!, Classes = { "icon" } }
+                : new ShapePresetIcon { Preset = preset, Width = 22, Height = 22 };
+            var button = new ToggleButton { Content = icon };
+            button.Classes.Add("tool");
+            ToolTip.SetTip(button, Text($"ShapePreset.{preset}"));
+            button.Click += (_, _) => SetShapePreset(preset);
+            ShapeOptions.Children.Add(button);
+            _shapeButtons.Add((button, preset));
+        }
+    }
+
+    /// <summary>Preenchimento: só o contorno, claro (translúcido) ou cheio.</summary>
+    private void SetUpFillOptions()
+    {
+        foreach (MGR.Core.Items.FillStyle fill in Enum.GetValues<MGR.Core.Items.FillStyle>())
+        {
+            var button = new ToggleButton { Content = new FillIcon { Fill = fill, Width = 20, Height = 20 } };
+            button.Classes.Add("tool");
+            ToolTip.SetTip(button, Text($"Fill.{fill}"));
+            button.Click += (_, _) => SetShapeFill(fill);
+            FillOptions.Children.Add(button);
+            _fillButtons.Add((button, fill));
+        }
+
+        FillOptions.Children.Add(new Border { Classes = { "separator" } });
+    }
+
+    /// <summary>Com o laço e algo selecionado, o painel muda a seleção em vez da caneta.</summary>
+    private bool RestylingSelection => Board.Tool == BoardTool.Lasso && Board.HasAnySelection;
+
+    private void ChoosePenColor(uint argb)
+    {
+        if (RestylingSelection)
+        {
+            RestyleSelection(argb, null, null);
+            return;
+        }
+
+        SetPenStyle(Board.PenStyle with { ColorArgb = argb });
+    }
+
+    private void ChoosePenWidth(double width)
+    {
+        if (RestylingSelection)
+        {
+            RestyleSelection(null, width, null);
+            return;
+        }
+
+        SetPenStyle(Board.PenStyle with { Width = width });
+    }
+
+    /// <summary>Troca cor, espessura ou preenchimento do que está selecionado, num passo de desfazer.</summary>
+    internal void RestyleSelection(uint? color, double? width, MGR.Core.Items.FillStyle? fill)
+    {
+        _history.Execute(MGR.Core.Commands.DocumentCommands.Restyle(_history.Document, Board.Selection, Board.SelectedItems, color, width, fill));
+        Board.InvalidateVisual();
+    }
+
+    /// <summary>Escolhe a forma da ferramenta Formas (exposto para os testes de interface).</summary>
+    internal void SetShapePreset(MGR.Core.Items.ShapePreset preset)
+    {
+        Board.ShapePreset = preset;
+        UpdatePenSwatches();
+        UpdateSettings(_settings with { ShapePreset = preset });
+    }
+
+    /// <summary>Escolhe o preenchimento das próximas formas, ou muda o da seleção (exposto para os testes de interface).</summary>
+    internal void SetShapeFill(MGR.Core.Items.FillStyle fill)
+    {
+        if (RestylingSelection)
+        {
+            RestyleSelection(null, null, fill);
+            return;
+        }
+
+        Board.ShapeFill = fill;
+        UpdatePenSwatches();
+        UpdateSettings(_settings with { ShapeFill = fill });
     }
 
     /// <summary>Escolhe o sólido da ferramenta Sólidos 3D (exposto para os testes de interface).</summary>
@@ -176,11 +268,17 @@ public partial class MainWindow
         UpdateSettings(_settings with { PenColor = style.ColorArgb, PenWidth = style.Width });
     }
 
-    /// <summary>O painel só aparece com as ferramentas que desenham: canetas, marca-texto e formas.</summary>
+    /// <summary>
+    /// O painel aparece com as ferramentas que desenham (canetas, marca-texto, formas, sólidos e borracha) e
+    /// com o laço quando há algo selecionado, para mudar cor, espessura e preenchimento da seleção.
+    /// </summary>
     private void UpdatePenPanel(BoardTool tool)
     {
-        PenPanel.IsVisible = tool is BoardTool.FreePen or BoardTool.FormulaPen or BoardTool.Shapes or BoardTool.Highlighter or BoardTool.Eraser or BoardTool.Solids;
+        bool selection = tool == BoardTool.Lasso && Board.HasAnySelection;
+        PenPanel.IsVisible = selection || tool is BoardTool.FreePen or BoardTool.FormulaPen or BoardTool.Shapes or BoardTool.Highlighter or BoardTool.Eraser or BoardTool.Solids;
         SolidOptions.IsVisible = tool == BoardTool.Solids;
+        ShapeOptions.IsVisible = tool == BoardTool.Shapes;
+        FillOptions.IsVisible = selection || tool is BoardTool.Shapes or BoardTool.Solids;
         bool eraser = tool == BoardTool.Eraser;
         PenWidths.IsVisible = !eraser;
         PenSeparator.IsVisible = !eraser;
@@ -217,6 +315,16 @@ public partial class MainWindow
         foreach ((ToggleButton button, MGR.Core.Items.SolidKind kind) in _solidButtons)
         {
             button.IsChecked = kind == Board.SolidKind;
+        }
+
+        foreach ((ToggleButton button, MGR.Core.Items.ShapePreset preset) in _shapeButtons)
+        {
+            button.IsChecked = preset == Board.ShapePreset;
+        }
+
+        foreach ((ToggleButton button, MGR.Core.Items.FillStyle fill) in _fillButtons)
+        {
+            button.IsChecked = fill == Board.ShapeFill;
         }
 
         foreach ((ToggleButton button, EraserMode mode) in _eraserModeButtons)

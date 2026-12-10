@@ -67,6 +67,12 @@ public sealed record AppSettings
     /// <summary>Sólido que a ferramenta Sólidos 3D desenha.</summary>
     public MGR.Core.Items.SolidKind SolidKind { get; init; } = MGR.Core.Items.SolidKind.Cube;
 
+    /// <summary>Forma que a ferramenta Formas desenha (o desenho livre é reconhecido).</summary>
+    public MGR.Core.Items.ShapePreset ShapePreset { get; init; } = MGR.Core.Items.ShapePreset.Freehand;
+
+    /// <summary>Preenchimento das formas e sólidos novos.</summary>
+    public MGR.Core.Items.FillStyle ShapeFill { get; init; } = MGR.Core.Items.FillStyle.None;
+
     /// <summary>Usar os exemplos de "Minha caligrafia" no reconhecimento.</summary>
     public bool UsePersonalProfile { get; init; } = true;
 
@@ -95,6 +101,8 @@ public sealed record AppSettings
         Background = Enum.IsDefined(Background) ? Background : Default.Background,
         EraserMode = Enum.IsDefined(EraserMode) ? EraserMode : Default.EraserMode,
         SolidKind = Enum.IsDefined(SolidKind) ? SolidKind : Default.SolidKind,
+        ShapePreset = Enum.IsDefined(ShapePreset) ? ShapePreset : Default.ShapePreset,
+        ShapeFill = Enum.IsDefined(ShapeFill) ? ShapeFill : Default.ShapeFill,
         EraserSize = double.IsFinite(EraserSize) && EraserSize is >= 2 and <= 60 ? EraserSize : Default.EraserSize,
         HighlighterWidth = double.IsFinite(HighlighterWidth) && HighlighterWidth is >= 4 and <= 60 ? HighlighterWidth : Default.HighlighterWidth,
     };

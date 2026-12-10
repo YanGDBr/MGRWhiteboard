@@ -112,7 +112,22 @@ public sealed class TextItem : BoardItem
 
     public TextItem WithText(string text, Bounds placement) => new(Id, text, placement, FontSize, ColorArgb, Version + 1, IsFormula);
 
+    public TextItem WithColor(uint colorArgb) => new(Id, Text, Placement, FontSize, colorArgb, Version + 1, IsFormula);
+
     public override BoardItem WithId(ItemId id) => new TextItem(id, Text, Placement, FontSize, ColorArgb, 1, IsFormula);
+}
+
+/// <summary>Como o interior de uma forma ou sólido é pintado, na cor da forma.</summary>
+public enum FillStyle
+{
+    /// <summary>Só o contorno.</summary>
+    None,
+
+    /// <summary>Cor clara (translúcida): a escrita por baixo continua aparecendo.</summary>
+    Light,
+
+    /// <summary>Cor cheia.</summary>
+    Solid,
 }
 
 /// <summary>Tipos de forma geométrica editável.</summary>
@@ -135,7 +150,7 @@ public enum ShapeKind
 /// </summary>
 public sealed class ShapeItem : BoardItem
 {
-    public ShapeItem(ItemId id, ShapeKind kind, ImmutableArray<(double X, double Y)> points, StrokeStyle style, int version = 1)
+    public ShapeItem(ItemId id, ShapeKind kind, ImmutableArray<(double X, double Y)> points, StrokeStyle style, int version = 1, FillStyle fill = FillStyle.None)
         : base(id, version)
     {
         int expected = kind switch
@@ -153,6 +168,8 @@ public sealed class ShapeItem : BoardItem
         Kind = kind;
         Points = points;
         Style = style;
+        // Reta e seta não têm interior para preencher.
+        Fill = kind is ShapeKind.Line or ShapeKind.Arrow ? FillStyle.None : fill;
         Bounds = (kind == ShapeKind.Ellipse ? EllipseBounds(points) : points.Aggregate(Bounds.Empty, (b, p) => b.Include(p.X, p.Y)))
             .Inflate(style.Width / 2);
     }
@@ -163,12 +180,17 @@ public sealed class ShapeItem : BoardItem
 
     public StrokeStyle Style { get; }
 
+    /// <summary>Contorno só, preenchimento claro (translúcido) ou cheio.</summary>
+    public FillStyle Fill { get; }
+
     public override Bounds Bounds { get; }
 
     public override BoardItem Transform(Transform2D transform) =>
-        new ShapeItem(Id, Kind, [.. Points.Select(p => transform.Apply(p.X, p.Y))], Style, Version + 1);
+        new ShapeItem(Id, Kind, [.. Points.Select(p => transform.Apply(p.X, p.Y))], Style, Version + 1, Fill);
 
-    public override BoardItem WithId(ItemId id) => new ShapeItem(id, Kind, Points, Style);
+    public override BoardItem WithId(ItemId id) => new ShapeItem(id, Kind, Points, Style, 1, Fill);
+
+    public ShapeItem Restyle(StrokeStyle style, FillStyle fill) => new(Id, Kind, Points, style, Version + 1, fill);
 
     /// <summary>Caixa exata da elipse c + a·cos t + b·sin t.</summary>
     private static Bounds EllipseBounds(ImmutableArray<(double X, double Y)> points)
@@ -207,7 +229,7 @@ public enum SolidKind
 /// </summary>
 public sealed class SolidItem : BoardItem
 {
-    public SolidItem(ItemId id, SolidKind kind, Bounds placement, StrokeStyle style, int version = 1)
+    public SolidItem(ItemId id, SolidKind kind, Bounds placement, StrokeStyle style, int version = 1, FillStyle fill = FillStyle.None)
         : base(id, version)
     {
         if (placement.IsEmpty || placement.Width <= 0 || placement.Height <= 0)
@@ -218,6 +240,7 @@ public sealed class SolidItem : BoardItem
         Kind = kind;
         Placement = placement;
         Style = style;
+        Fill = fill;
     }
 
     public SolidKind Kind { get; }
@@ -226,9 +249,14 @@ public sealed class SolidItem : BoardItem
 
     public StrokeStyle Style { get; }
 
+    /// <summary>Contorno só, faces com cor clara (translúcida) ou faces cheias, sombreadas.</summary>
+    public FillStyle Fill { get; }
+
     public override Bounds Bounds => Placement.Inflate(Style.Width / 2);
 
-    public override BoardItem Transform(Transform2D transform) => new SolidItem(Id, Kind, transform.Apply(Placement), Style, Version + 1);
+    public override BoardItem Transform(Transform2D transform) => new SolidItem(Id, Kind, transform.Apply(Placement), Style, Version + 1, Fill);
 
-    public override BoardItem WithId(ItemId id) => new SolidItem(id, Kind, Placement, Style);
+    public override BoardItem WithId(ItemId id) => new SolidItem(id, Kind, Placement, Style, 1, Fill);
+
+    public SolidItem Restyle(StrokeStyle style, FillStyle fill) => new(Id, Kind, Placement, style, Version + 1, fill);
 }

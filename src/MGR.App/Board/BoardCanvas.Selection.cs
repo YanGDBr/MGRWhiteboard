@@ -63,6 +63,7 @@ public sealed partial class BoardCanvas
 
         _selectedItems.UnionWith(items.Where(id => document.FindItem(id) is not null));
         InvalidateVisual();
+        SelectionChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Seleciona tudo o que há na lousa.</summary>

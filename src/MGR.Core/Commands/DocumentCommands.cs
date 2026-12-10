@@ -207,6 +207,49 @@ public static class DocumentCommands
         return new(description, operations);
     }
 
+    /// <summary>
+    /// Troca a cor, a espessura e/ou o preenchimento de uma seleção num único passo (nulo = não muda).
+    /// Traços continuam nas expressões convertidas; textos e fórmulas digitadas só mudam de cor; imagens não mudam.
+    /// </summary>
+    public static DocumentCommand Restyle(
+        BoardDocument document, IEnumerable<StrokeId> strokeIds, IEnumerable<ItemId> itemIds, uint? color, double? width, FillStyle? fill)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(strokeIds);
+        ArgumentNullException.ThrowIfNull(itemIds);
+        StrokeStyle Apply(StrokeStyle style) => new(color ?? style.ColorArgb, width ?? style.Width);
+        var operations = new List<DocumentOperation>();
+        foreach (Stroke stroke in strokeIds.Distinct().Select(document.FindStroke).OfType<Stroke>())
+        {
+            // O marca-texto guarda a transparência e a largura dele; só o tom da cor muda.
+            StrokeStyle style = stroke.Kind == StrokeKind.Highlighter
+                ? new StrokeStyle(((color ?? stroke.Style.ColorArgb) & 0x00FFFFFF) | (stroke.Style.ColorArgb & 0xFF000000), stroke.Style.Width)
+                : Apply(stroke.Style);
+
+            if (style != stroke.Style)
+            {
+                operations.Add(new ReplaceStrokeOperation(stroke, stroke.WithStyle(style)));
+            }
+        }
+
+        foreach (BoardItem item in itemIds.Distinct().Select(document.FindItem).OfType<BoardItem>())
+        {
+            BoardItem? updated = item switch
+            {
+                ShapeItem shape when Apply(shape.Style) != shape.Style || (fill ?? shape.Fill) != shape.Fill => shape.Restyle(Apply(shape.Style), fill ?? shape.Fill),
+                SolidItem solid when Apply(solid.Style) != solid.Style || (fill ?? solid.Fill) != solid.Fill => solid.Restyle(Apply(solid.Style), fill ?? solid.Fill),
+                TextItem text when color is { } c && c != text.ColorArgb => text.WithColor(c),
+                _ => null,
+            };
+            if (updated is not null)
+            {
+                operations.Add(new ReplaceItemOperation(item, updated));
+            }
+        }
+
+        return new("Mudar estilo", operations);
+    }
+
     /// <summary>Apaga uma seleção de traços e itens num único passo.</summary>
     public static DocumentCommand EraseSelection(BoardDocument document, IEnumerable<StrokeId> strokeIds, IEnumerable<ItemId> itemIds)
     {

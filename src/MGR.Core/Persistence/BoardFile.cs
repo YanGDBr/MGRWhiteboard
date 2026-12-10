@@ -250,6 +250,7 @@ public static class BoardFile
                 json["points"] = new JsonArray([.. shape.Points.Select(p => (JsonNode)new JsonArray(p.X, p.Y))]);
                 json["color"] = shape.Style.ColorArgb;
                 json["width"] = shape.Style.Width;
+                WriteFill(json, shape.Fill);
                 break;
             case SolidItem solid:
                 json["type"] = "solid";
@@ -257,6 +258,7 @@ public static class BoardFile
                 json["placement"] = BoundsToJson(solid.Placement);
                 json["color"] = solid.Style.ColorArgb;
                 json["width"] = solid.Style.Width;
+                WriteFill(json, solid.Fill);
                 break;
             default:
                 throw new NotSupportedException($"Item desconhecido: {item.GetType().Name}");
@@ -280,18 +282,36 @@ public static class BoardFile
                 Enum.Parse<ShapeKind>((string)json["kind"]!),
                 [.. Array(json, "points").Select(p => Required<JsonArray>(p)).Select(p => ((double)p[0]!, (double)p[1]!))],
                 new StrokeStyle((uint)json["color"]!, (double)json["width"]!),
-                version),
+                version,
+                ReadFill(json)),
             "solid" => new SolidItem(
                 id,
                 Enum.Parse<SolidKind>((string)json["kind"]!),
                 BoundsFromJson(json["placement"]),
                 new StrokeStyle((uint)json["color"]!, (double)json["width"]!),
-                version),
+                version,
+                ReadFill(json)),
             var other => throw new InvalidDataException($"Item desconhecido no arquivo: {other}"),
         };
     }
 
     private static JsonArray BoundsToJson(Bounds b) => new(b.Left, b.Top, b.Right, b.Bottom);
+
+    // Preenchimento é opcional no arquivo: ausente quer dizer só o contorno (como nas lousas antigas).
+    private static void WriteFill(JsonObject json, FillStyle fill)
+    {
+        if (fill != FillStyle.None)
+        {
+            json["fill"] = fill == FillStyle.Solid ? "solid" : "light";
+        }
+    }
+
+    private static FillStyle ReadFill(JsonObject json) => (string?)json["fill"] switch
+    {
+        "solid" => FillStyle.Solid,
+        "light" => FillStyle.Light,
+        _ => FillStyle.None,
+    };
 
     private static Bounds BoundsFromJson(JsonNode? node)
     {

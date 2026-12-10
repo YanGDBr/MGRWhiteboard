@@ -83,13 +83,18 @@
     </Border>
 
     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,16" Spacing="8">
+      <!-- Painel da ferramenta: em cima, a forma ou o sólido; embaixo, preenchimento, espessura e cor. -->
       <Border x:Name="PenPanel" Classes="floating" HorizontalAlignment="Center" Padding="6,4">
-        <StackPanel Orientation="Horizontal" Spacing="4">
-          <StackPanel x:Name="SolidOptions" Orientation="Horizontal" Spacing="2" IsVisible="False" />
-          <StackPanel x:Name="PenWidths" Orientation="Horizontal" Spacing="2" />
-          <Border x:Name="PenSeparator" Classes="separator" />
-          <StackPanel x:Name="PenColors" Orientation="Horizontal" Spacing="2" />
-          <StackPanel x:Name="EraserOptions" Orientation="Horizontal" Spacing="2" IsVisible="False" />
+        <StackPanel Spacing="4">
+          <StackPanel x:Name="ShapeOptions" Orientation="Horizontal" Spacing="2" IsVisible="False" HorizontalAlignment="Center" />
+          <StackPanel x:Name="SolidOptions" Orientation="Horizontal" Spacing="2" IsVisible="False" HorizontalAlignment="Center" />
+          <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center">
+            <StackPanel x:Name="FillOptions" Orientation="Horizontal" Spacing="2" IsVisible="False" />
+            <StackPanel x:Name="PenWidths" Orientation="Horizontal" Spacing="2" />
+            <Border x:Name="PenSeparator" Classes="separator" />
+            <StackPanel x:Name="PenColors" Orientation="Horizontal" Spacing="2" />
+            <StackPanel x:Name="EraserOptions" Orientation="Horizontal" Spacing="2" IsVisible="False" />
+          </StackPanel>
         </StackPanel>
       </Border>
 

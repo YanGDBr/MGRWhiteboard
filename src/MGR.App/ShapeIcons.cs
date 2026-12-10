@@ -1,0 +1,53 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
+
+using MGR.App.Board;
+using MGR.Core.Ink;
+using MGR.Core.Items;
+
+namespace MGR.App;
+
+/// <summary>Miniatura de uma forma pronta para os botões da ferramenta Formas, desenhada como na lousa.</summary>
+public sealed class ShapePresetIcon : Control
+{
+    public ShapePreset Preset { get; init; }
+
+    public override void Render(DrawingContext context)
+    {
+        IBrush brush = this.TryFindResource("Text.Primary", ActualThemeVariant, out object? value) && value is IBrush themed ? themed : Brushes.Gray;
+        double w = Bounds.Width, h = Bounds.Height;
+        // Retângulo e elipse mais largos que altos, para não parecerem o quadrado e o círculo.
+        ((double X, double Y) start, (double X, double Y) end) = Preset switch
+        {
+            ShapePreset.Line or ShapePreset.Arrow => ((3.0, h - 4), (w - 3, 4.0)),
+            ShapePreset.Rectangle or ShapePreset.Ellipse => ((2.0, 6.0), (w - 2, h - 6)),
+            _ => ((3.0, 3.0), (w - 3, h - 3)),
+        };
+        if (ShapePresets.Build(Preset, start, end) is { } built)
+        {
+            BoardCanvas.DrawShape(context, new ShapeItem(ItemId.New(), built.Kind, built.Points, new StrokeStyle(0, 1.4)), brush);
+        }
+    }
+}
+
+/// <summary>Miniatura do preenchimento: um quadrado só com o contorno, claro ou cheio.</summary>
+public sealed class FillIcon : Control
+{
+    public FillStyle Fill { get; init; }
+
+    public override void Render(DrawingContext context)
+    {
+        IBrush brush = this.TryFindResource("Text.Primary", ActualThemeVariant, out object? value) && value is IBrush themed ? themed : Brushes.Gray;
+        var square = new Rect(3, 3, Math.Max(1, Bounds.Width - 6), Math.Max(1, Bounds.Height - 6));
+        if (Fill != FillStyle.None)
+        {
+            using (context.PushOpacity(Fill == FillStyle.Light ? 0.3 : 1))
+            {
+                context.DrawRectangle(brush, null, square, 3, 3);
+            }
+        }
+
+        context.DrawRectangle(null, new Pen(brush, 1.4), square, 3, 3);
+    }
+}

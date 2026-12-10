@@ -282,6 +282,7 @@ public sealed partial class BoardCanvas : Control
             DrawSelectionChrome(context);
             DrawEraserCursor(context);
             DrawSolidPreview(context);
+            DrawShapePreview(context);
 
             if (_recognition is not null)
             {
@@ -344,6 +345,12 @@ public sealed partial class BoardCanvas : Control
         if (Tool == BoardTool.Solids)
         {
             BeginSolid(board);
+            return;
+        }
+
+        if (Tool == BoardTool.Shapes && ShapePreset != ShapePreset.Freehand)
+        {
+            BeginShape(board);
             return;
         }
 
@@ -450,6 +457,13 @@ public sealed partial class BoardCanvas : Control
             return;
         }
 
+        if (_placingShape)
+        {
+            _shapeEnd = board;
+            InvalidateVisual();
+            return;
+        }
+
         if (_dragging)
         {
             _dragOffset = board - _dragStart;
@@ -505,6 +519,13 @@ public sealed partial class BoardCanvas : Control
             return;
         }
 
+        if (_placingShape)
+        {
+            FinishShape(_history);
+            InvalidateVisual();
+            return;
+        }
+
         if (_drawing)
         {
             _drawing = false;
@@ -533,6 +554,7 @@ public sealed partial class BoardCanvas : Control
             _lassoing = false;
             SelectInsideLasso(_history.Document);
             _lasso.Clear();
+            SelectionChanged?.Invoke(this, EventArgs.Empty);
         }
         else if (_dragging)
         {
@@ -575,6 +597,7 @@ public sealed partial class BoardCanvas : Control
             _selection.Clear();
             _selectedItems.Clear();
             InvalidateVisual();
+            SelectionChanged?.Invoke(this, EventArgs.Empty);
             e.Handled = true;
             return;
         }
@@ -644,6 +667,7 @@ public sealed partial class BoardCanvas : Control
         _dragging = false;
         _dragOffset = default;
         InvalidateVisual();
+        SelectionChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private Bounds SelectionBounds()
@@ -835,12 +859,12 @@ public sealed partial class BoardCanvas : Control
                 DrawShape(context, shape, overrideBrush ?? BrushFor(shape.Style));
                 break;
             case SolidItem solid:
-                DrawSolid(context, solid.Kind, solid.Placement, solid.Style.Width, overrideBrush ?? BrushFor(solid.Style));
+                DrawSolid(context, solid.Kind, solid.Placement, solid.Style.Width, overrideBrush ?? BrushFor(solid.Style), solid.Fill);
                 break;
         }
     }
 
-    private static void DrawShape(DrawingContext context, ShapeItem shape, IBrush brush)
+    internal static void DrawShape(DrawingContext context, ShapeItem shape, IBrush brush)
     {
         var pen = new Pen(brush, shape.Style.Width, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
         var points = shape.Points.Select(p => new Point(p.X, p.Y)).ToList();
@@ -876,7 +900,7 @@ public sealed partial class BoardCanvas : Control
                         Point p = points[0] + (a * Math.Cos(t)) + (b * Math.Sin(t));
                         if (i == 0)
                         {
-                            g.BeginFigure(p, false);
+                            g.BeginFigure(p, true);
                         }
                         else
                         {
@@ -887,13 +911,14 @@ public sealed partial class BoardCanvas : Control
                     g.EndFigure(true);
                 }
 
+                FillInterior(context, shape.Fill, brush, ellipse);
                 context.DrawGeometry(null, pen, ellipse);
                 break;
             default:
                 var geometry = new StreamGeometry();
                 using (StreamGeometryContext g = geometry.Open())
                 {
-                    g.BeginFigure(points[0], false);
+                    g.BeginFigure(points[0], true);
                     foreach (Point p in points.Skip(1))
                     {
                         g.LineTo(p);
@@ -902,6 +927,7 @@ public sealed partial class BoardCanvas : Control
                     g.EndFigure(true);
                 }
 
+                FillInterior(context, shape.Fill, brush, geometry);
                 context.DrawGeometry(null, pen, geometry);
                 break;
         }
@@ -1018,7 +1044,7 @@ public sealed partial class BoardCanvas : Control
     /// <summary>Uma forma foi reconhecida pela ferramenta Formas (o nome dela, para o aviso).</summary>
     public event EventHandler<ShapeDetail>? ShapeAdded;
 
-    private static ShapeItem ToShapeItem(FittedShape fitted, StrokeStyle style) =>
+    private ShapeItem ToShapeItem(FittedShape fitted, StrokeStyle style) =>
         new(ItemId.New(), fitted.Kind switch
         {
             GeometricShapeKind.Line => ShapeKind.Line,
@@ -1027,7 +1053,7 @@ public sealed partial class BoardCanvas : Control
             GeometricShapeKind.Rectangle => ShapeKind.Rectangle,
             GeometricShapeKind.Triangle => ShapeKind.Triangle,
             _ => ShapeKind.Polygon,
-        }, fitted.ControlPoints, style);
+        }, fitted.ControlPoints, style, fill: ShapeFill);
 
     private StrokeKind CurrentKind => Tool switch
     {
@@ -1131,8 +1157,9 @@ public sealed partial class BoardCanvas : Control
     private void DrawExpression(DrawingContext context, ConvertedExpression expression, IBrush? color = null)
     {
         (MathLayout layout, _) = LayoutFor(expression);
+        IBrush ink = color ?? ExpressionBrush(expression);
         _painter.Draw(context, layout, LayoutOrigin(expression, layout), FormulaPainter.SeedOf(expression.Id),
-            strokes => strokes.Any(_erasing.Contains) ? MutedBrush : color ?? InkBrush);
+            strokes => strokes.Any(_erasing.Contains) ? MutedBrush : ink);
     }
 
     /// <summary>Notação de uma fórmula digitada (reaproveitada enquanto o item não muda); nula se o texto não é uma fórmula válida.</summary>

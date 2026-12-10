@@ -37,7 +37,7 @@ public sealed partial class BoardCanvas
     {
         _placingSolid = false;
         Bounds area = SolidArea();
-        history.Execute(DocumentCommands.AddItem(new SolidItem(ItemId.New(), SolidKind, area, PenStyle)));
+        history.Execute(DocumentCommands.AddItem(new SolidItem(ItemId.New(), SolidKind, area, PenStyle, fill: ShapeFill)));
     }
 
     /// <summary>Área do sólido sendo desenhado: o retângulo do arraste, ou um tamanho padrão num clique.</summary>
@@ -67,16 +67,52 @@ public sealed partial class BoardCanvas
     {
         if (_placingSolid)
         {
-            DrawSolid(context, SolidKind, SolidArea(), PenStyle.Width, AccentBrush);
+            DrawSolid(context, SolidKind, SolidArea(), PenStyle.Width, AccentBrush, ShapeFill);
         }
     }
 
-    /// <summary>Desenha um sólido: linhas visíveis cheias, escondidas tracejadas e mais claras.</summary>
-    internal static void DrawSolid(DrawingContext context, SolidKind kind, Bounds area, double width, IBrush brush)
+    /// <summary>
+    /// Desenha um sólido: faces preenchidas (se houver preenchimento), sombreadas pela luz; linhas visíveis
+    /// cheias; escondidas tracejadas e mais claras (somem com o preenchimento cheio, que esconde o fundo).
+    /// </summary>
+    internal static void DrawSolid(DrawingContext context, SolidKind kind, Bounds area, double width, IBrush brush, FillStyle fill = FillStyle.None)
     {
+        if (fill != FillStyle.None)
+        {
+            foreach (SolidFace face in SolidGeometry.Faces(kind, area))
+            {
+                var region = new StreamGeometry();
+                using (StreamGeometryContext g = region.Open())
+                {
+                    g.BeginFigure(new Point(face.Points[0].X, face.Points[0].Y), true);
+                    foreach ((double x, double y) in face.Points.Skip(1))
+                    {
+                        g.LineTo(new Point(x, y));
+                    }
+
+                    g.EndFigure(true);
+                }
+
+                double strength = fill == FillStyle.Light ? LightFillOpacity : 1;
+                using (context.PushOpacity(strength))
+                {
+                    context.DrawGeometry(brush, null, region);
+                }
+
+                // Sombreado: branco clareia o topo, preto escurece o lado.
+                if (Math.Abs(face.Shade) > 0.01)
+                {
+                    using (context.PushOpacity(0.4 * Math.Abs(face.Shade) * strength))
+                    {
+                        context.DrawGeometry(face.Shade > 0 ? Brushes.White : Brushes.Black, null, region);
+                    }
+                }
+            }
+        }
+
         var visible = new Pen(brush, width, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
         var hidden = new Pen(brush, width * 0.8, dashStyle: new DashStyle([3, 3], 0), lineCap: PenLineCap.Round) { Brush = brush };
-        foreach (SolidPath path in SolidGeometry.Outline(kind, area))
+        foreach (SolidPath path in SolidGeometry.Outline(kind, area).Where(p => fill != FillStyle.Solid || !p.Hidden))
         {
             var geometry = new StreamGeometry();
             using (StreamGeometryContext g = geometry.Open())
