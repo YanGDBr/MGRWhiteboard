@@ -67,6 +67,53 @@ public sealed class LineSplitTests
         Assert.Single(Read(ink));
     }
 
+    [Fact]
+    public void ABraceBeforeTwoLinesMakesASystem()
+    {
+        // Chave alta e curva à esquerda de "1=1" e "2=2" (o modelo neural, como no app, lê a chave).
+        Handwriting ink = new Handwriting()
+            .Write(ShapeClasses.Digit(1), 30, 0, 30).Write(ShapeClasses.EqualsSign, 64, 8, 22).Write(ShapeClasses.Digit(1), 92, 0, 30)
+            .Write(ShapeClasses.Digit(2), 30, 46, 30).Write(ShapeClasses.EqualsSign, 64, 54, 22).Write(ShapeClasses.Digit(2), 92, 46, 30);
+        List<Stroke> strokes = [Brace(0, -6, 82), .. ink.Strokes];
+
+        var neural = new ExpressionRecognizer((ISymbolClassifier?)MGR.Recognition.Neural.NeuralShapeClassifier.CreateDefault() ?? new ShapeRecognizer(DefaultTemplates.Create()));
+        RecognizedExpression system = Assert.Single(neural.Recognize(Snapshot(strokes)).Expressions);
+
+        SystemNode node = Assert.IsType<SystemNode>(system.Root);
+        Assert.Equal(2, node.Lines.Length);
+        Assert.Equal(@"\begin{cases}1=1\\2=2\end{cases}", MathText.Format(node));
+        Assert.Equal(ExpressionStatus.Confident, system.Status);
+    }
+
+    /// <summary>"{" desenhada à mão, da altura dada, com a ponta do meio para a esquerda.</summary>
+    private static Stroke Brace(double left, double top, double height)
+    {
+        double w = height * 0.18;
+        var points = new List<InkPoint>();
+        for (int i = 0; i <= 40; i++)
+        {
+            double t = i / 40.0;
+            double y = top + (height * t);
+            double bulge = Math.Abs(t - 0.5) < 0.25 ? -w * (1 - (Math.Abs(t - 0.5) / 0.25)) : 0;
+            double edge = w * (1 - Math.Sin(t * Math.PI));
+            points.Add(new InkPoint(left + w + edge + bulge, y, i * 12));
+        }
+
+        return Stroke.Create(points, StrokeKind.Formula);
+    }
+
+    private static RegionSnapshot Snapshot(IEnumerable<Stroke> strokes)
+    {
+        var document = new BoardDocument();
+        var history = new CommandHistory(document);
+        foreach (Stroke stroke in strokes)
+        {
+            history.Execute(DocumentCommands.AddStroke(stroke));
+        }
+
+        return RegionSnapshot.Capture(document, Everything);
+    }
+
     private static List<string> Read(Handwriting ink)
     {
         var document = new BoardDocument();

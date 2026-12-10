@@ -220,6 +220,11 @@ public static class DocumentCommands
             Superscript = script.Superscript is null ? null : RemapStrokes(script.Superscript, map),
             Subscript = script.Subscript is null ? null : RemapStrokes(script.Subscript, map),
         },
+        SystemNode system => system with
+        {
+            Lines = [.. system.Lines.Select(l => RemapStrokes(l, map))],
+            BraceStrokes = [.. system.BraceStrokes.Select(id => map[id])],
+        },
         FractionNode fraction => fraction with
         {
             Numerator = RemapStrokes(fraction.Numerator, map),

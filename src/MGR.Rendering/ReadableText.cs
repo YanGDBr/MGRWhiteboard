@@ -43,6 +43,19 @@ public static class ReadableText
                 AppendScript(text, script.Subscript, Subscripts, "_");
                 AppendScript(text, script.Superscript, Superscripts, "^");
                 break;
+            case SystemNode system:
+                text.Append("{ ");
+                for (int i = 0; i < system.Lines.Length; i++)
+                {
+                    if (i > 0)
+                    {
+                        text.Append(" ; ");
+                    }
+
+                    Append(text, system.Lines[i]);
+                }
+
+                break;
             case FractionNode fraction:
                 AppendGrouped(text, fraction.Numerator);
                 text.Append('/');

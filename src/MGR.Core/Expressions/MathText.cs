@@ -45,6 +45,20 @@ public static class MathText
                 }
 
                 break;
+            case SystemNode system:
+                builder.Append(@"\begin{cases}");
+                for (int i = 0; i < system.Lines.Length; i++)
+                {
+                    if (i > 0)
+                    {
+                        builder.Append(@"\\");
+                    }
+
+                    Append(builder, system.Lines[i]);
+                }
+
+                builder.Append(@"\end{cases}");
+                break;
             case FractionNode fraction:
                 builder.Append(@"\frac");
                 AppendGrouped(builder, fraction.Numerator, alwaysBrace: true);

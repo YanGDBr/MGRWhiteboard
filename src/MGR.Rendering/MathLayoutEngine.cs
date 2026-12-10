@@ -35,6 +35,7 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? lette
         RowNode row => LayoutRow(row, size),
         ScriptNode script => LayoutScript(script, size),
         FractionNode fraction => LayoutFraction(fraction, size),
+        SystemNode system => LayoutSystem(system, size),
         _ => throw new NotSupportedException($"Nó desconhecido: {node.GetType().Name}"),
     };
 
@@ -111,6 +112,47 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? lette
     }
 
     /// <summary>Caixa em construção, com a origem no início da linha de base.</summary>
+    /// <summary>
+    /// Sistema: as linhas uma embaixo da outra, centradas no eixo da expressão, com o primeiro "=" (ou outra
+    /// relação) de cada uma na mesma coluna; linha sem relação fica à esquerda. A chave "{" à esquerda tem a
+    /// altura de todas elas.
+    /// </summary>
+    private Box LayoutSystem(SystemNode system, double size)
+    {
+        List<Box> lines = [.. system.Lines.Select(l => LayoutNode(l, size))];
+        double gap = 0.3 * size;
+        double total = lines.Sum(l => l.Ascent + l.Descent) + (gap * Math.Max(0, lines.Count - 1));
+        double top = (-AxisHeight * size) - (total / 2);
+
+        // A chave: o glifo "{" esticado pela altura (a fonte do tamanho que cobre todas as linhas).
+        GlyphExtent unit = _measurer.Measure("{", size, GlyphStyle.Upright);
+        double braceSize = size * total / Math.Max(unit.Ascent + unit.Descent, 1e-9);
+        GlyphExtent brace = _measurer.Measure("{", braceSize, GlyphStyle.Upright);
+        var result = new Box(0, 0, 0);
+        result.Glyphs.Add(new PlacedGlyph("{", 0, top + brace.Ascent, braceSize, GlyphStyle.Upright, brace, system.BraceStrokes));
+        double x = brace.Width + (0.15 * size);
+        double[] before = [.. system.Lines.Select(l => WidthBeforeRelation(l, size) ?? 0)];
+        double column = before.Max();
+        double y = top;
+        for (int i = 0; i < lines.Count; i++)
+        {
+            double shift = WidthBeforeRelation(system.Lines[i], size) is null ? 0 : column - before[i];
+            result.Append(lines[i], x + shift, y + lines[i].Ascent);
+            y += lines[i].Ascent + lines[i].Descent + gap;
+        }
+
+        result.Append(new Box(brace.Width, -top, top + total), 0, 0);
+        return result;
+    }
+
+    /// <summary>Largura do que vem antes da primeira relação da linha, ou nulo se ela não tem relação.</summary>
+    private double? WidthBeforeRelation(MathNode line, double size)
+    {
+        ImmutableArray<MathNode> children = line is RowNode row ? row.Children : [line];
+        int index = children.IndexOf(children.FirstOrDefault(c => c is SymbolNode { Role: SymbolRole.Relation })!);
+        return index < 0 ? null : LayoutRow(new RowNode(children[..index]), size).Width;
+    }
+
     private sealed class Box(double width, double ascent, double descent)
     {
         public double Width { get; set; } = width;

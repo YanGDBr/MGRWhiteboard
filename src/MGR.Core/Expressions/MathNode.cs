@@ -48,6 +48,12 @@ public sealed record ScriptNode(MathNode Base, MathNode? Superscript, MathNode? 
 }
 
 /// <summary>Fração empilhada, com os traços da barra desenhada.</summary>
+/// <summary>Sistema de equações: as linhas, uma embaixo da outra, com a chave à esquerda.</summary>
+public sealed record SystemNode(ImmutableArray<MathNode> Lines, ImmutableArray<StrokeId> BraceStrokes) : MathNode
+{
+    public override IEnumerable<StrokeId> SourceStrokes() => BraceStrokes.Concat(Lines.SelectMany(l => l.SourceStrokes()));
+}
+
 public sealed record FractionNode(MathNode Numerator, MathNode Denominator, ImmutableArray<StrokeId> BarStrokes) : MathNode
 {
     public override IEnumerable<StrokeId> SourceStrokes() =>

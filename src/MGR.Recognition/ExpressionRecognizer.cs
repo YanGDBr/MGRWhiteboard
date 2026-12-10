@@ -64,12 +64,16 @@ public sealed class ExpressionRecognizer
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         IReadOnlyList<SymbolHypothesis> symbols = _grouper.Group(snapshot.Strokes, snapshot.Decisions);
+        double size = TypicalSize(symbols);
         ImmutableArray<RecognizedExpression> expressions =
         [
             .. Cluster(symbols, snapshot.Barriers).Select(cluster =>
             {
-                MathNode root = LayoutParser.Parse(cluster);
-                bool confident = cluster.All(s => s.IsConfident(Options));
+                // Sistema: a chave conta como certa quando a forma (alta, à esquerda das linhas) confirma.
+                (MathNode root, SymbolHypothesis? brace) = TrySystem(cluster, size) is { } system
+                    ? ((MathNode)system.Node, system.Brace)
+                    : (LayoutParser.Parse(cluster), null);
+                bool confident = cluster.All(s => ReferenceEquals(s, brace) || s.IsConfident(Options));
                 Bounds bounds = cluster.Aggregate(Bounds.Empty, (b, s) => b.Union(s.Bounds));
                 return new RecognizedExpression(
                     confident ? ExpressionStatus.Confident : ExpressionStatus.Uncertain, root, [.. cluster], bounds);
@@ -77,6 +81,53 @@ public sealed class ExpressionRecognizer
         ];
 
         return new RegionRecognition(snapshot, expressions);
+    }
+
+    private static double TypicalSize(IReadOnlyList<SymbolHypothesis> symbols)
+    {
+        if (symbols.Count == 0)
+        {
+            return 0;
+        }
+
+        double[] sizes = [.. symbols.Select(s => Math.Max(s.Bounds.Width, s.Bounds.Height)).Order()];
+        return sizes[sizes.Length / 2];
+    }
+
+    /// <summary>
+    /// Sistema de equações: o símbolo mais à esquerda é uma chave (alta e estreita, lida como "{", "(", "[" ou
+    /// "<": a ponta do meio da chave faz o modelo ver um "<" grande, que nunca abre duas linhas),
+    /// tudo o mais está à direita dela e forma duas ou mais linhas que ela cobre na vertical. Cada linha é
+    /// lida como uma expressão comum.
+    /// </summary>
+    private (SystemNode Node, SymbolHypothesis Brace)? TrySystem(List<SymbolHypothesis> cluster, double size)
+    {
+        if (Options.LineGap <= 0 || cluster.Count < 3 || size <= 0)
+        {
+            return null;
+        }
+
+        SymbolHypothesis brace = cluster.MinBy(s => s.Bounds.Left)!;
+        Bounds b = brace.Bounds;
+        bool shaped = b.Height >= 1.6 * size && b.Width <= 0.6 * b.Height;
+        bool reads = brace.Candidates.Take(3).Any(c => c.ShapeClass is @"\{" or "{" or "(" or "[" or "<");
+        List<SymbolHypothesis> rest = [.. cluster.Where(s => !ReferenceEquals(s, brace))];
+        if (!shaped || !reads || rest.Any(s => s.Bounds.CenterX < b.Right))
+        {
+            return null;
+        }
+
+        List<List<SymbolHypothesis>> lines = [.. SplitLines(rest, size).OrderBy(l => l.Min(s => s.Bounds.Top))];
+        if (lines.Count < 2)
+        {
+            return null;
+        }
+
+        double top = lines[0].Min(s => s.Bounds.Top), bottom = lines[^1].Max(s => s.Bounds.Bottom);
+        double covered = Math.Max(0, Math.Min(b.Bottom, bottom) - Math.Max(b.Top, top)) / Math.Max(bottom - top, 1e-9);
+        return covered < 0.6
+            ? null
+            : (new SystemNode([.. lines.Select(LayoutParser.Parse)], brace.StrokeIds), brace);
     }
 
     /// <summary>Uma linha de tabela passa entre os dois símbolos (cruza o segmento entre os centros).</summary>

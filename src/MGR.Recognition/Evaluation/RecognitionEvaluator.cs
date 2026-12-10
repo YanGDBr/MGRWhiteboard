@@ -134,6 +134,7 @@ public static class RecognitionEvaluator
         ScriptNode script => Leaves(script.Base)
             .Concat(script.Superscript is null ? [] : Leaves(script.Superscript))
             .Concat(script.Subscript is null ? [] : Leaves(script.Subscript)),
+        SystemNode system => system.Lines.SelectMany(Leaves),
         // A barra conta como "−", como o gravador a anota.
         FractionNode fraction => Leaves(fraction.Numerator)
             .Append(new SymbolNode("−", SymbolRole.Operator, fraction.BarStrokes))

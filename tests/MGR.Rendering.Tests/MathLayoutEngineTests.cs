@@ -94,6 +94,36 @@ public sealed class MathLayoutEngineTests
     private static SymbolNode Symbol(string value, SymbolRole role, StrokeId? stroke = null) =>
         new(value, role, [stroke ?? StrokeId.New()]);
 
+    [Fact]
+    public void SystemStacksTheLinesBesideATallBrace()
+    {
+        var system = new SystemNode(
+        [
+            new RowNode([Symbol("x", SymbolRole.Identifier), Symbol("=", SymbolRole.Relation), Symbol("1", SymbolRole.Digit)]),
+            new RowNode([Symbol("y", SymbolRole.Identifier), Symbol("=", SymbolRole.Relation), Symbol("2", SymbolRole.Digit)]),
+        ], []);
+
+        MathLayout layout = _engine.Layout(system, 20);
+
+        PlacedGlyph brace = layout.Glyphs[0];
+        Assert.Equal("{", brace.Text);
+        PlacedGlyph x = layout.Glyphs.Single(g => g.Text == "x"), y = layout.Glyphs.Single(g => g.Text == "y");
+        Assert.True(y.BaselineY > x.BaselineY + 20, "a segunda linha fica embaixo da primeira");
+        Assert.Equal(x.X, y.X, 6);
+        Assert.True(x.X > brace.X + brace.Metrics.Width - 1e-9, "as linhas ficam à direita da chave");
+        Assert.True(brace.Top <= x.Top + 1e-6 && brace.Bottom >= y.Bottom - 1e-6, "a chave cobre as duas linhas");
+
+        // Primeira parte mais longa em cima: os "=" ficam na mesma coluna.
+        var aligned = new SystemNode(
+        [
+            new RowNode([Symbol("x", SymbolRole.Identifier), Symbol("+", SymbolRole.Operator), Symbol("y", SymbolRole.Identifier), Symbol("=", SymbolRole.Relation), Symbol("1", SymbolRole.Digit)]),
+            new RowNode([Symbol("y", SymbolRole.Identifier), Symbol("=", SymbolRole.Relation), Symbol("2", SymbolRole.Digit)]),
+        ], []);
+        PlacedGlyph[] equals = [.. _engine.Layout(aligned, 20).Glyphs.Where(g => g.Text == "=")];
+        Assert.Equal(2, equals.Length);
+        Assert.Equal(equals[0].X, equals[1].X, 6);
+    }
+
     private sealed class FixedMeasurer : IGlyphMeasurer
     {
         public GlyphExtent Measure(string text, double fontSize, GlyphStyle style) =>

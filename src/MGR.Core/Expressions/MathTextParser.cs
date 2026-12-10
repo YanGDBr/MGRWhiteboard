@@ -27,6 +27,15 @@ public static class MathTextParser
             throw Error(MaxLength, "Fórmula longa demais");
         }
 
+        // Sistema digitado: \begin{cases} linha \\ linha \end{cases}.
+        string trimmed = text.Trim();
+        const string Begin = @"\begin{cases}", End = @"\end{cases}";
+        if (trimmed.StartsWith(Begin, StringComparison.Ordinal) && trimmed.EndsWith(End, StringComparison.Ordinal))
+        {
+            string inner = trimmed[Begin.Length..^End.Length];
+            return new SystemNode([.. inner.Split(@"\\").Select(line => new Parser(line).Read())], []);
+        }
+
         return new Parser(text).Read();
     }
 
