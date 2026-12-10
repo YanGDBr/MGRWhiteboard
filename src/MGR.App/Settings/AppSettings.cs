@@ -100,6 +100,9 @@ public sealed record AppSettings
 
     public uint PenColor { get; init; } = StrokeStyle.Default.ColorArgb;
 
+    /// <summary>Últimas cores personalizadas usadas, a mais recente primeiro.</summary>
+    public ImmutableArray<uint> RecentColors { get; init; } = ImmutableArray<uint>.Empty;
+
     public double PenWidth { get; init; } = StrokeStyle.Default.Width;
 
     /// <summary>Limites do reconhecimento para o modo de conversão escolhido.</summary>
@@ -127,6 +130,9 @@ public sealed record AppSettings
         ShapeFill = Enum.IsDefined(ShapeFill) ? ShapeFill : Default.ShapeFill,
         EraserSize = double.IsFinite(EraserSize) && EraserSize is >= 2 and <= 60 ? EraserSize : Default.EraserSize,
         ToolKeys = ToolShortcuts.Sanitize(ToolKeys),
+
+        // Vazio vira sempre a mesma instância, para duas preferências iguais serem iguais.
+        RecentColors = RecentColors.IsDefaultOrEmpty ? ImmutableArray<uint>.Empty : [.. RecentColors.Take(8).Select(c => c | 0xFF000000)],
         HighlighterWidth = double.IsFinite(HighlighterWidth) && HighlighterWidth is >= 4 and <= 60 ? HighlighterWidth : Default.HighlighterWidth,
     };
 }

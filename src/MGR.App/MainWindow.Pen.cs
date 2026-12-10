@@ -68,6 +68,8 @@ public partial class MainWindow
             _colorSwatches.Add((swatch, dot, argb));
         }
 
+        SetUpMoreColors();
+
         foreach ((string key, double width) in HighlighterDefaults.Widths)
         {
             double diameter = 4 + (width * 0.6);
@@ -290,6 +292,11 @@ public partial class MainWindow
             button.IsVisible = _highlighterColorSwatches.Any(s => s.Button == button) == highlighter;
         }
 
+        if (_moreColorsButton is not null)
+        {
+            _moreColorsButton.IsVisible = !highlighter;
+        }
+
         foreach ((Button button, _, _) in _widthSwatches.Concat(_highlighterWidthSwatches))
         {
             button.IsVisible = _highlighterWidthSwatches.Any(s => s.Button == button) == highlighter;
@@ -304,6 +311,8 @@ public partial class MainWindow
             dot.Fill = SwatchBrush(argb);
             button.Classes.Set("selected", argb == pen.ColorArgb);
         }
+
+        UpdateMoreColorsSwatch(pen.ColorArgb);
 
         // As espessuras aparecem na cor escolhida.
         foreach ((Button button, Shape dot, double width) in _widthSwatches)
