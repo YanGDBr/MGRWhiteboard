@@ -1,0 +1,131 @@
+using Avalonia;
+
+using MGR.Core.Documents;
+using MGR.Core.Expressions;
+using MGR.Core.Geometry;
+using MGR.Core.Ink;
+using MGR.Core.Items;
+
+namespace MGR.App.Board;
+
+/// <summary>
+/// Clicar para selecionar (laço): o clique pega o que está por cima no ponto (expressão convertida,
+/// traço ou item, na ordem inversa do desenho), sem precisar cercar com o laço.
+/// </summary>
+public sealed partial class BoardCanvas
+{
+    /// <summary>Folga do clique, em pixels da tela.</summary>
+    private const double PickTolerance = 6;
+
+    /// <summary>O que está sob o ponto: os traços (de um traço solto ou de uma expressão inteira) ou um item.</summary>
+    private (IReadOnlyCollection<StrokeId> Strokes, ItemId? Item)? PickAt(BoardDocument document, Point board)
+    {
+        double tolerance = PickTolerance / _viewport.Scale;
+
+        // Expressões e traços são desenhados por cima dos itens, então vêm primeiro.
+        foreach (ConvertedExpression expression in document.Expressions.Reverse())
+        {
+            if (DrawnBounds(expression).Inflate(tolerance).Contains(board.X, board.Y))
+            {
+                return (expression.Strokes, null);
+            }
+        }
+
+        var probe = new Bounds(board.X - tolerance, board.Y - tolerance, board.X + tolerance, board.Y + tolerance);
+        Stroke? nearest = null;
+        double nearestDistance = double.MaxValue;
+        foreach (Stroke stroke in document.StrokesIntersecting(probe.Inflate(20)))
+        {
+            if (document.ExpressionFor(stroke.Id) is not null)
+            {
+                continue;
+            }
+
+            double distance = DistanceToStroke(stroke, board) - (stroke.Style.Width / 2);
+            if (distance <= tolerance && distance < nearestDistance)
+            {
+                nearest = stroke;
+                nearestDistance = distance;
+            }
+        }
+
+        if (nearest is not null)
+        {
+            return ([nearest.Id], null);
+        }
+
+        for (int i = document.Items.Count - 1; i >= 0; i--)
+        {
+            if (document.Items[i].Bounds.Inflate(tolerance).Contains(board.X, board.Y))
+            {
+                return ([], document.Items[i].Id);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Clique do laço sobre algo: sem Shift, seleciona só aquilo; com Shift, põe ou tira da seleção.
+    /// Devolve falso se não havia nada no ponto.
+    /// </summary>
+    private bool SelectAt(BoardDocument document, Point board, bool additive)
+    {
+        if (PickAt(document, board) is not { } picked)
+        {
+            return false;
+        }
+
+        if (!additive)
+        {
+            _selection.Clear();
+            _selectedItems.Clear();
+        }
+
+        bool alreadySelected = picked.Item is ItemId item
+            ? _selectedItems.Contains(item)
+            : picked.Strokes.All(_selection.Contains);
+        if (additive && alreadySelected)
+        {
+            _selection.ExceptWith(picked.Strokes);
+            if (picked.Item is ItemId removed)
+            {
+                _selectedItems.Remove(removed);
+            }
+        }
+        else
+        {
+            _selection.UnionWith(picked.Strokes);
+            if (picked.Item is ItemId added)
+            {
+                _selectedItems.Add(added);
+            }
+        }
+
+        SelectionChanged?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    private static double DistanceToStroke(Stroke stroke, Point point)
+    {
+        if (stroke.Points.Length == 1)
+        {
+            return Math.Sqrt(Square(stroke.Points[0].X - point.X) + Square(stroke.Points[0].Y - point.Y));
+        }
+
+        double best = double.MaxValue;
+        for (int i = 1; i < stroke.Points.Length; i++)
+        {
+            InkPoint a = stroke.Points[i - 1];
+            InkPoint b = stroke.Points[i];
+            double dx = b.X - a.X, dy = b.Y - a.Y;
+            double length = (dx * dx) + (dy * dy);
+            double t = length <= 1e-12 ? 0 : Math.Clamp((((point.X - a.X) * dx) + ((point.Y - a.Y) * dy)) / length, 0, 1);
+            best = Math.Min(best, Math.Sqrt(Square(a.X + (t * dx) - point.X) + Square(a.Y + (t * dy) - point.Y)));
+        }
+
+        return best;
+    }
+
+    private static double Square(double value) => value * value;
+}

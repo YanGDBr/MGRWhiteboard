@@ -381,6 +381,7 @@ public sealed partial class BoardCanvas : Control
         if (Tool == BoardTool.Lasso)
         {
             Bounds selected = SelectionBounds();
+            bool additive = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
             if (HasSelection && ResizeHandle(selected).Contains(board.X, board.Y))
             {
                 _resizing = true;
@@ -388,16 +389,32 @@ public sealed partial class BoardCanvas : Control
                 _dragStart = board;
                 _resizeScale = 1;
             }
-            else if (HasSelection && selected.Inflate(6 / _viewport.Scale).Contains(board.X, board.Y))
+            else if (!additive && HasSelection && selected.Inflate(6 / _viewport.Scale).Contains(board.X, board.Y))
             {
                 _dragging = true;
                 _dragStart = board;
                 _dragOffset = default;
             }
+            else if (!additive && Document is { } pickDocument && SelectAt(pickDocument, board, additive: false))
+            {
+                // Clicou num objeto: ele fica selecionado e já pode ser arrastado no mesmo gesto.
+                _dragging = true;
+                _dragStart = board;
+                _dragOffset = default;
+            }
+            else if (additive && Document is { } addDocument && SelectAt(addDocument, board, additive: true))
+            {
+                // Shift + clique põe ou tira o objeto da seleção.
+            }
             else
             {
-                _selection.Clear();
-                _selectedItems.Clear();
+                // Laço (com Shift, soma ao que já estava selecionado).
+                if (!additive)
+                {
+                    _selection.Clear();
+                    _selectedItems.Clear();
+                }
+
                 _lasso.Clear();
                 _lasso.Add(board);
                 _lassoing = true;
@@ -753,10 +770,12 @@ public sealed partial class BoardCanvas : Control
         return area;
     }
 
-    /// <summary>Seleciona traços com a maior parte dos pontos dentro do laço; expressões entram inteiras.</summary>
+    /// <summary>
+    /// Seleciona traços com a maior parte dos pontos dentro do laço; expressões entram inteiras. Soma ao
+    /// que já estava selecionado (sem Shift, a seleção foi limpa ao começar o laço).
+    /// </summary>
     private void SelectInsideLasso(BoardDocument document)
     {
-        _selection.Clear();
         if (_lasso.Count < 3)
         {
             return;
