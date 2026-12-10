@@ -441,6 +441,33 @@ public sealed partial class BoardCanvas : Control
     }
 
     /// <summary>
+    /// Shift segurado enquanto desenha: o traço vira uma reta do ponto inicial até o mouse, presa a
+    /// ângulos de 15° (horizontal, vertical, 45°...). Soltar o Shift continua à mão a partir do fim da reta.
+    /// </summary>
+    private void DrawStraight(Point to, long timestamp)
+    {
+        InkPoint start = _currentPoints[0];
+        double dx = to.X - start.X, dy = to.Y - start.Y;
+        double length = Math.Sqrt((dx * dx) + (dy * dy));
+        double step = Math.PI / 12;
+        double angle = Math.Round(Math.Atan2(dy, dx) / step) * step;
+        double along = length * Math.Cos(Math.Atan2(dy, dx) - angle);
+        int count = Math.Max(1, (int)Math.Ceiling(along / (2 / _viewport.Scale)));
+        long time = Math.Max(start.TimestampMs + 1, timestamp);
+        _currentPoints.RemoveRange(1, _currentPoints.Count - 1);
+        for (int i = 1; i <= count; i++)
+        {
+            double t = (double)i / count;
+            _currentPoints.Add(new InkPoint(
+                start.X + (along * t * Math.Cos(angle)),
+                start.Y + (along * t * Math.Sin(angle)),
+                start.TimestampMs + (long)((time - start.TimestampMs) * t)));
+        }
+
+        InvalidateVisual();
+    }
+
+    /// <summary>
     /// Acrescenta ao traço os pontos intermediários que o sistema juntou neste evento: com o mouse
     /// rápido, um evento pode trazer vários pontos, e só o último deixaria o traço anguloso. Os
     /// horários são distribuídos entre o ponto anterior e o deste evento.
@@ -524,7 +551,14 @@ public sealed partial class BoardCanvas : Control
 
         if (_drawing)
         {
-            AddDrawnPoints(e);
+            if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+            {
+                DrawStraight(_viewport.ToBoard(e.GetPosition(this)), (long)e.Timestamp);
+            }
+            else
+            {
+                AddDrawnPoints(e);
+            }
         }
         else if (Tool == BoardTool.Eraser && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
         {

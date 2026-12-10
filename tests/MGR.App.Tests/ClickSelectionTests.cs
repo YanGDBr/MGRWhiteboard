@@ -72,3 +72,42 @@ public sealed class ClickSelectionTests
         board.Window.MouseUp(origin + at, MouseButton.Left, RawInputModifiers.Shift);
     }
 }
+
+/// <summary>Shift enquanto desenha: reta presa a 15°.</summary>
+public sealed class StraightLineTests
+{
+    [Theory]
+    [InlineData(300, 112, 0)]
+    [InlineData(250, 260, 45)]
+    [InlineData(104, 300, 90)]
+    public Task ShiftDrawsAStraightLineSnappedTo15Degrees(double endX, double endY, double expectedDegrees) =>
+        BoardDriver.RunAsync(board =>
+        {
+            board.Key(Key.P);
+            Point origin = board.Window.Board.TranslatePoint(new Point(0, 0), board.Window) ?? default;
+            Point start = new(100, 100);
+            board.Window.MouseDown(origin + start, MouseButton.Left, RawInputModifiers.Shift);
+            for (int i = 1; i <= 20; i++)
+            {
+                // Caminho torto de propósito: só o ponto final conta.
+                Point at = start + ((new Point(endX, endY) - start) * (i / 20.0)) + new Vector(0, 15 * Math.Sin(i));
+                board.Window.MouseMove(origin + at, RawInputModifiers.LeftMouseButton | RawInputModifiers.Shift);
+            }
+
+            board.Window.MouseMove(origin + new Point(endX, endY), RawInputModifiers.LeftMouseButton | RawInputModifiers.Shift);
+            board.Window.MouseUp(origin + new Point(endX, endY), MouseButton.Left, RawInputModifiers.Shift);
+
+            Stroke stroke = Assert.Single(board.Window.History.Document.Strokes);
+            InkPoint first = stroke.Points[0], last = stroke.Points[^1];
+            double degrees = Math.Atan2(last.Y - first.Y, last.X - first.X) * 180 / Math.PI;
+            Assert.Equal(expectedDegrees, degrees, 1);
+            foreach (InkPoint point in stroke.Points)
+            {
+                // Todos os pontos sobre a reta.
+                double cross = ((last.X - first.X) * (point.Y - first.Y)) - ((last.Y - first.Y) * (point.X - first.X));
+                Assert.True(Math.Abs(cross) / Math.Max(1, Math.Sqrt(Math.Pow(last.X - first.X, 2) + Math.Pow(last.Y - first.Y, 2))) < 0.5);
+            }
+
+            return Task.CompletedTask;
+        });
+}

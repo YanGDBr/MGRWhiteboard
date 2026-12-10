@@ -2,7 +2,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime">
   <!-- Textos da interface em português do Brasil. Nenhum texto visível fica no código. -->
-  <sys:String x:Key="Tool.FreePen">Caneta livre</sys:String>
+  <sys:String x:Key="Tool.FreePen">Caneta livre (Shift: reta)</sys:String>
   <sys:String x:Key="Tool.FormulaPen">Caneta de fórmula</sys:String>
   <sys:String x:Key="Tool.Eraser">Borracha</sys:String>
   <sys:String x:Key="Eraser.Stroke">Traço inteiro</sys:String>
@@ -138,6 +138,10 @@
   <sys:String x:Key="Gesture.Pan.Keys">Roda (Shift: para o lado) · Espaço + arrastar · botão do meio · setas</sys:String>
   <sys:String x:Key="Gesture.Zoom">Zoom no ponto do mouse</sys:String>
   <sys:String x:Key="Gesture.Zoom.Keys">Ctrl + roda do mouse</sys:String>
+  <sys:String x:Key="Gesture.Straight">Reta perfeita (presa a 15°)</sys:String>
+  <sys:String x:Key="Gesture.Straight.Keys">Shift enquanto desenha</sys:String>
+  <sys:String x:Key="Gesture.ClickSelect">Selecionar um objeto (Shift: somar)</sys:String>
+  <sys:String x:Key="Gesture.ClickSelect.Keys">Clique com o laço</sys:String>
   <sys:String x:Key="Gesture.Correct">Corrigir um símbolo convertido</sys:String>
   <sys:String x:Key="Gesture.Correct.Keys">Clique direito</sys:String>
   <sys:String x:Key="Action.Menu">Arquivo</sys:String>
