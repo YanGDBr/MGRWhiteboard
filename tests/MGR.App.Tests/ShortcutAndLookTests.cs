@@ -22,21 +22,21 @@ public sealed class ShortcutAndLookTests
             Assert.Equal("G", preferences.ShortcutButton(BoardTool.Shapes).Content);
 
             Click(preferences.ShortcutButton(BoardTool.Shapes));
-            Press(preferences, Key.Q);
+            Press(preferences, Key.J);
 
-            Assert.Equal(Key.Q, board.Window.Settings.ToolKeys[BoardTool.Shapes]);
-            Assert.Equal("Q", preferences.ShortcutButton(BoardTool.Shapes).Content);
+            Assert.Equal(Key.J, board.Window.Settings.ToolKeys[BoardTool.Shapes]);
+            Assert.Equal("J", preferences.ShortcutButton(BoardTool.Shapes).Content);
             preferences.Close();
 
-            board.Key(Key.Q);
+            board.Key(Key.J);
             Assert.Equal(BoardTool.Shapes, board.Window.Board.Tool);
             board.Key(Key.F);
             board.Key(Key.G);
             Assert.Equal(BoardTool.FormulaPen, board.Window.Board.Tool);
 
             // A dica do botão e a paleta mostram a tecla nova.
-            Assert.EndsWith("(Q)", ToolTip.GetTip(board.Window.ShapesButton) as string, StringComparison.Ordinal);
-            Assert.Contains(board.Window.BuildCommands(), c => c.Title == "Formas" && c.Shortcut == "Q");
+            Assert.EndsWith("(J)", ToolTip.GetTip(board.Window.ShapesButton) as string, StringComparison.Ordinal);
+            Assert.Contains(board.Window.BuildCommands(), c => c.Title == "Formas" && c.Shortcut == "J");
             return Task.CompletedTask;
         });
 
@@ -158,6 +158,7 @@ public sealed class ShortcutAndLookTests
         window.KeyPress(key, modifiers, key switch
         {
             Key.Q => PhysicalKey.Q,
+            Key.J => PhysicalKey.J,
             Key.F => PhysicalKey.F,
             Key.V => PhysicalKey.V,
             Key.Back => PhysicalKey.Backspace,
