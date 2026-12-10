@@ -100,6 +100,9 @@
 
       <Border Classes="floating" HorizontalAlignment="Center">
         <StackPanel Orientation="Horizontal" Spacing="2">
+          <ToggleButton x:Name="HandButton" Classes="tool" ToolTip.Tip="{DynamicResource Tool.Hand}">
+            <Path Classes="icon" Data="{StaticResource Icon.Hand}" />
+          </ToggleButton>
           <ToggleButton x:Name="LassoButton" Classes="tool" ToolTip.Tip="{DynamicResource Tool.Lasso}">
             <Path Classes="icon" Data="{StaticResource Icon.Lasso}" />
           </ToggleButton>

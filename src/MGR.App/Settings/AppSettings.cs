@@ -49,6 +49,9 @@ public sealed record AppSettings
     /// <summary>Desenho de fundo da lousa.</summary>
     public BoardBackground Background { get; init; } = BoardBackground.Dots;
 
+    /// <summary>O que a roda do mouse faz: rolar a lousa (Ctrl + roda dá zoom) ou zoom.</summary>
+    public WheelAction WheelAction { get; init; } = WheelAction.Scroll;
+
     /// <summary>Ao abrir o app, reabrir a última lousa usada.</summary>
     public bool ReopenLastBoard { get; init; } = true;
 
@@ -99,6 +102,7 @@ public sealed record AppSettings
         LetterStyle = Enum.IsDefined(LetterStyle) ? LetterStyle : Default.LetterStyle,
         Transcription = Enum.IsDefined(Transcription) ? Transcription : Default.Transcription,
         Background = Enum.IsDefined(Background) ? Background : Default.Background,
+        WheelAction = Enum.IsDefined(WheelAction) ? WheelAction : Default.WheelAction,
         EraserMode = Enum.IsDefined(EraserMode) ? EraserMode : Default.EraserMode,
         SolidKind = Enum.IsDefined(SolidKind) ? SolidKind : Default.SolidKind,
         ShapePreset = Enum.IsDefined(ShapePreset) ? ShapePreset : Default.ShapePreset,

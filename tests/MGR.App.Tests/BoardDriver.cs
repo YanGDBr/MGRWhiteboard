@@ -128,6 +128,13 @@ internal sealed class BoardDriver
         return captured is null ? [] : Window.BuildSymbolMenu(captured);
     }
 
+    /// <summary>Gira a roda do mouse sobre um ponto da lousa (coordenadas da tela da lousa).</summary>
+    public void Wheel(Point boardScreenPoint, Vector delta, RawInputModifiers modifiers = RawInputModifiers.None)
+    {
+        Point origin = Window.Board.TranslatePoint(new Point(0, 0), Window) ?? throw new InvalidOperationException("Lousa fora da janela.");
+        Window.MouseWheel(origin + boardScreenPoint, delta, modifiers);
+    }
+
     public static void Choose(List<Avalonia.Controls.MenuItem> menu, string headerStart) =>
         menu.First(i => ((string)i.Header!).StartsWith(headerStart, StringComparison.Ordinal))
             .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.MenuItem.ClickEvent));
@@ -198,6 +205,10 @@ internal sealed class BoardDriver
         Avalonia.Input.Key.V => PhysicalKey.V,
         Avalonia.Input.Key.Escape => PhysicalKey.Escape,
         Avalonia.Input.Key.F1 => PhysicalKey.F1,
+        Avalonia.Input.Key.Left => PhysicalKey.ArrowLeft,
+        Avalonia.Input.Key.Right => PhysicalKey.ArrowRight,
+        Avalonia.Input.Key.Up => PhysicalKey.ArrowUp,
+        Avalonia.Input.Key.Down => PhysicalKey.ArrowDown,
         _ => PhysicalKey.None,
     };
 }

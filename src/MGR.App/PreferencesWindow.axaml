@@ -50,6 +50,11 @@
             <ComboBox x:Name="BackgroundBox" HorizontalAlignment="Stretch" />
           </StackPanel>
 
+          <StackPanel Spacing="6">
+            <TextBlock Text="{DynamicResource Prefs.Wheel}" />
+            <ComboBox x:Name="WheelBox" HorizontalAlignment="Stretch" />
+          </StackPanel>
+
           <CheckBox x:Name="ReopenCheck" Content="{DynamicResource Prefs.ReopenLast}" />
         </StackPanel>
       </Border>

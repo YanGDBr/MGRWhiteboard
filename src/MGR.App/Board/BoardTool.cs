@@ -3,6 +3,9 @@ namespace MGR.App.Board;
 /// <summary>Ferramenta ativa na lousa.</summary>
 public enum BoardTool
 {
+    /// <summary>Mão: arrastar move a lousa em qualquer direção (como segurar Espaço com outra ferramenta).</summary>
+    Hand,
+
     /// <summary>Caneta livre: desenha sem nunca converter.</summary>
     FreePen,
 

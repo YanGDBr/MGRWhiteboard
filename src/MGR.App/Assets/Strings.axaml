@@ -71,6 +71,12 @@
   <sys:String x:Key="Copy.Cut">Recortado. Ctrl+V cola onde está o mouse.</sys:String>
   <sys:String x:Key="Paste.Invalid">A imagem copiada não pôde ser lida.</sys:String>
   <sys:String x:Key="Tool.Shapes">Formas: escolha a forma no painel e arraste na lousa, ou use o desenho livre e o app reconhece a forma (G)</sys:String>
+  <sys:String x:Key="Tool.Hand">Mão: arraste para mover a lousa em qualquer direção (com qualquer ferramenta, segure Espaço)</sys:String>
+  <sys:String x:Key="Command.Hand">Mão (mover a lousa)</sys:String>
+  <sys:String x:Key="Command.Hand.Keys">Espaço (segurar)</sys:String>
+  <sys:String x:Key="Prefs.Wheel">Roda do mouse</sys:String>
+  <sys:String x:Key="Prefs.Wheel.Scroll">Rolar a lousa (Shift: para o lado; Ctrl + roda: zoom)</sys:String>
+  <sys:String x:Key="Prefs.Wheel.Zoom">Zoom</sys:String>
   <sys:String x:Key="Tool.Lasso">Laço: selecionar, mover (arrastar) e apagar (Delete) (L)</sys:String>
   <sys:String x:Key="Action.Undo">Desfazer (Ctrl+Z)</sys:String>
   <sys:String x:Key="Action.Redo">Refazer (Ctrl+Y)</sys:String>
@@ -79,7 +85,7 @@
   <sys:String x:Key="Recognition.Converted">Convertido: {0}</sys:String>
   <sys:String x:Key="Recognition.Uncertain">Em dúvida, mantido como manuscrito: {0} (clique direito para aceitar)</sys:String>
   <sys:String x:Key="Recognition.Failed">Falha no reconhecimento: {0}</sys:String>
-  <sys:String x:Key="Status.Ready">Escreva com a caneta de fórmula · Espaço + arrastar move a lousa · roda do mouse: zoom</sys:String>
+  <sys:String x:Key="Status.Ready">Escreva com a caneta de fórmula · a roda do mouse, a Mão ou Espaço + arrastar movem a lousa · Ctrl + roda: zoom</sys:String>
 
   <sys:String x:Key="Action.HandwritingProfile">Minha caligrafia</sys:String>
   <sys:String x:Key="Action.Preferences">Preferências (Ctrl+,)</sys:String>
@@ -129,9 +135,9 @@
   <sys:String x:Key="Command.Preferences">Preferências</sys:String>
   <sys:String x:Key="Command.Commands">Comandos e atalhos</sys:String>
   <sys:String x:Key="Gesture.Pan">Mover a lousa</sys:String>
-  <sys:String x:Key="Gesture.Pan.Keys">Espaço + arrastar · botão do meio</sys:String>
+  <sys:String x:Key="Gesture.Pan.Keys">Roda (Shift: para o lado) · Espaço + arrastar · botão do meio · setas</sys:String>
   <sys:String x:Key="Gesture.Zoom">Zoom no ponto do mouse</sys:String>
-  <sys:String x:Key="Gesture.Zoom.Keys">Roda do mouse</sys:String>
+  <sys:String x:Key="Gesture.Zoom.Keys">Ctrl + roda do mouse</sys:String>
   <sys:String x:Key="Gesture.Correct">Corrigir um símbolo convertido</sys:String>
   <sys:String x:Key="Gesture.Correct.Keys">Clique direito</sys:String>
   <sys:String x:Key="Action.Menu">Arquivo</sys:String>

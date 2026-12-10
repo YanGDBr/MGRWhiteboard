@@ -17,6 +17,16 @@ using MGR.Rendering.Handwriting;
 
 namespace MGR.App.Board;
 
+/// <summary>O que a roda do mouse faz na lousa.</summary>
+public enum WheelAction
+{
+    /// <summary>Rola a lousa (Ctrl + roda dá zoom), como no AFFiNE.</summary>
+    Scroll,
+
+    /// <summary>Dá zoom no ponto do mouse.</summary>
+    Zoom,
+}
+
 /// <summary>
 /// Superfície da lousa infinita: desenha traços e expressões convertidas e trata caneta,
 /// borracha, navegação (espaço + arrastar, botão do meio, roda do mouse) e atalhos.
@@ -65,7 +75,21 @@ public sealed partial class BoardCanvas : Control
         Cursor = new Cursor(StandardCursorType.Cross);
     }
 
-    public BoardTool Tool { get; set; } = BoardTool.FormulaPen;
+    public BoardTool Tool
+    {
+        get => _tool;
+        set
+        {
+            _tool = value;
+            UpdateCursor();
+        }
+    }
+
+    private BoardTool _tool = BoardTool.FormulaPen;
+
+    /// <summary>Mão aberta com a ferramenta Mão ou com Espaço segurado; senão, a cruz de desenhar.</summary>
+    private void UpdateCursor() =>
+        Cursor = new Cursor(_tool == BoardTool.Hand || _spaceHeld ? StandardCursorType.Hand : StandardCursorType.Cross);
 
     /// <summary>Liga a lousa a um documento; ao trocar de documento, desliga-se do anterior.</summary>
     public void Attach(CommandHistory history, RecognitionCoordinator recognition)
@@ -310,7 +334,7 @@ public sealed partial class BoardCanvas : Control
         PointerPointProperties properties = e.GetCurrentPoint(this).Properties;
         Point screen = e.GetPosition(this);
 
-        if (properties.IsMiddleButtonPressed || (_spaceHeld && properties.IsLeftButtonPressed))
+        if (properties.IsMiddleButtonPressed || ((_spaceHeld || Tool == BoardTool.Hand) && properties.IsLeftButtonPressed))
         {
             _panning = true;
             _lastPanPoint = screen;
@@ -580,13 +604,45 @@ public sealed partial class BoardCanvas : Control
         InvalidateVisual();
     }
 
+    /// <summary>Roda do mouse (e o touchpad): rola a lousa, ou dá zoom se a pessoa preferir.</summary>
+    public WheelAction WheelAction { get; set; } = WheelAction.Scroll;
+
+    /// <summary>Quanto a lousa anda, em pixels da tela, a cada dente da roda.</summary>
+    private const double WheelStep = 60;
+
+    /// <summary>
+    /// Rolar: a roda move a lousa na vertical; com Shift, na horizontal; o touchpad, nas duas direções.
+    /// Ctrl + roda (e a pinça do touchpad, que chega assim) dá zoom no ponto do mouse. Na opção Zoom, a
+    /// roda sozinha dá zoom, como antes.
+    /// </summary>
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
         base.OnPointerWheelChanged(e);
-        _viewport.ZoomAt(e.GetPosition(this), Math.Pow(1.12, e.Delta.Y));
-        AfterZoom();
+        if (WheelAction == WheelAction.Zoom || e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        {
+            _viewport.ZoomAt(e.GetPosition(this), Math.Pow(1.12, e.Delta.Y));
+            AfterZoom();
+        }
+        else
+        {
+            Vector delta = e.KeyModifiers.HasFlag(KeyModifiers.Shift) && e.Delta.X == 0
+                ? new Vector(e.Delta.Y, 0)
+                : new Vector(e.Delta.X, e.Delta.Y);
+            PanBy(delta * WheelStep);
+        }
+
         e.Handled = true;
     }
+
+    /// <summary>Move a lousa pelo deslocamento dado em pixels da tela (positivo: o conteúdo vai para a direita e para baixo).</summary>
+    public void PanBy(Vector screenDelta)
+    {
+        _viewport.PanByScreen(screenDelta);
+        InvalidateVisual();
+    }
+
+    /// <summary>Canto superior esquerdo da área visível, em coordenadas da lousa (para os testes).</summary>
+    internal Point ViewOrigin => _viewport.Origin;
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
@@ -612,7 +668,7 @@ public sealed partial class BoardCanvas : Control
         if (e.Key == Key.Space)
         {
             _spaceHeld = true;
-            Cursor = new Cursor(StandardCursorType.Hand);
+            UpdateCursor();
             e.Handled = true;
         }
     }
@@ -623,7 +679,7 @@ public sealed partial class BoardCanvas : Control
         if (e.Key == Key.Space)
         {
             _spaceHeld = false;
-            Cursor = new Cursor(StandardCursorType.Cross);
+            UpdateCursor();
             e.Handled = true;
         }
     }

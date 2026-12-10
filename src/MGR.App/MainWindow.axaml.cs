@@ -62,6 +62,7 @@ public partial class MainWindow : Window
         FormulaPenButton.Click += (_, _) => SelectTool(BoardTool.FormulaPen);
         EraserButton.Click += (_, _) => SelectTool(BoardTool.Eraser);
         LassoButton.Click += (_, _) => SelectTool(BoardTool.Lasso);
+        HandButton.Click += (_, _) => SelectTool(BoardTool.Hand);
         ShapesButton.Click += (_, _) => SelectTool(BoardTool.Shapes);
         HighlighterButton.Click += (_, _) => SelectTool(BoardTool.Highlighter);
         SolidsButton.Click += (_, _) => SelectTool(BoardTool.Solids);
@@ -192,6 +193,17 @@ public partial class MainWindow : Window
             case Key.D1 when shift:
                 Board.FitToContent();
                 break;
+            // Setas movem a lousa (com Shift, mais longe).
+            case Key.Left or Key.Right or Key.Up or Key.Down when !ctrl:
+                double step = shift ? 400 : 100;
+                Board.PanBy(e.Key switch
+                {
+                    Key.Left => new Vector(step, 0),
+                    Key.Right => new Vector(-step, 0),
+                    Key.Up => new Vector(0, step),
+                    _ => new Vector(0, -step),
+                });
+                break;
             default:
                 return;
         }
@@ -206,6 +218,7 @@ public partial class MainWindow : Window
         FormulaPenButton.IsChecked = tool == BoardTool.FormulaPen;
         EraserButton.IsChecked = tool == BoardTool.Eraser;
         LassoButton.IsChecked = tool == BoardTool.Lasso;
+        HandButton.IsChecked = tool == BoardTool.Hand;
         ShapesButton.IsChecked = tool == BoardTool.Shapes;
         HighlighterButton.IsChecked = tool == BoardTool.Highlighter;
         SolidsButton.IsChecked = tool == BoardTool.Solids;
@@ -493,6 +506,7 @@ public partial class MainWindow : Window
         };
         Board.UseTranscription(_settings.Transcription, new MGR.Rendering.LetterStyle(_settings.LetterStyle));
         Board.BackgroundPattern = _settings.Background;
+        Board.WheelAction = _settings.WheelAction;
         UpdateBackgroundMenu();
     }
 

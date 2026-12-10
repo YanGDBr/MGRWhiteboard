@@ -18,6 +18,8 @@ public partial class PreferencesWindow : Window
 {
     private static readonly ThemeMode[] Themes = [ThemeMode.System, ThemeMode.Light, ThemeMode.Dark];
     private static readonly TranscriptionStyle[] Transcriptions = [TranscriptionStyle.Handwriting, TranscriptionStyle.Typeset];
+    private static readonly WheelAction[] WheelActions = [WheelAction.Scroll, WheelAction.Zoom];
+
     internal static readonly BoardBackground[] Backgrounds =
         [BoardBackground.Dots, BoardBackground.Grid, BoardBackground.Lined, BoardBackground.Graph, BoardBackground.Plain];
     private static readonly GlyphStyle[] LetterStyles = [GlyphStyle.Italic, GlyphStyle.Upright, GlyphStyle.Script, GlyphStyle.Fraktur, GlyphStyle.SansSerif];
@@ -40,6 +42,7 @@ public partial class PreferencesWindow : Window
         ThemeBox.ItemsSource = Themes.Select(t => Text($"Prefs.Theme.{t}")).ToList();
         TranscriptionBox.ItemsSource = Transcriptions.Select(t => Text($"Prefs.Transcription.{t}")).ToList();
         BackgroundBox.ItemsSource = Backgrounds.Select(b => Text($"Background.{b}")).ToList();
+        WheelBox.ItemsSource = WheelActions.Select(w => Text($"Prefs.Wheel.{w}")).ToList();
         LetterStyleBox.ItemsSource = LetterStyles.Select(s => Text($"Prefs.LetterStyle.{s}")).ToList();
         ConversionBox.ItemsSource = Conversions.Select(c => Text($"Prefs.Conversion.{c}")).ToList();
         ShowSettings(settings);
@@ -47,6 +50,7 @@ public partial class PreferencesWindow : Window
         ThemeBox.SelectionChanged += (_, _) => Change(s => s with { Theme = Themes[Math.Max(0, ThemeBox.SelectedIndex)] });
         TranscriptionBox.SelectionChanged += (_, _) => Change(s => s with { Transcription = Transcriptions[Math.Max(0, TranscriptionBox.SelectedIndex)] });
         BackgroundBox.SelectionChanged += (_, _) => Change(s => s with { Background = Backgrounds[Math.Max(0, BackgroundBox.SelectedIndex)] });
+        WheelBox.SelectionChanged += (_, _) => Change(s => s with { WheelAction = WheelActions[Math.Max(0, WheelBox.SelectedIndex)] });
         ReopenCheck.IsCheckedChanged += (_, _) => Change(s => s with { ReopenLastBoard = ReopenCheck.IsChecked == true });
         LetterStyleBox.SelectionChanged += (_, _) => Change(s => s with { LetterStyle = LetterStyles[Math.Max(0, LetterStyleBox.SelectedIndex)] });
         ConversionBox.SelectionChanged += (_, _) => Change(s => s with { Conversion = Conversions[Math.Max(0, ConversionBox.SelectedIndex)] });
@@ -66,6 +70,7 @@ public partial class PreferencesWindow : Window
         ThemeBox.SelectedIndex = Array.IndexOf(Themes, settings.Theme);
         TranscriptionBox.SelectedIndex = Array.IndexOf(Transcriptions, settings.Transcription);
         BackgroundBox.SelectedIndex = Array.IndexOf(Backgrounds, settings.Background);
+        WheelBox.SelectedIndex = Array.IndexOf(WheelActions, settings.WheelAction);
         ReopenCheck.IsChecked = settings.ReopenLastBoard;
         LetterStyleBox.SelectedIndex = Array.IndexOf(LetterStyles, settings.LetterStyle);
         ConversionBox.SelectedIndex = Array.IndexOf(Conversions, settings.Conversion);

@@ -25,6 +25,7 @@ public partial class MainWindow
     {
         var commands = new List<AppCommand>
         {
+            new(Text("Command.Hand"), Text("Command.Hand.Keys"), () => SelectTool(BoardTool.Hand)),
             new(Text("Command.FormulaPen"), "F", () => SelectTool(BoardTool.FormulaPen)),
             new(Text("Command.FreePen"), "P", () => SelectTool(BoardTool.FreePen)),
             new(Text("Command.Highlighter"), "H", () => SelectTool(BoardTool.Highlighter)),
