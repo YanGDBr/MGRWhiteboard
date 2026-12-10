@@ -152,6 +152,10 @@
   <sys:String x:Key="Cover.Hint">Clique para mostrar</sys:String>
   <sys:String x:Key="Cover.Nothing">Selecione com o laço{0} a resposta que quer esconder.</sys:String>
   <sys:String x:Key="Cover.Created">Resposta escondida: refaça o exercício e clique no cartão para conferir.</sys:String>
+  <sys:String x:Key="Command.RotateRight">Girar 90° para a direita</sys:String>
+  <sys:String x:Key="Command.RotateLeft">Girar 90° para a esquerda</sys:String>
+  <sys:String x:Key="Gesture.Rotate">Girar a seleção (Shift: de 15 em 15 graus)</sys:String>
+  <sys:String x:Key="Gesture.Rotate.Keys">Arrastar a bolinha acima da seleção</sys:String>
   <sys:String x:Key="Command.BringToFront">Trazer para frente</sys:String>
   <sys:String x:Key="Command.SendToBack">Enviar para trás</sys:String>
   <sys:String x:Key="Order.Nothing">Selecione com o laço{0} as formas, textos ou imagens que quer pôr na frente ou atrás. A escrita fica sempre por cima.</sys:String>

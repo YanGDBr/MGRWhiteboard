@@ -110,6 +110,66 @@ public static class DocumentCommands
     }
 
     /// <summary>
+    /// Gira a seleção em volta do centro (ângulo em radianos, horário na tela). Traços soltos e formas giram;
+    /// textos, imagens, sólidos, cartões e expressões convertidas não têm giro: andam em volta do centro e
+    /// continuam de pé (a expressão inteira anda junto, e continua convertida).
+    /// </summary>
+    public static DocumentCommand RotateSelection(
+        BoardDocument document,
+        IEnumerable<StrokeId> strokeIds,
+        IEnumerable<ItemId> itemIds,
+        double centerX,
+        double centerY,
+        double angle,
+        string description = "Girar")
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(strokeIds);
+        ArgumentNullException.ThrowIfNull(itemIds);
+        var ids = strokeIds.Where(id => document.FindStroke(id) is not null).ToHashSet();
+        var items = itemIds.Select(document.FindItem).OfType<BoardItem>().DistinctBy(i => i.Id).ToList();
+        if ((ids.Count == 0 && items.Count == 0) || Math.Abs(angle) < 1e-9)
+        {
+            return new(description, []);
+        }
+
+        Transform2D Around(Bounds area)
+        {
+            (double x, double y) = Transform2D.Rotate(area.CenterX, area.CenterY, centerX, centerY, angle);
+            return Transform2D.Translation(x - area.CenterX, y - area.CenterY);
+        }
+
+        var operations = new List<DocumentOperation>();
+        var expressions = ids.Select(document.ExpressionFor).OfType<ConvertedExpression>().DistinctBy(e => e.Id).ToList();
+        foreach (ConvertedExpression expression in expressions)
+        {
+            Transform2D shift = Around(expression.InkBounds);
+            operations.Add(new RemoveExpressionOperation(expression));
+            foreach (StrokeId id in expression.Strokes.Where(ids.Contains))
+            {
+                Stroke before = document.RequireStroke(id);
+                operations.Add(new ReplaceStrokeOperation(before, before.Transform(shift)));
+            }
+
+            if (expression.Strokes.IsSubsetOf(ids))
+            {
+                operations.Add(new AddExpressionOperation(new ConvertedExpression(expression.Root, shift.Apply(expression.InkBounds))));
+            }
+        }
+
+        foreach (StrokeId id in ids.Where(id => document.ExpressionFor(id) is null))
+        {
+            Stroke before = document.RequireStroke(id);
+            operations.Add(new ReplaceStrokeOperation(before, before.Rotate(centerX, centerY, angle)));
+        }
+
+        operations.AddRange(items.Select(i => new ReplaceItemOperation(i, i is ShapeItem shape
+            ? shape.Rotate(centerX, centerY, angle)
+            : i.Transform(Around(i.Bounds)))));
+        return new(description, operations);
+    }
+
+    /// <summary>
     /// Cola uma cópia deslocada de (<paramref name="dx"/>, <paramref name="dy"/>), num único passo: traços,
     /// decisões e itens ganham identificadores novos, e as expressões convertidas continuam convertidas,
     /// apontando para os traços novos. Devolve também os novos identificadores, para selecionar a cópia.

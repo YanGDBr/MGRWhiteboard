@@ -218,6 +218,10 @@ public sealed class ShapeItem : BoardItem
 
     public ShapeItem Restyle(StrokeStyle style, FillStyle fill) => new(Id, Kind, Points, style, Version + 1, fill);
 
+    /// <summary>A forma girada em volta do centro (ângulo em radianos, horário na tela).</summary>
+    public ShapeItem Rotate(double centerX, double centerY, double angle) =>
+        new(Id, Kind, [.. Points.Select(p => Transform2D.Rotate(p.X, p.Y, centerX, centerY, angle))], Style, Version + 1, Fill);
+
     /// <summary>Caixa exata da elipse c + a·cos t + b·sin t.</summary>
     private static Bounds EllipseBounds(ImmutableArray<(double X, double Y)> points)
     {

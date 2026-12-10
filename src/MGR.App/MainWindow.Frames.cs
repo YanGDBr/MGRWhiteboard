@@ -55,6 +55,8 @@ public partial class MainWindow
         Item(Text("Command.Cut"), () => _ = CopyAsync(cut: true)),
         Item(Text("Command.Duplicate"), () => Duplicate()),
         Item(Text("Command.Cover"), () => CoverSelection()),
+        Item(Text("Command.RotateRight"), () => Board.RotateSelection(90)),
+        Item(Text("Command.RotateLeft"), () => Board.RotateSelection(-90)),
         Item(Text("Command.BringToFront"), () => ReorderSelection(toFront: true)),
         Item(Text("Command.SendToBack"), () => ReorderSelection(toFront: false)),
         Item(Text("Command.DeleteSelection"), DeleteSelection),

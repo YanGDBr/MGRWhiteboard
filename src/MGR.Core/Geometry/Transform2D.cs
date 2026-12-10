@@ -3,6 +3,14 @@ namespace MGR.Core.Geometry;
 /// <summary>Escala nos eixos seguida de deslocamento: p' = (p.x · sx + dx, p.y · sy + dy).</summary>
 public readonly record struct Transform2D(double ScaleX, double ScaleY, double OffsetX, double OffsetY)
 {
+    /// <summary>Gira (<paramref name="x"/>, <paramref name="y"/>) em volta do centro; ângulo em radianos, positivo no sentido horário da tela.</summary>
+    public static (double X, double Y) Rotate(double x, double y, double centerX, double centerY, double angle)
+    {
+        double cos = Math.Cos(angle), sin = Math.Sin(angle);
+        double dx = x - centerX, dy = y - centerY;
+        return (centerX + (dx * cos) - (dy * sin), centerY + (dx * sin) + (dy * cos));
+    }
+
     public static Transform2D Identity { get; } = new(1, 1, 0, 0);
 
     public bool IsIdentity => ScaleX == 1 && ScaleY == 1 && OffsetX == 0 && OffsetY == 0;

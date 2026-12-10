@@ -66,6 +66,12 @@ public partial class MainWindow
             case Key.B when ctrl:
                 FrameSelection(MGR.Rendering.Handwriting.FrameKind.Box);
                 return true;
+            case Key.R when ctrl && e.KeyModifiers.HasFlag(KeyModifiers.Shift):
+                Board.RotateSelection(-90);
+                return true;
+            case Key.R when ctrl:
+                Board.RotateSelection(90);
+                return true;
             case Key.H when ctrl:
                 CoverSelection();
                 return true;

@@ -62,3 +62,52 @@ public sealed class SnappingTests
     private static ShapeItem Rectangle(double left, double top, double right, double bottom) =>
         new(ItemId.New(), ShapeKind.Rectangle, [(left, top), (right, top), (right, bottom), (left, bottom)], StrokeStyle.Default);
 }
+
+/// <summary>Alça de girar e os giros de 90° do menu.</summary>
+public sealed class RotationUiTests(ITestOutputHelper output)
+{
+    [Fact]
+    public Task SelectionShowsTheRotateHandle() =>
+        BoardDriver.RunAsync(board =>
+        {
+            var shape = new ShapeItem(ItemId.New(), ShapeKind.Triangle, [(300, 330), (380, 230), (440, 330)], new StrokeStyle(0xFF2F6FDB, 2.5), fill: FillStyle.Light);
+            board.Window.History.Execute(DocumentCommands.AddItem(shape));
+            board.Key(Key.L);
+            board.ClickOnBoard(board.Window.Board.BoardToScreen(new Point(370, 300)));
+            board.Window.Board.RotateSelection(20);
+            output.WriteLine(board.Snapshot("rotate-handle.png"));
+            return Task.CompletedTask;
+        });
+
+    [Fact]
+    public Task DraggingTheHandleWithShiftTurnsInStepsOf15Degrees() =>
+        BoardDriver.RunAsync(board =>
+        {
+            var line = new ShapeItem(ItemId.New(), ShapeKind.Line, [(300, 300), (400, 300)], StrokeStyle.Default);
+            board.Window.History.Execute(DocumentCommands.AddItem(line));
+            board.Key(Key.L);
+            board.ClickOnBoard(board.Window.Board.BoardToScreen(new Point(350, 300)));
+
+            // A alça fica acima do centro (350, ~300); arrastar até a direita do centro é girar 90°.
+            Point origin = board.Window.Board.TranslatePoint(new Point(0, 0), board.Window) ?? default;
+            Bounds area = board.Window.Board.SelectionArea;
+            Point handle = new(area.CenterX, area.Top - 6 - 26);
+            board.Window.MouseDown(origin + handle, MouseButton.Left);
+            board.Window.MouseMove(origin + new Point(area.CenterX + 30, area.CenterY - 20), RawInputModifiers.LeftMouseButton);
+            board.Window.MouseMove(origin + new Point(area.CenterX + 80, area.CenterY + 3), RawInputModifiers.LeftMouseButton | RawInputModifiers.Shift);
+            board.Window.MouseUp(origin + new Point(area.CenterX + 80, area.CenterY + 3), MouseButton.Left, RawInputModifiers.Shift);
+
+            var turned = (ShapeItem)Assert.Single(board.Window.History.Document.Items);
+            Assert.Equal(350, turned.Points[0].X, 3);
+            Assert.Equal(250, turned.Points[0].Y, 3);
+            Assert.Equal(350, turned.Points[1].X, 3);
+            Assert.Equal(350, turned.Points[1].Y, 3);
+
+            // O menu gira 90° de volta.
+            BoardDriver.Choose(board.Window.BuildSelectionMenu(), "Girar 90° para a esquerda");
+            var back = (ShapeItem)Assert.Single(board.Window.History.Document.Items);
+            Assert.Equal(300, back.Points[0].X, 3);
+            Assert.Equal(300, back.Points[0].Y, 3);
+            return Task.CompletedTask;
+        });
+}

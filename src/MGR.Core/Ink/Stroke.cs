@@ -55,5 +55,13 @@ public sealed class Stroke
 
     public Stroke WithStyle(StrokeStyle style) => new(Id, Points, style, Kind, Version + 1);
 
+    /// <summary>O traço girado em volta do centro (ângulo em radianos, horário na tela).</summary>
+    public Stroke Rotate(double centerX, double centerY, double angle) =>
+        new(Id, [.. Points.Select(p =>
+        {
+            (double x, double y) = Transform2D.Rotate(p.X, p.Y, centerX, centerY, angle);
+            return p with { X = x, Y = y };
+        })], Style, Kind, Version + 1);
+
     public override string ToString() => $"Stroke {Id} v{Version} ({Points.Length} pts, {Kind})";
 }

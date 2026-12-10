@@ -391,7 +391,11 @@ public sealed partial class BoardCanvas : Control
         {
             Bounds selected = SelectionBounds();
             bool additive = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-            if (HasSelection && ResizeHandle(selected).Contains(board.X, board.Y))
+            if (HasSelection && RotateHandle(selected).Inflate(3 / _viewport.Scale).Contains(board.X, board.Y))
+            {
+                BeginRotation(selected, board);
+            }
+            else if (HasSelection && ResizeHandle(selected).Contains(board.X, board.Y))
             {
                 _resizing = true;
                 _resizeAnchor = new Point(selected.Left, selected.Top);
@@ -542,6 +546,12 @@ public sealed partial class BoardCanvas : Control
             return;
         }
 
+        if (_rotating)
+        {
+            UpdateRotation(board, e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+            return;
+        }
+
         if (_dragging)
         {
             _dragOffset = _history is { } dragHistory ? SnapDrag(dragHistory.Document, board - _dragStart, noSnap) : board - _dragStart;
@@ -640,6 +650,10 @@ public sealed partial class BoardCanvas : Control
             SelectInsideLasso(_history.Document);
             _lasso.Clear();
             SelectionChanged?.Invoke(this, EventArgs.Empty);
+        }
+        else if (_rotating)
+        {
+            FinishRotation();
         }
         else if (_dragging)
         {
@@ -901,6 +915,7 @@ public sealed partial class BoardCanvas : Control
                 context.DrawRectangle(null, pen, new Rect(b.Left, b.Top, b.Width, b.Height), 4, 4);
                 Bounds handle = ResizeHandle(selected);
                 context.DrawRectangle(AccentBrush, null, new Rect(handle.Left, handle.Top, handle.Width, handle.Height), 2, 2);
+                DrawRotateHandle(context, selected);
             }
         }
     }
@@ -912,7 +927,8 @@ public sealed partial class BoardCanvas : Control
 
     /// <summary>Prévia de mover ou redimensionar a seleção, antes de soltar o mouse.</summary>
     private Matrix PreviewMatrix =>
-        _resizing
+        _rotating ? RotationPreview
+        : _resizing
             ? Matrix.CreateTranslation(-_resizeAnchor.X, -_resizeAnchor.Y) * Matrix.CreateScale(_resizeScale, _resizeScale) * Matrix.CreateTranslation(_resizeAnchor.X, _resizeAnchor.Y)
             : Matrix.CreateTranslation(_dragOffset);
 
