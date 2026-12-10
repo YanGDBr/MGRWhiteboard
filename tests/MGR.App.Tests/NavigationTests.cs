@@ -15,7 +15,8 @@ public sealed class NavigationTests
         {
             board.Window.HandButton.RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
             Assert.Equal(BoardTool.Hand, board.Window.Board.Tool);
-            Assert.False(board.Window.PenPanel.IsVisible);
+            Assert.False(board.Window.StyleRow.IsVisible);
+            Assert.True(board.Window.NavVariants.IsVisible);
             Point before = board.Window.Board.ViewOrigin;
 
             // Arrastar para a esquerda e para cima leva a vista para a direita e para baixo da lousa.

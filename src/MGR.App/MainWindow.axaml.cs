@@ -61,6 +61,7 @@ public partial class MainWindow : Window
         SetUpPlaces();
         SetUpCircuits();
         SetUpChemistry();
+        SetUpToolGroups();
         SetUpFrames();
         ApplyAppearance();
         ReopenLastBoard();
@@ -238,6 +239,7 @@ public partial class MainWindow : Window
         ChemistryButton.IsChecked = tool == BoardTool.Chemistry;
         TextButton.IsChecked = tool == BoardTool.Text;
         TypedFormulaButton.IsChecked = tool == BoardTool.TypedFormula;
+        UpdateToolGroups(tool);
         UpdatePenPanel(tool);
         if (!CommitTextEditing())
         {
@@ -566,6 +568,8 @@ public partial class MainWindow : Window
         {
             ToolTip.SetTip(button, Text(resource) + KeyHint(tool));
         }
+
+        UpdateGroupToolTips();
     }
 
     /// <summary>Aviso que manda selecionar com o laço, citando a tecla atual dele.</summary>

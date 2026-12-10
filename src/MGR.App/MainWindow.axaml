@@ -88,11 +88,92 @@
       <!-- Painel da ferramenta: em cima, a forma ou o sólido; embaixo, preenchimento, espessura e cor. -->
       <Border x:Name="PenPanel" Classes="floating" HorizontalAlignment="Center" Padding="6,4">
         <StackPanel Spacing="4">
+          <!-- Variantes do grupo da ferramenta ativa (Mão, Canetas, Desenhar, Inserir), com nome. -->
+          <StackPanel x:Name="NavVariants" Orientation="Horizontal" Spacing="2" IsVisible="False" HorizontalAlignment="Center">
+            <ToggleButton x:Name="HandButton" Classes="tool variant">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Path Classes="icon" Data="{StaticResource Icon.Hand}" />
+                <TextBlock Classes="toolText" Text="{DynamicResource Variant.Hand}" />
+              </StackPanel>
+            </ToggleButton>
+            <ToggleButton x:Name="LaserButton" Classes="tool variant">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Path Classes="icon" Data="{StaticResource Icon.Laser}" />
+                <TextBlock Classes="toolText" Text="{DynamicResource Variant.Laser}" />
+              </StackPanel>
+            </ToggleButton>
+          </StackPanel>
+          <StackPanel x:Name="PenVariants" Orientation="Horizontal" Spacing="2" IsVisible="False" HorizontalAlignment="Center">
+            <ToggleButton x:Name="FormulaPenButton" Classes="tool variant">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Path Classes="icon" Data="{StaticResource Icon.PenFormula}" />
+                <TextBlock Classes="toolText" Text="{DynamicResource Variant.FormulaPen}" />
+              </StackPanel>
+            </ToggleButton>
+            <ToggleButton x:Name="FreePenButton" Classes="tool variant">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Path Classes="icon" Data="{StaticResource Icon.PenFree}" />
+                <TextBlock Classes="toolText" Text="{DynamicResource Variant.FreePen}" />
+              </StackPanel>
+            </ToggleButton>
+            <ToggleButton x:Name="HighlighterButton" Classes="tool variant">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Path Classes="icon" Data="{StaticResource Icon.Highlighter}" />
+                <TextBlock Classes="toolText" Text="{DynamicResource Variant.Highlighter}" />
+              </StackPanel>
+            </ToggleButton>
+          </StackPanel>
+          <StackPanel x:Name="DrawVariants" Orientation="Horizontal" Spacing="2" IsVisible="False" HorizontalAlignment="Center">
+            <ToggleButton x:Name="ShapesButton" Classes="tool variant">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Path Classes="icon" Data="{StaticResource Icon.Shapes}" />
+                <TextBlock Classes="toolText" Text="{DynamicResource Variant.Shapes}" />
+              </StackPanel>
+            </ToggleButton>
+            <ToggleButton x:Name="SolidsButton" Classes="tool variant">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Path Classes="icon" Data="{StaticResource Icon.Solids}" />
+                <TextBlock Classes="toolText" Text="{DynamicResource Variant.Solids}" />
+              </StackPanel>
+            </ToggleButton>
+            <ToggleButton x:Name="ChemistryButton" Classes="tool variant">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Path Classes="icon" Data="{StaticResource Icon.Chemistry}" />
+                <TextBlock Classes="toolText" Text="{DynamicResource Variant.Chemistry}" />
+              </StackPanel>
+            </ToggleButton>
+            <ToggleButton x:Name="CircuitButton" Classes="tool variant">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Path Classes="icon" Data="{StaticResource Icon.Circuit}" />
+                <TextBlock Classes="toolText" Text="{DynamicResource Variant.Circuit}" />
+              </StackPanel>
+            </ToggleButton>
+          </StackPanel>
+          <StackPanel x:Name="InsertVariants" Orientation="Horizontal" Spacing="2" IsVisible="False" HorizontalAlignment="Center">
+            <ToggleButton x:Name="TypedFormulaButton" Classes="tool variant">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Path Classes="icon" Data="{StaticResource Icon.TypedFormula}" />
+                <TextBlock Classes="toolText" Text="{DynamicResource Variant.TypedFormula}" />
+              </StackPanel>
+            </ToggleButton>
+            <ToggleButton x:Name="TextButton" Classes="tool variant">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Path Classes="icon" Data="{StaticResource Icon.Text}" />
+                <TextBlock Classes="toolText" Text="{DynamicResource Variant.Text}" />
+              </StackPanel>
+            </ToggleButton>
+            <Button x:Name="PasteImageButton" Classes="tool variant" ToolTip.Tip="{DynamicResource Action.PasteImage}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Path Classes="icon" Data="{StaticResource Icon.Image}" />
+                <TextBlock Classes="toolText" Text="{DynamicResource Variant.Image}" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
           <StackPanel x:Name="ShapeOptions" Orientation="Horizontal" Spacing="2" IsVisible="False" HorizontalAlignment="Center" />
           <StackPanel x:Name="SolidOptions" Orientation="Horizontal" Spacing="2" IsVisible="False" HorizontalAlignment="Center" />
           <StackPanel x:Name="CircuitOptions" Orientation="Horizontal" Spacing="2" IsVisible="False" HorizontalAlignment="Center" />
           <StackPanel x:Name="ChemistryOptions" Orientation="Horizontal" Spacing="2" IsVisible="False" HorizontalAlignment="Center" />
-          <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center">
+          <StackPanel x:Name="StyleRow" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center">
             <StackPanel x:Name="FillOptions" Orientation="Horizontal" Spacing="2" IsVisible="False" />
             <StackPanel x:Name="PenWidths" Orientation="Horizontal" Spacing="2" />
             <Border x:Name="PenSeparator" Classes="separator" />
@@ -104,50 +185,37 @@
 
       <Border Classes="floating" HorizontalAlignment="Center">
         <StackPanel Orientation="Horizontal" Spacing="2">
-          <ToggleButton x:Name="HandButton" Classes="tool">
-            <Path Classes="icon" Data="{StaticResource Icon.Hand}" />
-          </ToggleButton>
-          <ToggleButton x:Name="LaserButton" Classes="tool">
-            <Path Classes="icon" Data="{StaticResource Icon.Laser}" />
-          </ToggleButton>
           <ToggleButton x:Name="LassoButton" Classes="tool">
             <Path Classes="icon" Data="{StaticResource Icon.Lasso}" />
           </ToggleButton>
+          <ToggleButton x:Name="NavGroupButton" Classes="tool group">
+            <Panel>
+              <Path x:Name="NavGroupIcon" Classes="icon" Data="{StaticResource Icon.Hand}" />
+              <Path Classes="groupMark" Data="M 0 4 L 4 4 L 4 0 Z" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-4,-4" />
+            </Panel>
+          </ToggleButton>
           <Border Classes="separator" />
-          <ToggleButton x:Name="FormulaPenButton" Classes="tool">
-            <Path Classes="icon" Data="{StaticResource Icon.PenFormula}" />
-          </ToggleButton>
-          <ToggleButton x:Name="FreePenButton" Classes="tool">
-            <Path Classes="icon" Data="{StaticResource Icon.PenFree}" />
-          </ToggleButton>
-          <ToggleButton x:Name="HighlighterButton" Classes="tool">
-            <Path Classes="icon" Data="{StaticResource Icon.Highlighter}" />
-          </ToggleButton>
-          <ToggleButton x:Name="ShapesButton" Classes="tool">
-            <Path Classes="icon" Data="{StaticResource Icon.Shapes}" />
-          </ToggleButton>
-          <ToggleButton x:Name="ChemistryButton" Classes="tool">
-            <Path Classes="icon" Data="{StaticResource Icon.Chemistry}" />
-          </ToggleButton>
-          <ToggleButton x:Name="CircuitButton" Classes="tool">
-            <Path Classes="icon" Data="{StaticResource Icon.Circuit}" />
-          </ToggleButton>
-          <ToggleButton x:Name="SolidsButton" Classes="tool">
-            <Path Classes="icon" Data="{StaticResource Icon.Solids}" />
+          <ToggleButton x:Name="PenGroupButton" Classes="tool group">
+            <Panel>
+              <Path x:Name="PenGroupIcon" Classes="icon" Data="{StaticResource Icon.PenFormula}" />
+              <Path Classes="groupMark" Data="M 0 4 L 4 4 L 4 0 Z" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-4,-4" />
+            </Panel>
           </ToggleButton>
           <ToggleButton x:Name="EraserButton" Classes="tool">
             <Path Classes="icon" Data="{StaticResource Icon.Eraser}" />
           </ToggleButton>
-          <Border Classes="separator" />
-          <ToggleButton x:Name="TypedFormulaButton" Classes="tool">
-            <Path Classes="icon" Data="{StaticResource Icon.TypedFormula}" />
+          <ToggleButton x:Name="DrawGroupButton" Classes="tool group">
+            <Panel>
+              <Path x:Name="DrawGroupIcon" Classes="icon" Data="{StaticResource Icon.Shapes}" />
+              <Path Classes="groupMark" Data="M 0 4 L 4 4 L 4 0 Z" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-4,-4" />
+            </Panel>
           </ToggleButton>
-          <ToggleButton x:Name="TextButton" Classes="tool">
-            <Path Classes="icon" Data="{StaticResource Icon.Text}" />
+          <ToggleButton x:Name="InsertGroupButton" Classes="tool group">
+            <Panel>
+              <Path x:Name="InsertGroupIcon" Classes="icon" Data="{StaticResource Icon.TypedFormula}" />
+              <Path Classes="groupMark" Data="M 0 4 L 4 4 L 4 0 Z" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-4,-4" />
+            </Panel>
           </ToggleButton>
-          <Button x:Name="PasteImageButton" Classes="tool" ToolTip.Tip="{DynamicResource Action.PasteImage}">
-            <Path Classes="icon" Data="{StaticResource Icon.Image}" />
-          </Button>
           <Border Classes="separator" />
           <Button x:Name="UndoButton" Classes="tool" ToolTip.Tip="{DynamicResource Action.Undo}">
             <Path Classes="icon" Data="{StaticResource Icon.Undo}" />
