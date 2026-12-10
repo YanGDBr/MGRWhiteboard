@@ -222,7 +222,7 @@
   },
   {
    "latex": "\\Gamma",
-   "label": "\\Gamma"
+   "label": "Γ"
   },
   {
    "latex": "\\Im",
@@ -234,7 +234,7 @@
   },
   {
    "latex": "\\Lambda",
-   "label": "\\Lambda"
+   "label": "Λ"
   },
   {
    "latex": "\\Leftarrow",
@@ -258,11 +258,11 @@
   },
   {
    "latex": "\\Omega",
-   "label": "\\Omega"
+   "label": "Ω"
   },
   {
    "latex": "\\Phi",
-   "label": "\\Phi"
+   "label": "Φ"
   },
   {
    "latex": "\\Pi",
@@ -270,7 +270,7 @@
   },
   {
    "latex": "\\Psi",
-   "label": "\\Psi"
+   "label": "Ψ"
   },
   {
    "latex": "\\Re",
@@ -298,7 +298,7 @@
   },
   {
    "latex": "\\Xi",
-   "label": "\\Xi"
+   "label": "Ξ"
   },
   {
    "latex": "\\aa",
@@ -530,7 +530,7 @@
   },
   {
    "latex": "\\epsilon",
-   "label": "\\epsilon"
+   "label": "ε"
   },
   {
    "latex": "\\equiv",
@@ -538,7 +538,7 @@
   },
   {
    "latex": "\\eta",
-   "label": "\\eta"
+   "label": "η"
   },
   {
    "latex": "\\exists",
@@ -570,7 +570,7 @@
   },
   {
    "latex": "\\gamma",
-   "label": "\\gamma"
+   "label": "γ"
   },
   {
    "latex": "\\geq",
@@ -622,7 +622,7 @@
   },
   {
    "latex": "\\iota",
-   "label": "\\iota"
+   "label": "ι"
   },
   {
    "latex": "\\kappa",
@@ -978,7 +978,7 @@
   },
   {
    "latex": "\\nu",
-   "label": "\\nu"
+   "label": "ν"
   },
   {
    "latex": "\\nvDash",
@@ -1038,7 +1038,7 @@
   },
   {
    "latex": "\\phi",
-   "label": "\\phi"
+   "label": "φ"
   },
   {
    "latex": "\\pi",
@@ -1082,7 +1082,7 @@
   },
   {
    "latex": "\\psi",
-   "label": "\\psi"
+   "label": "ψ"
   },
   {
    "latex": "\\rangle",
@@ -1230,7 +1230,7 @@
   },
   {
    "latex": "\\tau",
-   "label": "\\tau"
+   "label": "τ"
   },
   {
    "latex": "\\therefore",
@@ -1294,7 +1294,7 @@
   },
   {
    "latex": "\\varepsilon",
-   "label": "\\varepsilon"
+   "label": "ε"
   },
   {
    "latex": "\\varkappa",
@@ -1310,7 +1310,7 @@
   },
   {
    "latex": "\\varphi",
-   "label": "\\varphi"
+   "label": "φ"
   },
   {
    "latex": "\\varpi",
@@ -1370,11 +1370,11 @@
   },
   {
    "latex": "\\xi",
-   "label": "\\xi"
+   "label": "ξ"
   },
   {
    "latex": "\\zeta",
-   "label": "\\zeta"
+   "label": "ζ"
   },
   {
    "latex": "\\{",

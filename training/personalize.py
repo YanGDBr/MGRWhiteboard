@@ -33,6 +33,7 @@ ROOT = Path(__file__).resolve().parent
 # Mesmo vocabulário e mesmas junções de NeuralShapeClassifier (C#): as medições valem para o app.
 VOCABULARY = set("0123456789") | set("abcdefghijkmnpqrstuvwxyz") | set("ABDEFGHJLMNQRTY") | {
     "α", "β", "δ", "Δ", "θ", "λ", "μ", "π", "ρ", "σ", "Σ", "ω",
+    # As gregas de RareSymbols (γ ε ζ η ι ν ξ τ φ ψ Γ Λ Ξ Φ Ψ Ω) só entram no app depois de ensinadas: ficam fora daqui.
     "+", "−", "=", "·", "±", "/", "<", ">", "≤", "≥", "≠", "∞",
     "→", "←", "⇀", "↽", "⇌", "⇒", "(", ")", "[", "]"}
 MERGES = {"×": "x", "X": "x", "C": "c", "K": "k", "P": "p", "S": "s", "U": "u", "V": "v", "W": "w", "Z": "z",

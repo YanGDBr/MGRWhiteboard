@@ -116,8 +116,25 @@ public sealed class NeuralShapeClassifierTests
     }
 
     [Fact]
-    public void InvalidOptionsAreRejected() =>
+    public void InvalidOptionsAreRejected()
+    {
         Assert.Throws<ArgumentException>(() => new NeuralShapeClassifier(s_tiny, new PersonalizationOptions { Bonus = double.NaN }));
+        Assert.Throws<ArgumentException>(() => new NeuralShapeClassifier(s_tiny, new PersonalizationOptions { RareSymbolWeight = 0 }));
+        Assert.Throws<ArgumentException>(() => new NeuralShapeClassifier(s_tiny, new PersonalizationOptions { RareSymbolWeight = 1.5 }));
+    }
+
+    [Fact]
+    public void EveryVocabularySymbolIsALabelOfTheBundledModel()
+    {
+        // Os rótulos do app vêm dos metadados do modelo (as gregas novas trocaram o LaTeX pelo símbolo).
+        using Stream metadata = typeof(NeuralShapeClassifier).Assembly.GetManifestResourceStream("MGR.Recognition.symbol-classifier.json")!;
+        using var json = System.Text.Json.JsonDocument.Parse(metadata);
+        HashSet<string> labels = [.. json.RootElement.GetProperty("classes").EnumerateArray()
+            .Select(c => NeuralShapeClassifier.Canonical(c.GetProperty("label").GetString()!))];
+
+        Assert.All(NeuralShapeClassifier.Vocabulary, v => Assert.Contains(v, labels));
+        Assert.Subset(NeuralShapeClassifier.Vocabulary.ToHashSet(), NeuralShapeClassifier.RareSymbols.ToHashSet());
+    }
 
     [Fact]
     public void EmptyProfileRemovesPersonalSamples()
@@ -154,6 +171,39 @@ public sealed class NeuralShapeClassifierTests
 
         Assert.Equal("+", results[0][0].ShapeClass);
         Assert.Equal("0", results[1][0].ShapeClass);
+    }
+
+    [Fact]
+    public void NewGreekLettersAreReadOnlyAfterBeingTaught()
+    {
+        // Ω desenhado à mão: arco aberto embaixo com os dois pés.
+        IReadOnlyList<InkPoint> omega =
+        [
+            .. Line(0, 70, 18, 70),
+            .. Enumerable.Range(0, 30).Select(i =>
+            {
+                double angle = (115 + (310.0 * i / 29)) * Math.PI / 180;
+                return new InkPoint(30 + (22 * Math.Cos(angle)), 40 + (30 * Math.Sin(angle)), 200 + (i * 10));
+            }),
+            .. Line(42, 70, 60, 70, 600),
+        ];
+
+        // Sem ensinar, o Ω nem aparece entre as leituras.
+        NeuralShapeClassifier untaught = NeuralShapeClassifier.CreateDefault()!;
+        Assert.DoesNotContain(untaught.ClassifyBatch([[omega]])[0], c => c.ShapeClass == "Ω");
+
+        // Ensinado (aqui com um traço bem diferente, para o termo do modelo decidir), o modelo o lê; com o peso
+        // das letras raras, com menos certeza.
+        HandwritingProfile profile = HandwritingProfile.Empty.Add(PersonalSample.Create("Ω", s_vertical));
+        NeuralShapeClassifier full = NeuralShapeClassifier.CreateDefault(new PersonalizationOptions { RareSymbolWeight = 1 })!.WithProfile(profile);
+        NeuralShapeClassifier weighted = NeuralShapeClassifier.CreateDefault()!.WithProfile(profile);
+
+        ImmutableArray<ShapeCandidate> fromFull = full.ClassifyBatch([[omega]])[0];
+        ImmutableArray<ShapeCandidate> fromWeighted = weighted.ClassifyBatch([[omega]])[0];
+
+        Assert.Equal("Ω", fromFull[0].ShapeClass);
+        Assert.False(fromFull[0].FromPersonalTemplate);
+        Assert.True(fromWeighted.First(c => c.ShapeClass == "Ω").Probability < fromFull[0].Probability);
     }
 
     [Fact]

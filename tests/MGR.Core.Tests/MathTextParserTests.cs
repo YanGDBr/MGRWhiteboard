@@ -57,6 +57,8 @@ public sealed class MathTextParserTests
     [InlineData("ℼ + ⅈ + \U0001EE00", "π+i+ا")]
     [InlineData("Δ ⇌ · − ≤", "Δ⇌·−≤")]
     [InlineData(@"\alpha \beta \delta \Delta \theta \lambda \mu \pi \rho \sigma \Sigma \omega", "αβδΔθλμπρσΣω")]
+    [InlineData(@"\gamma \epsilon \varepsilon \zeta \eta \iota \kappa \nu \xi \tau \phi \varphi \chi \psi", "γεεζηικνξτφφχψ")]
+    [InlineData(@"\Gamma \Theta \Lambda \Xi \Pi \Phi \Psi \Omega", "ΓΘΛΞΠΦΨΩ")]
     [InlineData(@"\infty \cdot \times \pm \leq \geq \neq", "∞·×±≤≥≠")]
     [InlineData(@"\to \rightarrow \leftarrow \Rightarrow \rightleftharpoons", "→→←⇒⇌")]
     public void FormatsToStableCanonicalText(string input, string expected)

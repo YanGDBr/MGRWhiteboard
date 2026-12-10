@@ -24,6 +24,15 @@ public sealed record PersonalizationOptions
 
     /// <summary>Escala da semelhança; nulo usa a do próprio modelo (logit = escala × cosseno).</summary>
     public double? Scale { get; init; }
+
+    /// <summary>
+    /// Peso, entre 0 e 1, que o modelo dá às letras de <see cref="NeuralShapeClassifier.RareSymbols"/>: elas
+    /// aparecem bem menos nas anotações que algarismos e letras latinas, então precisam de mais evidência
+    /// para vencer. O exemplo pessoal não leva esse peso: quem ensina a letra a usa. Escolhido em 10/12/2026
+    /// entre 1, 1/2 e 1/4: o maior que não piora as gravações de treino sem perfil (com 1, um "4" virava "φ")
+    /// e mantém cada letra lida certo em 60% ou mais das vezes no HWRT.
+    /// </summary>
+    public double RareSymbolWeight { get; init; } = 0.5;
 }
 
 /// <summary>
@@ -52,9 +61,21 @@ public sealed class NeuralShapeClassifier : ISymbolClassifier
         "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "m", "n", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z",
         "A", "B", "D", "E", "F", "G", "H", "J", "L", "M", "N", "Q", "R", "T", "Y",
         "α", "β", "δ", "Δ", "θ", "λ", "μ", "π", "ρ", "σ", "Σ", "ω",
+        // Entraram em 10/12/2026 (R29), mas só são lidas depois de ensinadas (ver RareSymbols). Na validação do
+        // HWRT cada uma é lida certo em 60% ou mais das vezes e rouba no máximo 0,1% dos símbolos que o app já
+        // lia; Π, Θ, κ e χ ficaram fora (roubam π, θ, k e x).
+        "γ", "ε", "ζ", "η", "ι", "ν", "ξ", "τ", "φ", "ψ", "Γ", "Λ", "Ξ", "Φ", "Ψ", "Ω",
         "+", "−", "=", "·", "±", "/", "<", ">", "≤", "≥", "≠", "∞",
         "→", "←", "⇀", "↽", "⇌", "⇒", "(", ")", "[", "]",
     ]);
+
+    /// <summary>
+    /// Símbolos do vocabulário pouco usados nas anotações. Só entram na leitura depois que a pessoa ensina o
+    /// símbolo em "Minha caligrafia" (com o peso <see cref="PersonalizationOptions.RareSymbolWeight"/> no
+    /// modelo): ligadas para todos, na escrita de mouse da pessoa o "t" virava "τ" e o "m", "Ω" ou "η".
+    /// </summary>
+    public static FrozenSet<string> RareSymbols { get; } = FrozenSet.Create(StringComparer.Ordinal,
+        ["γ", "ε", "ζ", "η", "ι", "ν", "ξ", "τ", "φ", "ψ", "Γ", "Λ", "Ξ", "Φ", "Ψ", "Ω"]);
 
     /// <summary>
     /// Leituras que são o mesmo símbolo para o app: o "×" desenhado (a multiplicação é o ponto), os traços
@@ -85,11 +106,13 @@ public sealed class NeuralShapeClassifier : ISymbolClassifier
     /// <summary>Maiúsculas de mesmo formato que a minúscula: podem ser ensinadas em "Minha caligrafia".</summary>
     public static IReadOnlyCollection<string> SameShapeUppercase => s_sameShape.Keys;
 
-    private static readonly FrozenSet<string> s_eligible = Vocabulary.Union(Merges.Keys).ToFrozenSet(StringComparer.Ordinal);
+    private static readonly FrozenSet<string> s_eligible =
+        Vocabulary.Except(RareSymbols).Union(Merges.Keys).ToFrozenSet(StringComparer.Ordinal);
     private static readonly Lazy<NeuralSymbolClassifier?> s_bundled = new(LoadBundled);
 
     private readonly NeuralSymbolClassifier _model;
     private readonly ImmutableArray<Prototype> _prototypes;
+    private readonly FrozenSet<string> _eligible;
     private readonly PersonalizationOptions _options;
 
     public NeuralShapeClassifier(NeuralSymbolClassifier model, PersonalizationOptions? options = null)
@@ -100,12 +123,16 @@ public sealed class NeuralShapeClassifier : ISymbolClassifier
     private NeuralShapeClassifier(NeuralSymbolClassifier model, ImmutableArray<Prototype> prototypes, PersonalizationOptions options)
     {
         _model = model ?? throw new ArgumentNullException(nameof(model));
-        if (!double.IsFinite(options.Bonus) || options.Scale is { } scale && (!double.IsFinite(scale) || scale <= 0))
+        if (!double.IsFinite(options.Bonus) || options.Scale is { } scale && (!double.IsFinite(scale) || scale <= 0)
+            || options.RareSymbolWeight is not (> 0 and <= 1))
         {
-            throw new ArgumentException("Bônus deve ser finito e escala, positiva.", nameof(options));
+            throw new ArgumentException("Bônus deve ser finito, escala positiva e peso das letras raras entre 0 e 1.", nameof(options));
         }
 
         _prototypes = prototypes;
+        _eligible = prototypes.Any(p => RareSymbols.Contains(p.Label))
+            ? s_eligible.Union(prototypes.Select(p => p.Label).Where(RareSymbols.Contains)).ToFrozenSet(StringComparer.Ordinal)
+            : s_eligible;
         _options = options;
     }
 
@@ -162,7 +189,7 @@ public sealed class NeuralShapeClassifier : ISymbolClassifier
         int[] inked = [.. Enumerable.Range(0, drawings.Count).Where(i => drawings[i].Any(s => s.Count > 0))];
         IReadOnlyList<SymbolClassification> results = inked.Length == 0
             ? []
-            : _model.Classify([.. inked.Select(i => new SymbolInput(drawings[i]))], s_eligible);
+            : _model.Classify([.. inked.Select(i => new SymbolInput(drawings[i]))], _eligible);
         var candidates = new ImmutableArray<ShapeCandidate>[drawings.Count];
         Array.Fill(candidates, []);
         for (int k = 0; k < inked.Length; k++)
@@ -185,6 +212,15 @@ public sealed class NeuralShapeClassifier : ISymbolClassifier
         {
             string label = p.IsJunk ? ShapeCandidate.Junk : Canonical(p.Label);
             fromModel[label] = LogAddExp(fromModel.GetValueOrDefault(label, double.NegativeInfinity), p.Logit / temperature);
+        }
+
+        double rare = Math.Log(_options.RareSymbolWeight);
+        foreach (string label in RareSymbols)
+        {
+            if (fromModel.TryGetValue(label, out double value))
+            {
+                fromModel[label] = value + rare;
+            }
         }
 
         Dictionary<string, double> fromProfile = Personal(result.Embedding, temperature);
