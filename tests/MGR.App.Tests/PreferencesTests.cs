@@ -24,7 +24,10 @@ public sealed class PreferencesTests
 
             AppSettingsStore.Save(settings, path);
 
-            Assert.Equal(settings, AppSettingsStore.Load(path));
+            // O mapa de teclas é comparado pelo conteúdo (o dicionário lido é outro objeto).
+            AppSettings loaded = AppSettingsStore.Load(path);
+            Assert.Equal(settings.ToolKeys.OrderBy(k => k.Key), loaded.ToolKeys.OrderBy(k => k.Key));
+            Assert.Equal(settings, loaded with { ToolKeys = settings.ToolKeys });
         }
         finally
         {
@@ -116,7 +119,7 @@ public sealed class PreferencesTests
             // Na escrita à mão o estilo das letras não se aplica; na tipográfica, sim.
             Assert.Equal(TranscriptionStyle.Handwriting, preferences.TranscriptionPreview.Style);
             Assert.False(preferences.LetterStyleBox.IsEnabled);
-            preferences.TranscriptionBox.SelectedIndex = 1;
+            preferences.TranscriptionBox.SelectedIndex = Array.FindIndex(PreferencesWindow.Transcriptions, t => t.Key == "Stix");
             Assert.True(preferences.LetterStyleBox.IsEnabled);
             Assert.Equal(TranscriptionStyle.Typeset, preferences.TranscriptionPreview.Style);
 

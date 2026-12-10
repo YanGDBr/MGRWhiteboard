@@ -2,9 +2,9 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime">
   <!-- Textos da interface em português do Brasil. Nenhum texto visível fica no código. -->
-  <sys:String x:Key="Tool.FreePen">Caneta livre (P)</sys:String>
-  <sys:String x:Key="Tool.FormulaPen">Caneta de fórmula (F)</sys:String>
-  <sys:String x:Key="Tool.Eraser">Borracha (E)</sys:String>
+  <sys:String x:Key="Tool.FreePen">Caneta livre</sys:String>
+  <sys:String x:Key="Tool.FormulaPen">Caneta de fórmula</sys:String>
+  <sys:String x:Key="Tool.Eraser">Borracha</sys:String>
   <sys:String x:Key="Eraser.Stroke">Traço inteiro</sys:String>
   <sys:String x:Key="Eraser.Partial">Só o pedaço</sys:String>
   <sys:String x:Key="Eraser.Stroke.Hint">Apaga o traço inteiro que a borracha tocar</sys:String>
@@ -30,7 +30,7 @@
   <sys:String x:Key="Fill.Solid">Preenchimento cheio</sys:String>
   <sys:String x:Key="Command.ShapePreset">Forma: {0}</sys:String>
   <sys:String x:Key="Command.Fill">Preenchimento: {0}</sys:String>
-  <sys:String x:Key="Tool.Solids">Sólidos 3D: escolha o sólido e arraste na lousa para desenhá-lo; um clique põe um de tamanho padrão (S)</sys:String>
+  <sys:String x:Key="Tool.Solids">Sólidos 3D: escolha o sólido e arraste na lousa para desenhá-lo; um clique põe um de tamanho padrão</sys:String>
   <sys:String x:Key="Solid.Cube">Cubo</sys:String>
   <sys:String x:Key="Solid.Box">Paralelepípedo</sys:String>
   <sys:String x:Key="Solid.TriangularPrism">Prisma triangular</sys:String>
@@ -40,15 +40,15 @@
   <sys:String x:Key="Solid.Sphere">Esfera</sys:String>
   <sys:String x:Key="Command.Solids">Sólidos 3D</sys:String>
   <sys:String x:Key="Command.Solid">Sólido 3D: {0}</sys:String>
-  <sys:String x:Key="Tool.Highlighter">Marca-texto: destaca por baixo da escrita e nunca é convertido (H)</sys:String>
+  <sys:String x:Key="Tool.Highlighter">Marca-texto: destaca por baixo da escrita e nunca é convertido</sys:String>
   <sys:String x:Key="Highlighter.Color.Yellow">Amarelo</sys:String>
   <sys:String x:Key="Highlighter.Color.Green">Verde</sys:String>
   <sys:String x:Key="Highlighter.Color.Pink">Rosa</sys:String>
   <sys:String x:Key="Highlighter.Color.Blue">Azul</sys:String>
   <sys:String x:Key="Highlighter.Color.Orange">Laranja</sys:String>
-  <sys:String x:Key="Tool.Text">Texto digitado: clique na lousa para escrever; clique num texto para editar (T)</sys:String>
+  <sys:String x:Key="Tool.Text">Texto digitado: clique na lousa para escrever; clique num texto para editar</sys:String>
   <sys:String x:Key="Action.PasteImage">Colar imagem (Ctrl+V)</sys:String>
-  <sys:String x:Key="Tool.TypedFormula">Fórmula digitada: clique e digite, por exemplo x^2 + 2x = 3, v = Δs/Δt ou N_2 + 3H_2 &lt;=&gt; 2NH_3 (M)</sys:String>
+  <sys:String x:Key="Tool.TypedFormula">Fórmula digitada: clique e digite, por exemplo x^2 + 2x = 3, v = Δs/Δt ou N_2 + 3H_2 &lt;=&gt; 2NH_3</sys:String>
   <sys:String x:Key="Formula.Watermark">x^2 + 2x = 3</sys:String>
   <sys:String x:Key="Formula.Error">Não entendi a fórmula perto do caractere {0}. Exemplos: x^2 + 1, v = Δs/Δt, H_2O.</sys:String>
   <sys:String x:Key="Formula.TooLong">Fórmula longa demais (até {0} caracteres). Divida em partes.</sys:String>
@@ -65,19 +65,19 @@
   <sys:String x:Key="Pen.Width.Thin">Fina</sys:String>
   <sys:String x:Key="Pen.Width.Medium">Média</sys:String>
   <sys:String x:Key="Pen.Width.Thick">Grossa</sys:String>
-  <sys:String x:Key="Paste.Nothing">Não há nada para colar. Selecione com o laço (L) e copie com Ctrl+C, ou copie uma imagem.</sys:String>
-  <sys:String x:Key="Copy.Nothing">Selecione com o laço (L) o que quer copiar.</sys:String>
+  <sys:String x:Key="Paste.Nothing">Não há nada para colar. Selecione com o laço{0} e copie com Ctrl+C, ou copie uma imagem.</sys:String>
+  <sys:String x:Key="Copy.Nothing">Selecione com o laço{0} o que quer copiar.</sys:String>
   <sys:String x:Key="Copy.Done">Copiado. Ctrl+V cola onde está o mouse.</sys:String>
   <sys:String x:Key="Copy.Cut">Recortado. Ctrl+V cola onde está o mouse.</sys:String>
   <sys:String x:Key="Paste.Invalid">A imagem copiada não pôde ser lida.</sys:String>
-  <sys:String x:Key="Tool.Shapes">Formas: escolha a forma no painel e arraste na lousa, ou use o desenho livre e o app reconhece a forma (G)</sys:String>
+  <sys:String x:Key="Tool.Shapes">Formas: escolha a forma no painel e arraste na lousa, ou use o desenho livre e o app reconhece a forma</sys:String>
   <sys:String x:Key="Tool.Hand">Mão: arraste para mover a lousa em qualquer direção (com qualquer ferramenta, segure Espaço)</sys:String>
   <sys:String x:Key="Command.Hand">Mão (mover a lousa)</sys:String>
   <sys:String x:Key="Command.Hand.Keys">Espaço (segurar)</sys:String>
   <sys:String x:Key="Prefs.Wheel">Roda do mouse</sys:String>
   <sys:String x:Key="Prefs.Wheel.Scroll">Rolar a lousa (Shift: para o lado; Ctrl + roda: zoom)</sys:String>
   <sys:String x:Key="Prefs.Wheel.Zoom">Zoom</sys:String>
-  <sys:String x:Key="Tool.Lasso">Laço: selecionar, mover (arrastar) e apagar (Delete) (L)</sys:String>
+  <sys:String x:Key="Tool.Lasso">Laço: selecionar, mover (arrastar) e apagar (Delete)</sys:String>
   <sys:String x:Key="Action.Undo">Desfazer (Ctrl+Z)</sys:String>
   <sys:String x:Key="Action.Redo">Refazer (Ctrl+Y)</sys:String>
   <sys:String x:Key="Action.ConvertNow">Converter agora (Enter)</sys:String>
@@ -106,7 +106,7 @@
   <sys:String x:Key="Menu.BraceLeft">Chave à esquerda</sys:String>
   <sys:String x:Key="Menu.BraceRight">Chave à direita</sys:String>
   <sys:String x:Key="Menu.FrameExpression">Emoldurar a expressão</sys:String>
-  <sys:String x:Key="Frame.Nothing">Selecione com o laço (L) o que quer emoldurar.</sys:String>
+  <sys:String x:Key="Frame.Nothing">Selecione com o laço{0} o que quer emoldurar.</sys:String>
   <sys:String x:Key="Command.Lasso">Laço (selecionar)</sys:String>
   <sys:String x:Key="Command.Text">Texto digitado</sys:String>
   <sys:String x:Key="Command.TypedFormula">Fórmula digitada</sys:String>
@@ -162,9 +162,23 @@
   <sys:String x:Key="Prefs.Theme.Light">Claro</sys:String>
   <sys:String x:Key="Prefs.Theme.Dark">Escuro</sys:String>
   <sys:String x:Key="Prefs.Transcription">Como a escrita convertida aparece</sys:String>
-  <sys:String x:Key="Prefs.Transcription.Handwriting">Escrita à mão caprichada (padrão)</sys:String>
-  <sys:String x:Key="Prefs.Transcription.Typeset">Tipográfica, como uma equação digitada</sys:String>
-  <sys:String x:Key="Prefs.TranscriptionHint">A escrita à mão caprichada organiza a conta com uma letra bonita, desenhada como por uma caneta. A tipográfica usa a fonte das equações digitadas. Só muda a aparência: a fórmula guardada é a mesma.</sys:String>
+  <sys:String x:Key="Prefs.Transcription.Neat">Escrita à mão caprichada (padrão)</sys:String>
+  <sys:String x:Key="Prefs.Transcription.Fine">Escrita à mão com caneta fina</sys:String>
+  <sys:String x:Key="Prefs.Transcription.Marker">Escrita à mão com marcador de quadro</sys:String>
+  <sys:String x:Key="Prefs.Transcription.Quick">Escrita à mão corrida</sys:String>
+  <sys:String x:Key="Prefs.Transcription.Stix">Tipográfica, como num livro (STIX Two)</sys:String>
+  <sys:String x:Key="Prefs.Transcription.Cambria">Tipográfica, como no Word (Cambria Math)</sys:String>
+  <sys:String x:Key="Prefs.TranscriptionHint">A escrita à mão organiza a conta com uma letra bonita, desenhada por uma caneta: caprichada, fina e regular, grossa como um marcador ou corrida e mais solta. A tipográfica usa a fonte das equações digitadas. Só muda a aparência: a fórmula guardada é a mesma.</sys:String>
+  <sys:String x:Key="Prefs.Shortcuts">Atalhos das ferramentas</sys:String>
+  <sys:String x:Key="Prefs.Shortcuts.Hint">Clique no atalho de uma ferramenta e tecle uma letra ou um algarismo. Backspace deixa a ferramenta sem atalho; Esc cancela.</sys:String>
+  <sys:String x:Key="Prefs.Shortcuts.Press">Tecle…</sys:String>
+  <sys:String x:Key="Prefs.Shortcuts.None">sem atalho</sys:String>
+  <sys:String x:Key="Prefs.Shortcuts.Reset">Restaurar os atalhos padrão</sys:String>
+  <sys:String x:Key="Prefs.Shortcuts.WasReset">Os atalhos voltaram ao padrão.</sys:String>
+  <sys:String x:Key="Prefs.Shortcuts.Swapped">A tecla {0} era da ferramenta {1}, que passou a usar {2}.</sys:String>
+  <sys:String x:Key="Prefs.Shortcuts.Taken">A tecla {0} era da ferramenta {1}, que ficou sem atalho.</sys:String>
+  <sys:String x:Key="Prefs.Shortcuts.Cleared">A ferramenta {0} ficou sem atalho.</sys:String>
+  <sys:String x:Key="Prefs.Shortcuts.Invalid">Use uma letra (A a Z) ou um algarismo (0 a 9), sem Ctrl, Alt ou Shift.</sys:String>
   <sys:String x:Key="Prefs.LetterStyle">Estilo das letras nas fórmulas</sys:String>
   <sys:String x:Key="Prefs.LetterStyleTypesetOnly">O estilo das letras vale para a transcrição tipográfica.</sys:String>
   <sys:String x:Key="Prefs.LetterStyle.Italic">Itálico (padrão da matemática)</sys:String>

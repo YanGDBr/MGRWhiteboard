@@ -28,7 +28,7 @@ public partial class MainWindow
     {
         if (!Board.HasAnySelection)
         {
-            StatusText.Text = Text("Copy.Nothing");
+            StatusText.Text = LassoMessage("Copy.Nothing");
             return false;
         }
 
@@ -76,7 +76,7 @@ public partial class MainWindow
     {
         if (!Board.HasAnySelection)
         {
-            StatusText.Text = Text("Copy.Nothing");
+            StatusText.Text = LassoMessage("Copy.Nothing");
             return false;
         }
 

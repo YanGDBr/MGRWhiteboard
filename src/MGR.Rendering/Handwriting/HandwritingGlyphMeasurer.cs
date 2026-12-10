@@ -6,8 +6,18 @@ public enum TranscriptionStyle
     /// <summary>Escrita à mão caprichada: traços de caneta, não uma fonte (o padrão).</summary>
     Handwriting,
 
-    /// <summary>Tipográfica, como uma equação digitada (fonte STIX Two Math).</summary>
+    /// <summary>Tipográfica, como uma equação digitada (na fonte escolhida em <see cref="TypesetFont"/>).</summary>
     Typeset,
+}
+
+/// <summary>Fonte da transcrição tipográfica.</summary>
+public enum TypesetFont
+{
+    /// <summary>STIX Two Math, embutida no app: aparência de livro (o padrão).</summary>
+    Stix,
+
+    /// <summary>Cambria Math, a fonte das equações do Word, que vem com o Windows (não é distribuída pelo app).</summary>
+    Cambria,
 }
 
 /// <summary>

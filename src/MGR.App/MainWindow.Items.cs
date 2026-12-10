@@ -68,18 +68,6 @@ public partial class MainWindow
                 return true;
         }
 
-        if (!ctrl && e.Key == Key.T)
-        {
-            SelectTool(BoardTool.Text);
-            return true;
-        }
-
-        if (!ctrl && e.Key == Key.M)
-        {
-            SelectTool(BoardTool.TypedFormula);
-            return true;
-        }
-
         return false;
     }
 
@@ -118,7 +106,7 @@ public partial class MainWindow
 
         if (content is null)
         {
-            StatusText.Text = Text("Paste.Nothing");
+            StatusText.Text = LassoMessage("Paste.Nothing");
             return false;
         }
 

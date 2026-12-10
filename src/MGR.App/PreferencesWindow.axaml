@@ -60,6 +60,16 @@
       </Border>
 
       <Border Classes="card" Padding="18,14">
+        <StackPanel Spacing="10">
+          <TextBlock Text="{DynamicResource Prefs.Shortcuts}" Classes="cardTitle" FontSize="15" />
+          <TextBlock Text="{DynamicResource Prefs.Shortcuts.Hint}" Classes="hint" TextWrapping="Wrap" />
+          <Grid x:Name="ShortcutGrid" ColumnDefinitions="*,Auto" RowSpacing="6" />
+          <TextBlock x:Name="ShortcutMessage" Classes="hint" TextWrapping="Wrap" IsVisible="False" />
+          <Button x:Name="ResetShortcutsButton" Content="{DynamicResource Prefs.Shortcuts.Reset}" HorizontalAlignment="Left" />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card" Padding="18,14">
         <StackPanel Spacing="14">
           <TextBlock Text="{DynamicResource Prefs.Recognition}" Classes="cardTitle" FontSize="15" />
 

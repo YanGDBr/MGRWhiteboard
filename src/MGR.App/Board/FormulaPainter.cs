@@ -12,9 +12,18 @@ using MGR.Rendering.Ink;
 namespace MGR.App.Board;
 
 /// <summary>
-/// Monta e desenha a notação no estilo de transcrição escolhido: escrita à mão caprichada (traços de
-/// caneta, o padrão) ou tipográfica (fonte STIX). A lousa e a prévia das Preferências usam o mesmo
-/// pintor, então a prévia mostra exatamente o que a lousa vai desenhar.
+/// Aparência completa da transcrição: escrita à mão (com a caneta escolhida) ou tipográfica (com a fonte
+/// e o estilo das letras escolhidos). Só a aparência; a árvore da expressão é a mesma em todas.
+/// </summary>
+public sealed record TranscriptionLook(TranscriptionStyle Style, HandwritingPen Pen, TypesetFont Font, LetterStyle Letters)
+{
+    public static TranscriptionLook Default { get; } = new(TranscriptionStyle.Handwriting, HandwritingPen.Neat, TypesetFont.Stix, LetterStyle.Italic);
+}
+
+/// <summary>
+/// Monta e desenha a notação na aparência de transcrição escolhida: escrita à mão (traços de caneta, o
+/// padrão) ou tipográfica (fonte). A lousa e a prévia das Preferências usam o mesmo pintor, então a
+/// prévia mostra exatamente o que a lousa vai desenhar.
 /// </summary>
 internal sealed class FormulaPainter
 {
@@ -22,16 +31,28 @@ internal sealed class FormulaPainter
     // expressão ou fórmula digitada e só é refeito quando ela muda).
     private readonly ConditionalWeakTable<MathLayout, PaintedHandwriting> _handwriting = [];
 
-    public FormulaPainter(TranscriptionStyle style, LetterStyle? letters = null)
+    // Desenha os glifos tipográficos: na fonte escolhida, ou na STIX para os símbolos sem traçado à mão.
+    private readonly AvaloniaGlyphMeasurer _typeset;
+
+    public FormulaPainter(TranscriptionLook look)
     {
-        Style = style;
-        var typeset = new AvaloniaGlyphMeasurer();
-        Engine = style == TranscriptionStyle.Handwriting
-            ? new MathLayoutEngine(new HandwritingGlyphMeasurer(typeset))
-            : new MathLayoutEngine(typeset, letters);
+        ArgumentNullException.ThrowIfNull(look);
+        Look = look;
+        if (look.Style == TranscriptionStyle.Handwriting)
+        {
+            _typeset = new AvaloniaGlyphMeasurer();
+            Engine = new MathLayoutEngine(new HandwritingGlyphMeasurer(_typeset));
+        }
+        else
+        {
+            _typeset = new AvaloniaGlyphMeasurer(look.Font);
+            Engine = new MathLayoutEngine(_typeset, look.Letters);
+        }
     }
 
-    public TranscriptionStyle Style { get; }
+    public TranscriptionLook Look { get; }
+
+    public TranscriptionStyle Style => Look.Style;
 
     public MathLayoutEngine Engine { get; }
 
@@ -43,7 +64,7 @@ internal sealed class FormulaPainter
     {
         if (Style == TranscriptionStyle.Handwriting)
         {
-            PaintedHandwriting painted = _handwriting.GetValue(layout, l => PaintedHandwriting.Create(l, seed));
+            PaintedHandwriting painted = _handwriting.GetValue(layout, l => PaintedHandwriting.Create(l, seed, Look.Pen));
             using (context.PushTransform(Matrix.CreateTranslation(origin.X, origin.Y)))
             {
                 foreach ((StreamGeometry geometry, IReadOnlyCollection<StrokeId> sources) in painted.Strokes)
@@ -67,7 +88,7 @@ internal sealed class FormulaPainter
         return BitConverter.ToInt32(bytes) ^ BitConverter.ToInt32(bytes[4..]) ^ BitConverter.ToInt32(bytes[8..]) ^ BitConverter.ToInt32(bytes[12..]);
     }
 
-    private static void DrawTypeset(
+    private void DrawTypeset(
         DrawingContext context,
         IEnumerable<PlacedGlyph> glyphs,
         IEnumerable<PlacedRule> rules,
@@ -76,7 +97,7 @@ internal sealed class FormulaPainter
     {
         foreach (PlacedGlyph glyph in glyphs)
         {
-            FormattedText text = AvaloniaGlyphMeasurer.Format(glyph.Text, glyph.FontSize, glyph.Style, brushFor(glyph.SourceStrokes));
+            FormattedText text = _typeset.Create(glyph.Text, glyph.FontSize, glyph.Style, brushFor(glyph.SourceStrokes));
             context.DrawText(text, new Point(origin.X + glyph.X, origin.Y + glyph.BaselineY - text.Baseline));
         }
 
@@ -99,13 +120,13 @@ internal sealed class FormulaPainter
 
         public IReadOnlyList<PlacedGlyph> Fallback { get; }
 
-        public static PaintedHandwriting Create(MathLayout layout, int seed)
+        public static PaintedHandwriting Create(MathLayout layout, int seed, HandwritingPen pen)
         {
-            HandwrittenFormula formula = HandwritingInk.Write(layout, seed);
+            HandwrittenFormula formula = HandwritingInk.Write(layout, seed, pen: pen);
             var strokes = new List<(StreamGeometry, IReadOnlyCollection<StrokeId>)>(formula.Strokes.Length);
             foreach (HandwrittenStroke stroke in formula.Strokes)
             {
-                StrokeOutlineOptions options = HandwritingInk.OutlineOptions(stroke.Width);
+                StrokeOutlineOptions options = HandwritingInk.OutlineOptions(stroke.Width, pen);
                 strokes.Add((InkGeometry.Build(stroke.Points, options), stroke.SourceStrokes));
             }
 

@@ -27,38 +27,35 @@ public sealed record HandwrittenFormula(ImmutableArray<HandwrittenStroke> Stroke
 /// </remarks>
 public static class HandwritingInk
 {
-    /// <summary>Inclinação para a direita de letras e algarismos (deslocamento horizontal por unidade de altura).</summary>
-    public const double Slant = 0.12;
-
-    /// <summary>Espessura da caneta, em fração do tamanho da letra.</summary>
-    public const double PenWidth = 0.066;
-
     /// <summary>Quanto o ponto (pingo do i, multiplicação) é mais grosso que a caneta.</summary>
     private const double DotScale = 1.6;
 
-    private const double ScaleJitter = 0.025;
-    private const double RotationJitterDegrees = 1.6;
-    private const double ShiftJitter = 0.012;
-    private const double WobbleAmplitude = 0.0045;
-
-    /// <summary>Opções do contorno para os traços da escrita caprichada.</summary>
-    public static StrokeOutlineOptions OutlineOptions(double width) => new()
+    /// <summary>Opções do contorno para os traços da caneta escolhida.</summary>
+    public static StrokeOutlineOptions OutlineOptions(double width, HandwritingPen pen = HandwritingPen.Neat)
     {
-        Size = width,
-        Thinning = 0.28,
-        Smoothing = 0.5,
-        Streamline = 0.1,
-        SimulatePressure = true,
-        TaperStart = 0,
-        TaperEnd = width * 1.4,
-        Last = true,
-    };
+        HandwritingPenStyle style = HandwritingPenStyle.For(pen);
+        return new StrokeOutlineOptions
+        {
+            Size = width,
+            Thinning = style.Thinning,
+            Smoothing = 0.5,
+            Streamline = 0.1,
+            SimulatePressure = style.Thinning > 0,
+            TaperStart = 0,
+            TaperEnd = width * style.TaperEnd,
+            Last = true,
+        };
+    }
 
-    /// <summary>Escreve a notação. <paramref name="seed"/> decide as pequenas variações (use algo estável, como o id da expressão).</summary>
-    public static HandwrittenFormula Write(MathLayout layout, int seed, HandwrittenGlyphs? glyphs = null)
+    /// <summary>
+    /// Escreve a notação com a caneta escolhida. <paramref name="seed"/> decide as pequenas variações (use
+    /// algo estável, como o id da expressão).
+    /// </summary>
+    public static HandwrittenFormula Write(MathLayout layout, int seed, HandwrittenGlyphs? glyphs = null, HandwritingPen pen = HandwritingPen.Neat)
     {
         ArgumentNullException.ThrowIfNull(layout);
         glyphs ??= HandwrittenGlyphs.Default;
+        HandwritingPenStyle style = HandwritingPenStyle.For(pen);
         var strokes = ImmutableArray.CreateBuilder<HandwrittenStroke>();
         var fallback = ImmutableArray.CreateBuilder<PlacedGlyph>();
         // Uma caneta só para a expressão inteira: expoentes e índices saem com quase a mesma espessura.
@@ -79,15 +76,15 @@ public static class HandwritingInk
             foreach (string character in HandwrittenGlyphs.Characters(placed.Text))
             {
                 HandwrittenGlyph glyph = glyphs.TryGet(character, out HandwrittenGlyph? found) ? found : throw new InvalidOperationException(character);
-                double width = PenWidth * baseSize * (0.75 + (0.25 * placed.FontSize / baseSize));
-                WriteGlyph(strokes, glyph, x, placed.BaselineY, placed.FontSize, width, placed.SourceStrokes, new Variation(seed, index++));
+                double width = style.Width * baseSize * (0.75 + (0.25 * placed.FontSize / baseSize));
+                WriteGlyph(strokes, glyph, x, placed.BaselineY, placed.FontSize, width, placed.SourceStrokes, style, new Variation(seed, index++));
                 x += glyph.Advance * placed.FontSize;
             }
         }
 
         foreach (PlacedRule rule in layout.Rules)
         {
-            strokes.Add(WriteRule(rule, baseSize, new Variation(seed, index++)));
+            strokes.Add(WriteRule(rule, baseSize, style, new Variation(seed, index++)));
         }
 
         return new HandwrittenFormula(strokes.ToImmutable(), fallback.ToImmutable());
@@ -101,20 +98,21 @@ public static class HandwritingInk
         double size,
         double width,
         ImmutableArray<StrokeId> sources,
+        HandwritingPenStyle pen,
         Variation variation)
     {
         // Variações do símbolo inteiro: tamanho, giro em torno do centro e posição.
-        double scale = 1 + (ScaleJitter * variation.Normal());
-        double angle = RotationJitterDegrees * Math.PI / 180 * variation.Normal();
-        double shiftX = ShiftJitter * 0.6 * variation.Normal();
-        double shiftY = ShiftJitter * variation.Normal();
+        double scale = 1 + (pen.ScaleJitter * variation.Normal());
+        double angle = pen.RotationJitterDegrees * Math.PI / 180 * variation.Normal();
+        double shiftX = pen.ShiftJitter * 0.6 * variation.Normal();
+        double shiftY = pen.ShiftJitter * variation.Normal();
         double cos = Math.Cos(angle), sin = Math.Sin(angle);
         double centerX = glyph.Advance / 2, centerY = -0.3;
-        double slant = glyph.Symbol.Any(char.IsLetterOrDigit) ? Slant : 0;
+        double slant = glyph.Symbol.Any(char.IsLetterOrDigit) ? pen.Slant : 0;
 
         foreach (ImmutableArray<(double X, double Y)> stroke in glyph.Strokes)
         {
-            Wobble wobble = variation.NextWobble();
+            Wobble wobble = variation.NextWobble(pen.Wobble);
             var path = new List<(double X, double Y)>(stroke.Length);
             double along = 0;
             for (int i = 0; i < stroke.Length; i++)
@@ -144,7 +142,7 @@ public static class HandwritingInk
     }
 
     /// <summary>Barra de fração à mão: levemente curva, com as pontas um pouco fora do lugar.</summary>
-    private static HandwrittenStroke WriteRule(PlacedRule rule, double size, Variation variation)
+    private static HandwrittenStroke WriteRule(PlacedRule rule, double size, HandwritingPenStyle pen, Variation variation)
     {
         double y = rule.Y + (rule.Thickness / 2);
         double left = rule.X + (0.02 * size * variation.Normal());
@@ -160,7 +158,7 @@ public static class HandwritingInk
             path.Add((left + ((right - left) * t), startY + ((endY - startY) * t) + (sag * 4 * t * (1 - t))));
         }
 
-        return new HandwrittenStroke(Pace(path, size), PenWidth * size, rule.SourceStrokes);
+        return new HandwrittenStroke(Pace(path, size), pen.Width * size, rule.SourceStrokes);
     }
 
     /// <summary>
@@ -264,9 +262,9 @@ public static class HandwritingInk
             return Math.Clamp((sum - 2) * Math.Sqrt(3), -2.5, 2.5);
         }
 
-        public Wobble NextWobble() => new(
-            WobbleAmplitude * (0.5 + Uniform()), 2 * Math.PI * (1.2 + (1.8 * Uniform())), 2 * Math.PI * Uniform(),
-            WobbleAmplitude * (0.5 + Uniform()), 2 * Math.PI * (1.2 + (1.8 * Uniform())), 2 * Math.PI * Uniform());
+        public Wobble NextWobble(double amplitude) => new(
+            amplitude * (0.5 + Uniform()), 2 * Math.PI * (1.2 + (1.8 * Uniform())), 2 * Math.PI * Uniform(),
+            amplitude * (0.5 + Uniform()), 2 * Math.PI * (1.2 + (1.8 * Uniform())), 2 * Math.PI * Uniform());
 
         private double Uniform()
         {

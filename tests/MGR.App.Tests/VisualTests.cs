@@ -37,17 +37,23 @@ public sealed class VisualTests
         });
 
     [Theory]
-    [InlineData(MGR.Rendering.Handwriting.TranscriptionStyle.Handwriting, false, 28)]
-    [InlineData(MGR.Rendering.Handwriting.TranscriptionStyle.Handwriting, true, 28)]
-    [InlineData(MGR.Rendering.Handwriting.TranscriptionStyle.Handwriting, false, 64)]
-    [InlineData(MGR.Rendering.Handwriting.TranscriptionStyle.Typeset, false, 28)]
-    public Task TranscriptionStyles(MGR.Rendering.Handwriting.TranscriptionStyle style, bool dark, double size) =>
+    [InlineData("Neat", false, 28)]
+    [InlineData("Neat", true, 28)]
+    [InlineData("Neat", false, 64)]
+    [InlineData("Fine", false, 28)]
+    [InlineData("Marker", false, 28)]
+    [InlineData("Marker", true, 28)]
+    [InlineData("Quick", false, 28)]
+    [InlineData("Stix", false, 28)]
+    [InlineData("Cambria", false, 28)]
+    public Task TranscriptionStyles(string look, bool dark, double size) =>
         BoardDriver.RunAsync(board =>
         {
-            // As mesmas fórmulas nos dois estilos, para comparar: álgebra, física, química e símbolos variados.
+            // As mesmas fórmulas em cada aparência, para comparar: álgebra, física, química e símbolos variados.
             // Com letra grande, só as primeiras, para ver o traço de perto.
             Application.Current!.RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
-            board.Window.Board.UseTranscription(style, MGR.Rendering.LetterStyle.Italic);
+            var choice = PreferencesWindow.Transcriptions.First(t => t.Key == look);
+            board.Window.Board.UseTranscription(new MGR.App.Board.TranscriptionLook(choice.Style, choice.Pen, choice.Font, MGR.Rendering.LetterStyle.Italic));
             string[] formulas = size > 40 ? ["x^2 + 2x = 3   y = ax + b", "N_2 + 3H_2 <=> 2NH_3", "ρ = m/V   ω = 2π/T"] :
             [
                 "x^2 + 2x = 3", "v = Δs/Δt", "N_2 + 3H_2 <=> 2NH_3", "f(x) = 3x^2 - 5", "a^2 + b^2 = c^2", "ρ = m/V",
@@ -65,7 +71,7 @@ public sealed class VisualTests
                 board.Window.History.Execute(MGR.Core.Commands.DocumentCommands.AddItem(item));
             }
 
-            string name = $"transcription-{style}{(dark ? "-dark" : "")}{(size > 40 ? "-large" : "")}.png";
+            string name = $"transcription-{look}{(dark ? "-dark" : "")}{(size > 40 ? "-large" : "")}.png";
             _output.WriteLine(board.Snapshot(name.ToLowerInvariant()));
             Application.Current!.RequestedThemeVariant = ThemeVariant.Default;
             return Task.CompletedTask;
@@ -96,13 +102,14 @@ public sealed class VisualTests
         HeadlessApp.Session.Dispatch(
             () =>
             {
-                var window = new PreferencesWindow(new MGR.App.Settings.AppSettings { LetterStyle = MGR.Rendering.GlyphStyle.Script }) { Width = 560, Height = 780 };
+                var window = new PreferencesWindow(new MGR.App.Settings.AppSettings { LetterStyle = MGR.Rendering.GlyphStyle.Script }) { Width = 560, Height = 1560 };
                 window.Show();
                 window.UpdateLayout();
                 Dispatcher.UIThread.RunJobs();
                 string image = Path.Combine(AppContext.BaseDirectory, "artifacts", "preferences-window.png");
                 Directory.CreateDirectory(Path.GetDirectoryName(image)!);
-                using var bitmap = new RenderTargetBitmap(new PixelSize(560, 780));
+                // Janela alta para caber tudo, inclusive os atalhos das ferramentas.
+                using var bitmap = new RenderTargetBitmap(new PixelSize(560, 1560));
                 bitmap.Render(window);
                 bitmap.Save(image, PngBitmapEncoderOptions.Default);
                 _output.WriteLine(image);

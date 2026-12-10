@@ -1,0 +1,144 @@
+using System.Collections.Immutable;
+
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+
+using MGR.App.Board;
+using MGR.App.Settings;
+using MGR.Rendering.Handwriting;
+
+namespace MGR.App.Tests;
+
+/// <summary>Teclas das ferramentas configuráveis e as aparências novas da transcrição, na janela real.</summary>
+public sealed class ShortcutAndLookTests
+{
+    [Fact]
+    public Task AToolCanGetANewKeyInPreferences() =>
+        BoardDriver.RunAsync(board =>
+        {
+            PreferencesWindow preferences = board.Window.OpenPreferences();
+            Assert.Equal("G", preferences.ShortcutButton(BoardTool.Shapes).Content);
+
+            Click(preferences.ShortcutButton(BoardTool.Shapes));
+            Press(preferences, Key.Q);
+
+            Assert.Equal(Key.Q, board.Window.Settings.ToolKeys[BoardTool.Shapes]);
+            Assert.Equal("Q", preferences.ShortcutButton(BoardTool.Shapes).Content);
+            preferences.Close();
+
+            board.Key(Key.Q);
+            Assert.Equal(BoardTool.Shapes, board.Window.Board.Tool);
+            board.Key(Key.F);
+            board.Key(Key.G);
+            Assert.Equal(BoardTool.FormulaPen, board.Window.Board.Tool);
+
+            // A dica do botão e a paleta mostram a tecla nova.
+            Assert.EndsWith("(Q)", ToolTip.GetTip(board.Window.ShapesButton) as string, StringComparison.Ordinal);
+            Assert.Contains(board.Window.BuildCommands(), c => c.Title == "Formas" && c.Shortcut == "Q");
+            return Task.CompletedTask;
+        });
+
+    [Fact]
+    public Task TakingAnotherToolsKeySwapsThemAndBackspaceClears() =>
+        BoardDriver.RunAsync(board =>
+        {
+            PreferencesWindow preferences = board.Window.OpenPreferences();
+
+            // F era da caneta de fórmula: as duas trocam, e a pessoa é avisada.
+            Click(preferences.ShortcutButton(BoardTool.Shapes));
+            Press(preferences, Key.F);
+            Assert.Equal(Key.F, board.Window.Settings.ToolKeys[BoardTool.Shapes]);
+            Assert.Equal(Key.G, board.Window.Settings.ToolKeys[BoardTool.FormulaPen]);
+            Assert.True(preferences.ShortcutMessage.IsVisible);
+            Assert.Contains("Caneta de fórmula", preferences.ShortcutMessage.Text, StringComparison.Ordinal);
+
+            // Tecla com Ctrl não vale; Backspace deixa sem atalho; a Mão pode ganhar uma tecla.
+            Click(preferences.ShortcutButton(BoardTool.Eraser));
+            Press(preferences, Key.Q, RawInputModifiers.Control);
+            Assert.Equal(Key.E, board.Window.Settings.ToolKeys[BoardTool.Eraser]);
+            Press(preferences, Key.Back);
+            Assert.Equal(Key.None, board.Window.Settings.ToolKeys[BoardTool.Eraser]);
+            Click(preferences.ShortcutButton(BoardTool.Hand));
+            Press(preferences, Key.V);
+
+            board.Key(Key.E);
+            Assert.NotEqual(BoardTool.Eraser, board.Window.Board.Tool);
+            board.Key(Key.V);
+            Assert.Equal(BoardTool.Hand, board.Window.Board.Tool);
+
+            preferences.ResetShortcutsButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(ToolShortcuts.Default.OrderBy(k => k.Key), board.Window.Settings.ToolKeys.OrderBy(k => k.Key));
+            return Task.CompletedTask;
+        });
+
+    [Fact]
+    public void SavedShortcutsAreCheckedWhenRead()
+    {
+        // Tecla repetida e tecla inválida saem; ferramenta ausente do arquivo fica com a de fábrica.
+        ImmutableDictionary<BoardTool, Key> saved = new Dictionary<BoardTool, Key>
+        {
+            [BoardTool.Lasso] = Key.Q,
+            [BoardTool.FormulaPen] = Key.Q,
+            [BoardTool.Eraser] = Key.Enter,
+            [BoardTool.Hand] = Key.None,
+        }.ToImmutableDictionary();
+
+        ImmutableDictionary<BoardTool, Key> keys = ToolShortcuts.Sanitize(saved);
+
+        Assert.Equal(Key.Q, keys[BoardTool.Lasso]);
+        Assert.Equal(Key.None, keys[BoardTool.FormulaPen]);
+        Assert.Equal(Key.None, keys[BoardTool.Eraser]);
+        Assert.Equal(Key.None, keys[BoardTool.Hand]);
+        Assert.Equal(Key.G, keys[BoardTool.Shapes]);
+        Assert.Equal(keys.Count, keys.Values.Where(k => k != Key.None).Distinct().Count() + keys.Values.Count(k => k == Key.None));
+
+        string path = Path.Combine(Path.GetTempPath(), $"mgr-keys-{Guid.NewGuid():N}.json");
+        try
+        {
+            AppSettingsStore.Save(new AppSettings { ToolKeys = keys }, path);
+            Assert.Equal(keys.OrderBy(k => k.Key), AppSettingsStore.Load(path).ToolKeys.OrderBy(k => k.Key));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public Task ChoosingAPenKeepsTheFontAndTheOtherWayAround() =>
+        BoardDriver.RunAsync(board =>
+        {
+            PreferencesWindow preferences = board.Window.OpenPreferences();
+            int Index(string key) => Array.FindIndex(PreferencesWindow.Transcriptions, t => t.Key == key);
+
+            preferences.TranscriptionBox.SelectedIndex = Index("Marker");
+            Assert.Equal(TranscriptionStyle.Handwriting, board.Window.Settings.Transcription);
+            Assert.Equal(HandwritingPen.Marker, board.Window.Settings.HandwritingPen);
+            Assert.Equal(HandwritingPen.Marker, preferences.TranscriptionPreview.Look.Pen);
+
+            preferences.TranscriptionBox.SelectedIndex = Index("Cambria");
+            Assert.Equal(TranscriptionStyle.Typeset, board.Window.Settings.Transcription);
+            Assert.Equal(TypesetFont.Cambria, board.Window.Settings.TypesetFont);
+            Assert.Equal(HandwritingPen.Marker, board.Window.Settings.HandwritingPen);
+            Assert.True(preferences.LetterStyleBox.IsEnabled);
+
+            // Reabrir mostra a escolha feita.
+            preferences.Close();
+            Assert.Equal(Index("Cambria"), board.Window.OpenPreferences().TranscriptionBox.SelectedIndex);
+            return Task.CompletedTask;
+        });
+
+    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+    private static void Press(Window window, Key key, RawInputModifiers modifiers = RawInputModifiers.None) =>
+        window.KeyPress(key, modifiers, key switch
+        {
+            Key.Q => PhysicalKey.Q,
+            Key.F => PhysicalKey.F,
+            Key.V => PhysicalKey.V,
+            Key.Back => PhysicalKey.Backspace,
+            _ => PhysicalKey.None,
+        }, null);
+}

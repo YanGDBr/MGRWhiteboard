@@ -198,6 +198,7 @@ internal sealed class BoardDriver
         Avalonia.Input.Key.T => PhysicalKey.T,
         Avalonia.Input.Key.H => PhysicalKey.H,
         Avalonia.Input.Key.L => PhysicalKey.L,
+        Avalonia.Input.Key.Q => PhysicalKey.Q,
         Avalonia.Input.Key.K => PhysicalKey.K,
         Avalonia.Input.Key.A => PhysicalKey.A,
         Avalonia.Input.Key.C => PhysicalKey.C,

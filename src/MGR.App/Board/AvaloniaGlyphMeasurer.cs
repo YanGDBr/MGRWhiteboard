@@ -4,11 +4,13 @@ using System.Text;
 using Avalonia.Media;
 
 using MGR.Rendering;
+using MGR.Rendering.Handwriting;
 
 namespace MGR.App.Board;
 
 /// <summary>
-/// Mede e cria os textos das fórmulas com a STIX Two Math, embutida no app (SIL OFL 1.1).
+/// Mede e cria os textos das fórmulas na fonte tipográfica escolhida: a STIX Two Math, embutida no app
+/// (SIL OFL 1.1), ou a Cambria Math do Windows. Sem a Cambria Math instalada, usa a STIX.
 /// </summary>
 /// <remarks>
 /// A STIX Two Math não tem versão itálica; itálico sintético fica torto. Por isso, só na hora de
@@ -16,18 +18,33 @@ namespace MGR.App.Board;
 /// cursivo 𝓍, gótico 𝔵, sem serifa 𝗑). A árvore da expressão continua guardando a letra simples:
 /// é aparência, não conteúdo.
 /// </remarks>
-public sealed class AvaloniaGlyphMeasurer : IGlyphMeasurer
+public sealed class AvaloniaGlyphMeasurer(TypesetFont font = TypesetFont.Stix) : IGlyphMeasurer
 {
-    private static readonly FontFamily MathFamily = new("avares://MGRWhiteboard/Assets/Fonts#STIX Two Math");
+    private static readonly Typeface Stix = new(new FontFamily("avares://MGRWhiteboard/Assets/Fonts#STIX Two Math"));
 
-    private static readonly Typeface MathTypeface = new(MathFamily);
+    // A Cambria Math vem com o Windows; procurada uma vez só.
+    private static readonly Lazy<Typeface?> Cambria = new(() =>
+        FontManager.Current.SystemFonts.Any(f => f.Name == "Cambria Math") ? new Typeface(new FontFamily("Cambria Math")) : null);
 
+    private readonly Typeface _typeface = font == TypesetFont.Cambria && Cambria.Value is Typeface cambria ? cambria : Stix;
+
+    /// <summary>A Cambria Math está instalada (no Windows, sempre).</summary>
+    public static bool HasCambria => Cambria.Value is not null;
+
+    /// <summary>Texto na STIX Two Math (rótulos de sugestão e reserva da escrita à mão).</summary>
     public static FormattedText Format(string text, double fontSize, GlyphStyle style, IBrush brush) =>
-        new(Appearance(text, style), CultureInfo.InvariantCulture, FlowDirection.LeftToRight, MathTypeface, fontSize, brush);
+        Format(text, fontSize, style, brush, Stix);
+
+    /// <summary>Texto na fonte deste medidor.</summary>
+    public FormattedText Create(string text, double fontSize, GlyphStyle style, IBrush brush) =>
+        Format(text, fontSize, style, brush, _typeface);
+
+    private static FormattedText Format(string text, double fontSize, GlyphStyle style, IBrush brush, Typeface typeface) =>
+        new(Appearance(text, style), CultureInfo.InvariantCulture, FlowDirection.LeftToRight, typeface, fontSize, brush);
 
     public GlyphExtent Measure(string text, double fontSize, GlyphStyle style)
     {
-        FormattedText formatted = Format(text, fontSize, style, Brushes.Black);
+        FormattedText formatted = Create(text, fontSize, style, Brushes.Black);
 
         // A altura de linha da fonte inclui folgas; para empilhar frações e expoentes usamos
         // a altura típica de algarismos e letras, que é o que a escrita à mão ocupa.

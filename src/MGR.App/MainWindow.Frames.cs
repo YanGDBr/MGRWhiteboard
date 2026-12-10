@@ -23,7 +23,7 @@ public partial class MainWindow
     {
         if (!Board.HasAnySelection)
         {
-            StatusText.Text = Text("Frame.Nothing");
+            StatusText.Text = LassoMessage("Frame.Nothing");
             return false;
         }
 

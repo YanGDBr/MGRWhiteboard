@@ -25,13 +25,13 @@ public partial class MainWindow
     {
         var commands = new List<AppCommand>
         {
-            new(Text("Command.Hand"), Text("Command.Hand.Keys"), () => SelectTool(BoardTool.Hand)),
-            new(Text("Command.FormulaPen"), "F", () => SelectTool(BoardTool.FormulaPen)),
-            new(Text("Command.FreePen"), "P", () => SelectTool(BoardTool.FreePen)),
-            new(Text("Command.Highlighter"), "H", () => SelectTool(BoardTool.Highlighter)),
-            new(Text("Command.Shapes"), "G", () => SelectTool(BoardTool.Shapes)),
-            new(Text("Command.Solids"), "S", () => SelectTool(BoardTool.Solids)),
-            new(Text("Command.Eraser"), "E", () => SelectTool(BoardTool.Eraser)),
+            new(Text("Command.Hand"), string.Join(" · ", new[] { KeyLabel(BoardTool.Hand), Text("Command.Hand.Keys") }.Where(k => k.Length > 0)), () => SelectTool(BoardTool.Hand)),
+            new(Text("Command.FormulaPen"), KeyLabel(BoardTool.FormulaPen), () => SelectTool(BoardTool.FormulaPen)),
+            new(Text("Command.FreePen"), KeyLabel(BoardTool.FreePen), () => SelectTool(BoardTool.FreePen)),
+            new(Text("Command.Highlighter"), KeyLabel(BoardTool.Highlighter), () => SelectTool(BoardTool.Highlighter)),
+            new(Text("Command.Shapes"), KeyLabel(BoardTool.Shapes), () => SelectTool(BoardTool.Shapes)),
+            new(Text("Command.Solids"), KeyLabel(BoardTool.Solids), () => SelectTool(BoardTool.Solids)),
+            new(Text("Command.Eraser"), KeyLabel(BoardTool.Eraser), () => SelectTool(BoardTool.Eraser)),
             new(Text("Command.EraserStroke"), string.Empty, () =>
             {
                 SelectTool(BoardTool.Eraser);
@@ -42,9 +42,9 @@ public partial class MainWindow
                 SelectTool(BoardTool.Eraser);
                 SetEraser(EraserMode.Partial, Board.EraserSize);
             }),
-            new(Text("Command.Lasso"), "L", () => SelectTool(BoardTool.Lasso)),
-            new(Text("Command.Text"), "T", () => SelectTool(BoardTool.Text)),
-            new(Text("Command.TypedFormula"), "M", () => SelectTool(BoardTool.TypedFormula)),
+            new(Text("Command.Lasso"), KeyLabel(BoardTool.Lasso), () => SelectTool(BoardTool.Lasso)),
+            new(Text("Command.Text"), KeyLabel(BoardTool.Text), () => SelectTool(BoardTool.Text)),
+            new(Text("Command.TypedFormula"), KeyLabel(BoardTool.TypedFormula), () => SelectTool(BoardTool.TypedFormula)),
             new(Text("Command.ConvertNow"), "Enter", () => _recognition.ConvertNow()),
             new(Text("Command.Undo"), "Ctrl+Z", Undo),
             new(Text("Command.Redo"), "Ctrl+Y", Redo),

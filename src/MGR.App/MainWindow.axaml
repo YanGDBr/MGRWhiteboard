@@ -100,36 +100,36 @@
 
       <Border Classes="floating" HorizontalAlignment="Center">
         <StackPanel Orientation="Horizontal" Spacing="2">
-          <ToggleButton x:Name="HandButton" Classes="tool" ToolTip.Tip="{DynamicResource Tool.Hand}">
+          <ToggleButton x:Name="HandButton" Classes="tool">
             <Path Classes="icon" Data="{StaticResource Icon.Hand}" />
           </ToggleButton>
-          <ToggleButton x:Name="LassoButton" Classes="tool" ToolTip.Tip="{DynamicResource Tool.Lasso}">
+          <ToggleButton x:Name="LassoButton" Classes="tool">
             <Path Classes="icon" Data="{StaticResource Icon.Lasso}" />
           </ToggleButton>
           <Border Classes="separator" />
-          <ToggleButton x:Name="FormulaPenButton" Classes="tool" ToolTip.Tip="{DynamicResource Tool.FormulaPen}">
+          <ToggleButton x:Name="FormulaPenButton" Classes="tool">
             <Path Classes="icon" Data="{StaticResource Icon.PenFormula}" />
           </ToggleButton>
-          <ToggleButton x:Name="FreePenButton" Classes="tool" ToolTip.Tip="{DynamicResource Tool.FreePen}">
+          <ToggleButton x:Name="FreePenButton" Classes="tool">
             <Path Classes="icon" Data="{StaticResource Icon.PenFree}" />
           </ToggleButton>
-          <ToggleButton x:Name="HighlighterButton" Classes="tool" ToolTip.Tip="{DynamicResource Tool.Highlighter}">
+          <ToggleButton x:Name="HighlighterButton" Classes="tool">
             <Path Classes="icon" Data="{StaticResource Icon.Highlighter}" />
           </ToggleButton>
-          <ToggleButton x:Name="ShapesButton" Classes="tool" ToolTip.Tip="{DynamicResource Tool.Shapes}">
+          <ToggleButton x:Name="ShapesButton" Classes="tool">
             <Path Classes="icon" Data="{StaticResource Icon.Shapes}" />
           </ToggleButton>
-          <ToggleButton x:Name="SolidsButton" Classes="tool" ToolTip.Tip="{DynamicResource Tool.Solids}">
+          <ToggleButton x:Name="SolidsButton" Classes="tool">
             <Path Classes="icon" Data="{StaticResource Icon.Solids}" />
           </ToggleButton>
-          <ToggleButton x:Name="EraserButton" Classes="tool" ToolTip.Tip="{DynamicResource Tool.Eraser}">
+          <ToggleButton x:Name="EraserButton" Classes="tool">
             <Path Classes="icon" Data="{StaticResource Icon.Eraser}" />
           </ToggleButton>
           <Border Classes="separator" />
-          <ToggleButton x:Name="TypedFormulaButton" Classes="tool" ToolTip.Tip="{DynamicResource Tool.TypedFormula}">
+          <ToggleButton x:Name="TypedFormulaButton" Classes="tool">
             <Path Classes="icon" Data="{StaticResource Icon.TypedFormula}" />
           </ToggleButton>
-          <ToggleButton x:Name="TextButton" Classes="tool" ToolTip.Tip="{DynamicResource Tool.Text}">
+          <ToggleButton x:Name="TextButton" Classes="tool">
             <Path Classes="icon" Data="{StaticResource Icon.Text}" />
           </ToggleButton>
           <Button x:Name="PasteImageButton" Classes="tool" ToolTip.Tip="{DynamicResource Action.PasteImage}">

@@ -1,5 +1,8 @@
+using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+
+using Avalonia.Input;
 
 using MGR.App.Board;
 using MGR.Core.Ink;
@@ -43,6 +46,16 @@ public sealed record AppSettings
     /// <summary>Como a notação convertida aparece: escrita à mão caprichada (padrão) ou tipográfica.</summary>
     public TranscriptionStyle Transcription { get; init; } = TranscriptionStyle.Handwriting;
 
+    /// <summary>Caneta da escrita à mão: caprichada (padrão), fina, marcador ou corrida.</summary>
+    public HandwritingPen HandwritingPen { get; init; } = HandwritingPen.Neat;
+
+    /// <summary>Fonte da notação tipográfica.</summary>
+    public TypesetFont TypesetFont { get; init; } = TypesetFont.Stix;
+
+    /// <summary>Aparência completa da transcrição, montada das preferências acima.</summary>
+    [JsonIgnore]
+    public TranscriptionLook Look => new(Transcription, HandwritingPen, TypesetFont, new LetterStyle(LetterStyle));
+
     /// <summary>Como as letras (variáveis) aparecem na notação tipográfica.</summary>
     public GlyphStyle LetterStyle { get; init; } = GlyphStyle.Italic;
 
@@ -51,6 +64,9 @@ public sealed record AppSettings
 
     /// <summary>O que a roda do mouse faz: rolar a lousa (Ctrl + roda dá zoom) ou zoom.</summary>
     public WheelAction WheelAction { get; init; } = WheelAction.Scroll;
+
+    /// <summary>Tecla de cada ferramenta (<see cref="Key.None"/>: sem atalho).</summary>
+    public ImmutableDictionary<BoardTool, Key> ToolKeys { get; init; } = ToolShortcuts.Default;
 
     /// <summary>Ao abrir o app, reabrir a última lousa usada.</summary>
     public bool ReopenLastBoard { get; init; } = true;
@@ -101,6 +117,8 @@ public sealed record AppSettings
         Conversion = Enum.IsDefined(Conversion) ? Conversion : Default.Conversion,
         LetterStyle = Enum.IsDefined(LetterStyle) ? LetterStyle : Default.LetterStyle,
         Transcription = Enum.IsDefined(Transcription) ? Transcription : Default.Transcription,
+        HandwritingPen = Enum.IsDefined(HandwritingPen) ? HandwritingPen : Default.HandwritingPen,
+        TypesetFont = Enum.IsDefined(TypesetFont) ? TypesetFont : Default.TypesetFont,
         Background = Enum.IsDefined(Background) ? Background : Default.Background,
         WheelAction = Enum.IsDefined(WheelAction) ? WheelAction : Default.WheelAction,
         EraserMode = Enum.IsDefined(EraserMode) ? EraserMode : Default.EraserMode,
@@ -108,6 +126,7 @@ public sealed record AppSettings
         ShapePreset = Enum.IsDefined(ShapePreset) ? ShapePreset : Default.ShapePreset,
         ShapeFill = Enum.IsDefined(ShapeFill) ? ShapeFill : Default.ShapeFill,
         EraserSize = double.IsFinite(EraserSize) && EraserSize is >= 2 and <= 60 ? EraserSize : Default.EraserSize,
+        ToolKeys = ToolShortcuts.Sanitize(ToolKeys),
         HighlighterWidth = double.IsFinite(HighlighterWidth) && HighlighterWidth is >= 4 and <= 60 ? HighlighterWidth : Default.HighlighterWidth,
     };
 }

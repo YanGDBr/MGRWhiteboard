@@ -1,3 +1,5 @@
+using System.Globalization;
+
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -143,6 +145,14 @@ public partial class MainWindow : Window
             return;
         }
 
+        // Teclas das ferramentas, configuráveis nas Preferências (só a tecla, sem Ctrl, Alt ou Shift).
+        if (e.KeyModifiers == KeyModifiers.None && ToolShortcuts.ToolFor(_settings.ToolKeys, e.Key) is BoardTool tool)
+        {
+            SelectTool(tool);
+            e.Handled = true;
+            return;
+        }
+
         bool ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
         bool shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         switch (e.Key)
@@ -153,27 +163,6 @@ public partial class MainWindow : Window
                 break;
             case Key.Z when ctrl:
                 Undo();
-                break;
-            case Key.P when !ctrl:
-                SelectTool(BoardTool.FreePen);
-                break;
-            case Key.F when !ctrl:
-                SelectTool(BoardTool.FormulaPen);
-                break;
-            case Key.E when !ctrl:
-                SelectTool(BoardTool.Eraser);
-                break;
-            case Key.L when !ctrl:
-                SelectTool(BoardTool.Lasso);
-                break;
-            case Key.G when !ctrl:
-                SelectTool(BoardTool.Shapes);
-                break;
-            case Key.H when !ctrl:
-                SelectTool(BoardTool.Highlighter);
-                break;
-            case Key.S when !ctrl:
-                SelectTool(BoardTool.Solids);
                 break;
             case Key.Enter when e.Source is not Button:
                 _recognition.ConvertNow();
@@ -504,10 +493,11 @@ public partial class MainWindow : Window
             ThemeMode.Dark => ThemeVariant.Dark,
             _ => ThemeVariant.Default,
         };
-        Board.UseTranscription(_settings.Transcription, new MGR.Rendering.LetterStyle(_settings.LetterStyle));
+        Board.UseTranscription(_settings.Look);
         Board.BackgroundPattern = _settings.Background;
         Board.WheelAction = _settings.WheelAction;
         UpdateBackgroundMenu();
+        UpdateToolTips();
     }
 
     /// <summary>Perfil em uso (exposto para os testes de interface).</summary>
@@ -528,6 +518,33 @@ public partial class MainWindow : Window
     }
 
     private static string Text(string key) => Application.Current?.FindResource(key) as string ?? key;
+
+    /// <summary>Tecla da ferramenta para mostrar ("F"); vazio se ela não tem atalho.</summary>
+    internal string KeyLabel(BoardTool tool) =>
+        ToolShortcuts.Label(_settings.ToolKeys.TryGetValue(tool, out Key key) ? key : Key.None);
+
+    /// <summary>" (F)" para pôr depois do nome da ferramenta; vazio se ela não tem atalho.</summary>
+    private string KeyHint(BoardTool tool) => KeyLabel(tool) is { Length: > 0 } label ? $" ({label})" : "";
+
+    /// <summary>Dicas dos botões das ferramentas, com a tecla atual de cada uma.</summary>
+    private void UpdateToolTips()
+    {
+        (Control Button, BoardTool Tool, string Resource)[] buttons =
+        [
+            (HandButton, BoardTool.Hand, "Tool.Hand"), (LassoButton, BoardTool.Lasso, "Tool.Lasso"),
+            (FormulaPenButton, BoardTool.FormulaPen, "Tool.FormulaPen"), (FreePenButton, BoardTool.FreePen, "Tool.FreePen"),
+            (HighlighterButton, BoardTool.Highlighter, "Tool.Highlighter"), (ShapesButton, BoardTool.Shapes, "Tool.Shapes"),
+            (SolidsButton, BoardTool.Solids, "Tool.Solids"), (EraserButton, BoardTool.Eraser, "Tool.Eraser"),
+            (TypedFormulaButton, BoardTool.TypedFormula, "Tool.TypedFormula"), (TextButton, BoardTool.Text, "Tool.Text"),
+        ];
+        foreach ((Control button, BoardTool tool, string resource) in buttons)
+        {
+            ToolTip.SetTip(button, Text(resource) + KeyHint(tool));
+        }
+    }
+
+    /// <summary>Aviso que manda selecionar com o laço, citando a tecla atual dele.</summary>
+    private string LassoMessage(string key) => string.Format(CultureInfo.CurrentCulture, Text(key), KeyHint(BoardTool.Lasso));
 
     private static string Format(string key, params object[] args) =>
         string.Format(System.Globalization.CultureInfo.CurrentCulture, Text(key), args);

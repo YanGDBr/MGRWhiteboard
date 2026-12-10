@@ -36,7 +36,7 @@ public sealed partial class BoardCanvas : Control
     private const double EraserRadius = 8;
 
     private readonly Viewport _viewport = new();
-    private FormulaPainter _painter = new(TranscriptionStyle.Handwriting);
+    private FormulaPainter _painter = new(TranscriptionLook.Default);
     private readonly Dictionary<ItemId, (TextItem Item, MathLayout? Layout)> _formulaCache = [];
     private readonly Dictionary<Guid, (MathLayout Layout, double FontSize)> _layoutCache = [];
     private readonly List<InkPoint> _currentPoints = [];
@@ -176,12 +176,12 @@ public sealed partial class BoardCanvas : Control
     }
 
     /// <summary>
-    /// Como as expressões convertidas aparecem: escrita à mão caprichada ou tipográfica, e o estilo das
-    /// letras na tipográfica. Só a aparência muda; a árvore da expressão continua a mesma.
+    /// Como as expressões convertidas aparecem: escrita à mão (e a caneta) ou tipográfica (a fonte e o estilo
+    /// das letras). Só a aparência muda; a árvore da expressão continua a mesma.
     /// </summary>
-    public void UseTranscription(TranscriptionStyle style, LetterStyle letters)
+    public void UseTranscription(TranscriptionLook look)
     {
-        _painter = new FormulaPainter(style, letters);
+        _painter = new FormulaPainter(look);
         _layoutCache.Clear();
         _formulaCache.Clear();
         InvalidateVisual();

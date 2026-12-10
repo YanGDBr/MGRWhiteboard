@@ -108,6 +108,27 @@ public sealed class HandwritingTests
     }
 
     [Fact]
+    public void EachPenWritesWithItsOwnWidthAndSlant()
+    {
+        MathLayout layout = Layout(Row(Symbol("x", SymbolRole.Identifier), Symbol("2", SymbolRole.Digit)));
+
+        double Width(HandwritingPen pen) => HandwritingInk.Write(layout, seed: 9, pen: pen).Strokes.Max(s => s.Width);
+
+        // O marcador é o mais grosso e a caneta fina, a mais fina; a mesma caneta escreve sempre igual.
+        Assert.True(Width(HandwritingPen.Marker) > 1.4 * Width(HandwritingPen.Neat));
+        Assert.True(Width(HandwritingPen.Fine) < 0.8 * Width(HandwritingPen.Neat));
+        Assert.Equal(
+            HandwritingInk.Write(layout, seed: 9, pen: HandwritingPen.Quick).Strokes.SelectMany(s => s.Points),
+            HandwritingInk.Write(layout, seed: 9, pen: HandwritingPen.Quick).Strokes.SelectMany(s => s.Points));
+        Assert.True(HandwritingPenStyle.Quick.Slant > HandwritingPenStyle.Neat.Slant);
+        Assert.True(HandwritingPenStyle.Fine.Slant < HandwritingPenStyle.Neat.Slant);
+
+        // Marcador e caneta fina têm espessura constante; a caprichada e a corrida simulam pressão.
+        Assert.False(HandwritingInk.OutlineOptions(3, HandwritingPen.Marker).SimulatePressure);
+        Assert.True(HandwritingInk.OutlineOptions(3, HandwritingPen.Quick).SimulatePressure);
+    }
+
+    [Fact]
     public void PenSlowsDownAtTheEndsOfAStroke()
     {
         // Reta de 1 em: os pontos ficam mais juntos nas pontas (caneta lenta, traço mais cheio) que no meio.

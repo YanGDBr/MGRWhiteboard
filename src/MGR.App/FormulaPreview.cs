@@ -22,17 +22,20 @@ public sealed class FormulaPreview : Control
     // Álgebra, física e química, como no roteiro de teste.
     private static readonly string[] Samples = ["x^2 + 2x = 3", "v = Δs/Δt", "N_2 + 3H_2 <=> 2NH_3"];
 
-    private FormulaPainter _painter = new(TranscriptionStyle.Handwriting);
+    private FormulaPainter _painter = new(TranscriptionLook.Default);
     private IReadOnlyList<MathLayout> _layouts = [];
 
-    public FormulaPreview() => Show(TranscriptionStyle.Handwriting, LetterStyle.Italic);
+    public FormulaPreview() => Show(TranscriptionLook.Default);
 
     /// <summary>Estilo mostrado agora (para os testes).</summary>
     internal TranscriptionStyle Style => _painter.Style;
 
-    public void Show(TranscriptionStyle style, LetterStyle letters)
+    /// <summary>Aparência mostrada agora (para os testes).</summary>
+    internal TranscriptionLook Look => _painter.Look;
+
+    public void Show(TranscriptionLook look)
     {
-        _painter = new FormulaPainter(style, letters);
+        _painter = new FormulaPainter(look);
         _layouts = [.. Samples.Select(sample => _painter.Layout(sample, FontSize))];
         InvalidateMeasure();
         InvalidateVisual();

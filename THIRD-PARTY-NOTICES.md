@@ -13,6 +13,8 @@
 | [xUnit.net v3](https://github.com/xunit/xunit) | Testes (não distribuído) | Apache 2.0 |
 | [Avalonia.Headless](https://github.com/AvaloniaUI/Avalonia) | Testes de interface (não distribuído) | MIT |
 
+A transcrição tipográfica "como no Word" usa a fonte Cambria Math que vem instalada com o Windows. Ela não é distribuída com o app; sem ela, o app usa a STIX Two Math.
+
 O CSharpMath foi avaliado na prova de renderização (`tools/MGR.RenderingSpike`) e não é usado pelo app.
 
 ## Aviso de origem dos dados do classificador de símbolos
