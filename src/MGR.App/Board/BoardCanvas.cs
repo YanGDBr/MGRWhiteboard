@@ -113,6 +113,7 @@ public sealed partial class BoardCanvas : Control
         _erasingItems.Clear();
         _selection.Clear();
         _selectedItems.Clear();
+        _revealedCovers.Clear();
         _bitmaps.Clear();
         _geometryCache.Clear();
         _formulaCache.Clear();
@@ -303,6 +304,7 @@ public sealed partial class BoardCanvas : Control
                 }
             }
 
+            DrawCovers(context, document);
             DrawSelectionChrome(context);
             DrawEraserCursor(context);
             DrawSolidPreview(context);
@@ -357,6 +359,12 @@ public sealed partial class BoardCanvas : Control
         Point board = _viewport.ToBoard(screen);
         e.Pointer.Capture(this);
         _lastPointerBoard = board;
+        if (PressCover(Document, board))
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (Tool is BoardTool.Text or BoardTool.TypedFormula)
         {
             // Clicar num texto ou numa fórmula digitada edita o item, cada um no seu modo.
@@ -969,6 +977,9 @@ public sealed partial class BoardCanvas : Control
                 break;
             case SolidItem solid:
                 DrawSolid(context, solid.Kind, solid.Placement, solid.Style.Width, overrideBrush ?? BrushFor(solid.Style), solid.Fill);
+                break;
+            case CoverItem:
+                // Os cartões são desenhados por último, por cima da escrita (DrawCovers).
                 break;
         }
     }

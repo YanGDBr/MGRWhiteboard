@@ -26,10 +26,11 @@ public static class BoardFile
     public const string Extension = ".mgrwb";
 
     /// <summary>
-    /// Versão mais nova que este app lê. A gravação usa a versão 1 enquanto a lousa não tem nada da 2
-    /// (sólidos 3D e polígonos além de retângulo e triângulo), para continuar abrindo nas versões anteriores.
+    /// Versão mais nova que este app lê. A gravação usa a menor versão que descreve a lousa, para ela
+    /// continuar abrindo nas versões anteriores do app: 1 sem nada novo, 2 com sólidos 3D e polígonos além de
+    /// retângulo e triângulo, 3 com cartões que escondem a resposta.
     /// </summary>
-    public const int FormatVersion = 2;
+    public const int FormatVersion = 3;
 
     private const string ManifestEntry = "manifest.json";
     private const string BoardEntry = "board.json";
@@ -61,7 +62,8 @@ public static class BoardFile
         var manifest = new JsonObject
         {
             ["format"] = FormatName,
-            ["version"] = document.Items.Any(i => i is SolidItem or ShapeItem { Kind: ShapeKind.Polygon }) ? 2 : 1,
+            ["version"] = document.Items.Any(i => i is CoverItem) ? 3
+                : document.Items.Any(i => i is SolidItem or ShapeItem { Kind: ShapeKind.Polygon }) ? 2 : 1,
             ["app"] = "MGRWhiteboard",
             ["savedAt"] = DateTimeOffset.Now.ToString("O", CultureInfo.InvariantCulture),
         };
@@ -260,6 +262,10 @@ public static class BoardFile
                 json["width"] = solid.Style.Width;
                 WriteFill(json, solid.Fill);
                 break;
+            case CoverItem cover:
+                json["type"] = "cover";
+                json["placement"] = BoundsToJson(cover.Placement);
+                break;
             default:
                 throw new NotSupportedException($"Item desconhecido: {item.GetType().Name}");
         }
@@ -291,6 +297,7 @@ public static class BoardFile
                 new StrokeStyle((uint)json["color"]!, (double)json["width"]!),
                 version,
                 ReadFill(json)),
+            "cover" => new CoverItem(id, BoundsFromJson(json["placement"]), version),
             var other => throw new InvalidDataException($"Item desconhecido no arquivo: {other}"),
         };
     }

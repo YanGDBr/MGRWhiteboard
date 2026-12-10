@@ -75,6 +75,32 @@ public sealed class ImageItem : BoardItem
     public override BoardItem WithId(ItemId id) => new ImageItem(id, ImageKey, Placement);
 }
 
+/// <summary>
+/// Cartão que esconde uma região da lousa (a resposta de um exercício, para refazer e conferir depois).
+/// Só cobre: o que está embaixo continua intacto. Mostrar ou esconder é estado da tela, não do documento.
+/// </summary>
+public sealed class CoverItem : BoardItem
+{
+    public CoverItem(ItemId id, Bounds placement, int version = 1)
+        : base(id, version)
+    {
+        if (placement.IsEmpty || placement.Width <= 0 || placement.Height <= 0)
+        {
+            throw new ArgumentException("O cartão precisa de uma área com largura e altura.", nameof(placement));
+        }
+
+        Placement = placement;
+    }
+
+    public Bounds Placement { get; }
+
+    public override Bounds Bounds => Placement;
+
+    public override BoardItem Transform(Transform2D transform) => new CoverItem(Id, transform.Apply(Placement), Version + 1);
+
+    public override BoardItem WithId(ItemId id) => new CoverItem(id, Placement);
+}
+
 /// <summary>Texto digitado. A área é medida pela interface ao criar ou editar.</summary>
 public sealed class TextItem : BoardItem
 {

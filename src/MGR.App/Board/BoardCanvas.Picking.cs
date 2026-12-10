@@ -22,7 +22,12 @@ public sealed partial class BoardCanvas
     {
         double tolerance = PickTolerance / _viewport.Scale;
 
-        // Expressões e traços são desenhados por cima dos itens, então vêm primeiro.
+        // Os cartões ficam por cima de tudo; depois, expressões e traços, desenhados por cima dos itens.
+        if (PickCover(document, board, tolerance) is { } cover)
+        {
+            return ([], cover.Id);
+        }
+
         foreach (ConvertedExpression expression in document.Expressions.Reverse())
         {
             if (DrawnBounds(expression).Inflate(tolerance).Contains(board.X, board.Y))
@@ -56,7 +61,7 @@ public sealed partial class BoardCanvas
 
         for (int i = document.Items.Count - 1; i >= 0; i--)
         {
-            if (Hits(document.Items[i], board, tolerance))
+            if (document.Items[i] is not CoverItem && Hits(document.Items[i], board, tolerance))
             {
                 return ([], document.Items[i].Id);
             }

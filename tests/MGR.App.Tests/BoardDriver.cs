@@ -205,6 +205,7 @@ internal sealed class BoardDriver
         Avalonia.Input.Key.D => PhysicalKey.D,
         Avalonia.Input.Key.V => PhysicalKey.V,
         Avalonia.Input.Key.Escape => PhysicalKey.Escape,
+        Avalonia.Input.Key.Delete => PhysicalKey.Delete,
         Avalonia.Input.Key.F1 => PhysicalKey.F1,
         Avalonia.Input.Key.Left => PhysicalKey.ArrowLeft,
         Avalonia.Input.Key.Right => PhysicalKey.ArrowRight,

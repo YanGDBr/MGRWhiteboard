@@ -143,6 +143,15 @@
   <sys:String x:Key="Pen.Color.Hex">Ou digite o código da cor</sys:String>
   <sys:String x:Key="Pen.Color.Use">Usar</sys:String>
   <sys:String x:Key="Pen.Color.Invalid">Código de cor inválido: use #RRGGBB, por exemplo #1E90FF.</sys:String>
+  <sys:String x:Key="Command.Cover">Esconder a seleção num cartão (resposta)</sys:String>
+  <sys:String x:Key="Command.ShowAllCovers">Abrir todos os cartões de resposta</sys:String>
+  <sys:String x:Key="Command.HideAllCovers">Fechar todos os cartões de resposta</sys:String>
+  <sys:String x:Key="Cover.Show">Mostrar</sys:String>
+  <sys:String x:Key="Cover.Hide">Esconder</sys:String>
+  <sys:String x:Key="Cover.Title">Resposta escondida</sys:String>
+  <sys:String x:Key="Cover.Hint">Clique para mostrar</sys:String>
+  <sys:String x:Key="Cover.Nothing">Selecione com o laço{0} a resposta que quer esconder.</sys:String>
+  <sys:String x:Key="Cover.Created">Resposta escondida: refaça o exercício e clique no cartão para conferir.</sys:String>
   <sys:String x:Key="Command.BringToFront">Trazer para frente</sys:String>
   <sys:String x:Key="Command.SendToBack">Enviar para trás</sys:String>
   <sys:String x:Key="Order.Nothing">Selecione com o laço{0} as formas, textos ou imagens que quer pôr na frente ou atrás. A escrita fica sempre por cima.</sys:String>

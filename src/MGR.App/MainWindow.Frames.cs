@@ -54,10 +54,31 @@ public partial class MainWindow
         Item(Text("Command.Copy"), () => _ = CopyAsync()),
         Item(Text("Command.Cut"), () => _ = CopyAsync(cut: true)),
         Item(Text("Command.Duplicate"), () => Duplicate()),
+        Item(Text("Command.Cover"), () => CoverSelection()),
         Item(Text("Command.BringToFront"), () => ReorderSelection(toFront: true)),
         Item(Text("Command.SendToBack"), () => ReorderSelection(toFront: false)),
         Item(Text("Command.DeleteSelection"), DeleteSelection),
     ];
+
+    /// <summary>
+    /// Esconde a seleção num cartão de resposta (um pouco maior que ela); o cartão começa fechado e a
+    /// seleção é desfeita, para a resposta sumir na hora. Devolve o cartão criado.
+    /// </summary>
+    internal MGR.Core.Items.CoverItem? CoverSelection()
+    {
+        if (!Board.HasAnySelection)
+        {
+            StatusText.Text = LassoMessage("Cover.Nothing");
+            return null;
+        }
+
+        double margin = 8 / Board.ViewScale;
+        var cover = new MGR.Core.Items.CoverItem(MGR.Core.Items.ItemId.New(), Board.SelectionArea.Inflate(margin));
+        _history.Execute(DocumentCommands.AddItem(cover));
+        Board.ClearSelection();
+        StatusText.Text = Text("Cover.Created");
+        return cover;
+    }
 
     /// <summary>Traz os itens selecionados para frente ou os envia para trás dos outros itens.</summary>
     internal void ReorderSelection(bool toFront)

@@ -176,6 +176,7 @@ public static class DocumentCommands
         string description = item switch
         {
             ImageItem => "Colar imagem",
+            CoverItem => "Esconder",
             TextItem { IsFormula: true } => "Adicionar fórmula",
             TextItem => "Adicionar texto",
             _ => "Adicionar forma",
