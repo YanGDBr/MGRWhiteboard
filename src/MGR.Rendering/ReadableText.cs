@@ -53,6 +53,25 @@ public static class ReadableText
                 AppendScript(text, script.Subscript, Subscripts, "_");
                 AppendScript(text, script.Superscript, Superscripts, "^");
                 break;
+            case PrescriptNode prescript:
+                AppendScript(text, prescript.Superscript, Superscripts, "^");
+                AppendScript(text, prescript.Subscript, Subscripts, "_");
+                Append(text, prescript.Base);
+                break;
+            case StackNode stack:
+                Append(text, stack.Base);
+                if (stack.Over is not null)
+                {
+                    text.Append("^(").Append(Format(stack.Over)).Append(')');
+                }
+
+                if (stack.Under is not null)
+                {
+                    text.Append("_(").Append(Format(stack.Under)).Append(')');
+                }
+
+                text.Append(' ');
+                break;
             case AccentNode accent:
                 // Cada caractere da base com a marca combinante: F⃗, x̄, A̅B̅.
                 string mark = accent.Kind == AccentKind.Arrow ? "\u20D7" : "\u0305";

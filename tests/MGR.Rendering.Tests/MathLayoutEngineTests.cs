@@ -240,6 +240,26 @@ public sealed class MathLayoutEngineTests
         Assert.True(narrow.Paths[0].Left >= -1e-9);
     }
 
+    [Fact]
+    public void ArrowStretchesUnderItsConditionAndIsotopeScriptsSitOnTheLeft()
+    {
+        MathLayout plain = _engine.Layout(MathTextParser.Parse(@"\xrightarrow{Δ}"), 20);
+        MathLayout wide = _engine.Layout(MathTextParser.Parse(@"\xrightarrow[catalisador]{Δ}"), 20);
+        static double Shaft(MathLayout layout) => layout.Paths[0].Right - layout.Paths[0].Left;
+        Assert.True(Shaft(wide) > Shaft(plain), "a seta estica até cobrir a condição mais larga");
+        PlacedGlyph delta = plain.Glyphs.Single(g => g.Text == "Δ");
+        Assert.True(delta.Bottom < plain.Paths.Min(p => p.Top), "a condição fica acima da seta");
+        Assert.True(wide.Glyphs.Where(g => g.Text != "Δ").All(g => g.Top > wide.Paths.Max(p => p.Bottom)), "o catalisador fica embaixo");
+
+        MathLayout isotope = _engine.Layout(MathTextParser.Parse(@"{}^{14}_{6}C"), 20);
+        PlacedGlyph c = isotope.Glyphs.Single(g => g.Text == "C");
+        PlacedGlyph six = isotope.Glyphs.Single(g => g.Text == "6");
+        PlacedGlyph four = isotope.Glyphs.Single(g => g.Text == "4");
+        Assert.True(four.X + four.Metrics.Width <= c.X && six.X + six.Metrics.Width <= c.X, "os índices ficam à esquerda");
+        Assert.True(four.BaselineY < c.BaselineY && six.BaselineY > c.BaselineY);
+        Assert.Equal(four.X + four.Metrics.Width, six.X + six.Metrics.Width, 6);
+    }
+
     private sealed class FixedMeasurer : IGlyphMeasurer
     {
         public GlyphExtent Measure(string text, double fontSize, GlyphStyle style) =>

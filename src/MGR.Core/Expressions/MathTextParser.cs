@@ -210,6 +210,8 @@ public static class MathTextParser
         @"\Omega" => "Ω",
         @"\infty" => "∞",
         @"\degree" => "°",
+        @"\uparrow" => "↑",
+        @"\downarrow" => "↓",
         @"\cdot" => "·",
         @"\times" => "×",
         @"\pm" => "±",
@@ -280,7 +282,7 @@ public static class MathTextParser
             }
 
             string command = text[start..position];
-            return command is @"\frac" or @"\sqrt" ? command
+            return command is @"\frac" or @"\sqrt" or @"\overset" or @"\underset" or @"\xrightarrow" or @"\xleftarrow" or @"\xrightleftharpoons" ? command
                 : AccentOf(command) is not null ? command
                 : CommandSymbol(command) ?? MathFunctions.MeaningOf(command[1..])
                 ?? throw Error(start, $"Comando desconhecido '{command}'");
@@ -447,7 +449,7 @@ public static class MathTextParser
 
         private bool StartsOperand() => Current.Value switch
         {
-            "{" or @"\frac" or @"\sqrt" or "√" or "∛" or "∜" => true,
+            "{" or @"\frac" or @"\sqrt" or "√" or "∛" or "∜" or @"\overset" or @"\underset" => true,
             string accent when AccentOf(accent) is not null => true,
             "(" or "[" => Current.ClosingIndex >= 0,
             ")" or "]" or "" => false,
@@ -474,6 +476,15 @@ public static class MathTextParser
             }
 
             MathNode original = ReadAtom();
+
+            // Depois de um operador, relação ou seta sem chaves, "^" e "_" são índices à esquerda do símbolo
+            // seguinte (+ ^{4}_{2}He), não do operador.
+            if (token.Value != "{" && original is SymbolNode { Role: SymbolRole.Operator or SymbolRole.Relation or SymbolRole.Arrow }
+                && Current.Value is "^" or "_")
+            {
+                return new Atom(original);
+            }
+
             MathNode scripted = ReadScripts(original, end);
             return new Atom(scripted, token.Value == "{" && ReferenceEquals(original, scripted) ? original : null);
         }
@@ -524,6 +535,10 @@ public static class MathTextParser
             Token token = Current;
             switch (token.Value)
             {
+                case "{" when token.ClosingIndex == _index + 1 && _tokens[_index + 2].Value is "^" or "_":
+                    // {}^{14}_{6}C: índices à esquerda do símbolo seguinte.
+                    _index += 2;
+                    return ReadPrescript();
                 case "{":
                     return ReadGroup();
                 case @"\frac":
@@ -531,11 +546,29 @@ public static class MathTextParser
                     return new FractionNode(ReadGroup(), ReadGroup(), []);
                 case @"\sqrt" or "√" or "∛" or "∜":
                     return ReadRoot();
+                case @"\xrightarrow" or @"\xleftarrow" or @"\xrightleftharpoons":
+                    return ReadConditionArrow();
+                case @"\overset":
+                {
+                    _index++;
+                    MathNode over = ReadGroup();
+                    MathNode below = ReadGroup();
+                    return below is StackNode { Over: null } stack ? stack with { Over = over } : new StackNode(below, over, null);
+                }
+
+                case @"\underset":
+                {
+                    _index++;
+                    MathNode under = ReadGroup();
+                    MathNode above = ReadGroup();
+                    return above is StackNode { Under: null } stack ? stack with { Under = under } : new StackNode(above, null, under);
+                }
+
                 case string command when AccentOf(command) is { } kind:
                     _index++;
                     return new AccentNode(Current.Value == "{" ? ReadGroup() : ReadAtom(), kind, []);
                 case "^" or "_":
-                    throw Error(token.Position, "Marcador de expoente ou índice inesperado");
+                    return ReadPrescript();
                 case "/":
                     throw Error(token.Position, "Barra de fração inesperada");
                 case "}" or "":
@@ -614,6 +647,70 @@ public static class MathTextParser
             }
 
             return ReadAtom();
+        }
+
+        /// <summary>Índices à esquerda (<c>^{14}_{6}C</c>): primeiro os índices, depois o símbolo que os recebe.</summary>
+        private PrescriptNode ReadPrescript()
+        {
+            MathNode? superscript = null, subscript = null;
+            while (Current.Value is "^" or "_")
+            {
+                Token marker = _tokens[_index++];
+                if (Current.Value is "" or "}" or ")" or "]" or "^" or "_")
+                {
+                    throw Error(Current.Position, "Esperava um átomo após o marcador de expoente ou índice");
+                }
+
+                MathNode script = ReadAtom();
+                if (marker.Value == "^")
+                {
+                    superscript = superscript is null ? script : throw Error(marker.Position, "O símbolo já tem um índice em cima");
+                }
+                else
+                {
+                    subscript = subscript is null ? script : throw Error(marker.Position, "O símbolo já tem um índice embaixo");
+                }
+            }
+
+            if (Current.Value is "" or "}" or ")" or "]" or "/")
+            {
+                throw Error(Current.Position, "Esperava o símbolo depois dos índices");
+            }
+
+            return new PrescriptNode(ReadAtom(), superscript, subscript);
+        }
+
+        /// <summary>Seta com condições: <c>\xrightarrow[embaixo]{em cima}</c> (o de cima pode ficar vazio).</summary>
+        private MathNode ReadConditionArrow()
+        {
+            string arrow = _tokens[_index++].Value switch
+            {
+                @"\xrightarrow" => "→",
+                @"\xleftarrow" => "←",
+                _ => "⇌",
+            };
+            MathNode? under = null;
+            if (Current.Value == "[" && Current.ClosingIndex >= 0)
+            {
+                int closing = Current.ClosingIndex;
+                _index++;
+                under = ReadRow(closing);
+                _index++;
+            }
+
+            MathNode? over;
+            if (Current.Value == "{" && Current.ClosingIndex == _index + 1)
+            {
+                _index += 2;
+                over = null;
+            }
+            else
+            {
+                over = ReadGroup();
+            }
+
+            SymbolNode symbol = Symbol(arrow);
+            return over is null && under is null ? symbol : new StackNode(symbol, over, under);
         }
 
         private MathNode ReadGroup()

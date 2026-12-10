@@ -135,6 +135,12 @@ public static class RecognitionEvaluator
             .Concat(script.Superscript is null ? [] : Leaves(script.Superscript))
             .Concat(script.Subscript is null ? [] : Leaves(script.Subscript)),
         SystemNode system => system.Lines.SelectMany(Leaves),
+        PrescriptNode prescript => (prescript.Superscript is null ? [] : Leaves(prescript.Superscript))
+            .Concat(prescript.Subscript is null ? [] : Leaves(prescript.Subscript))
+            .Concat(Leaves(prescript.Base)),
+        StackNode stack => Leaves(stack.Base)
+            .Concat(stack.Over is null ? [] : Leaves(stack.Over))
+            .Concat(stack.Under is null ? [] : Leaves(stack.Under)),
         // A seta do vetor conta como "→" e a barra de cima como "−", como o gravador anota os traços soltos.
         AccentNode accent => Leaves(accent.Base)
             .Append(new SymbolNode(accent.Kind == AccentKind.Arrow ? "→" : "−", SymbolRole.Other, accent.AccentStrokes)),

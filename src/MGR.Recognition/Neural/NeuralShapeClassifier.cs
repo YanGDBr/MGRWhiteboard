@@ -71,15 +71,19 @@ public sealed class NeuralShapeClassifier : ISymbolClassifier
         "√",
         // Porcentagem (C3, 10/12/2026): no HWRT, lida certo 110 vezes em 112, roubando 1 de 5.619 símbolos.
         "%",
+        // Gás e precipitado (C5, 10/12/2026): no HWRT, 24 de 24 e 22 de 22 certos, sem roubar nenhum símbolo. São
+        // raros nas anotações: entram só depois de ensinados (RareSymbols).
+        "↑", "↓",
     ]);
 
     /// <summary>
     /// Símbolos do vocabulário pouco usados nas anotações. Só entram na leitura depois que a pessoa ensina o
     /// símbolo em "Minha caligrafia" (com o peso <see cref="PersonalizationOptions.RareSymbolWeight"/> no
-    /// modelo): ligadas para todos, na escrita de mouse da pessoa o "t" virava "τ" e o "m", "Ω" ou "η".
+    /// modelo): ligadas para todos, na escrita de mouse da pessoa o "t" virava "τ" e o "m", "Ω" ou "η"; com
+    /// "↑" e "↓" ligadas, nenhuma leitura mudava, mas a certeza dos outros símbolos caía (menos conversões).
     /// </summary>
     public static FrozenSet<string> RareSymbols { get; } = FrozenSet.Create(StringComparer.Ordinal,
-        ["γ", "ε", "ζ", "η", "ι", "ν", "ξ", "τ", "φ", "ψ", "Γ", "Λ", "Ξ", "Φ", "Ψ", "Ω"]);
+        ["γ", "ε", "ζ", "η", "ι", "ν", "ξ", "τ", "φ", "ψ", "Γ", "Λ", "Ξ", "Φ", "Ψ", "Ω", "↑", "↓"]);
 
     /// <summary>
     /// Leituras que são o mesmo símbolo para o app: o "×" desenhado (a multiplicação é o ponto), os traços

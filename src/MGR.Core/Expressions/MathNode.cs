@@ -51,6 +51,23 @@ public sealed record ScriptNode(MathNode Base, MathNode? Superscript, MathNode? 
 }
 
 /// <summary>Fração empilhada, com os traços da barra desenhada.</summary>
+/// <summary>Índices à esquerda da base: número de massa em cima e número atômico embaixo (¹⁴₆C).</summary>
+public sealed record PrescriptNode(MathNode Base, MathNode? Superscript, MathNode? Subscript) : MathNode
+{
+    public override IEnumerable<StrokeId> SourceStrokes() =>
+        (Superscript?.SourceStrokes() ?? []).Concat(Subscript?.SourceStrokes() ?? []).Concat(Base.SourceStrokes());
+}
+
+/// <summary>
+/// Base com algo em cima e/ou embaixo, menores: as condições de uma seta de reação (Δ em cima, o
+/// catalisador embaixo).
+/// </summary>
+public sealed record StackNode(MathNode Base, MathNode? Over, MathNode? Under) : MathNode
+{
+    public override IEnumerable<StrokeId> SourceStrokes() =>
+        Base.SourceStrokes().Concat(Over?.SourceStrokes() ?? []).Concat(Under?.SourceStrokes() ?? []);
+}
+
 /// <summary>Marca sobre a base: barra (média x̄, segmento AB̄, conjugado z̄, dízima) ou seta (vetor F⃗).</summary>
 public enum AccentKind
 {

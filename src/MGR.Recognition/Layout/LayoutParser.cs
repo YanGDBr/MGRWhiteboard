@@ -45,16 +45,20 @@ public static partial class LayoutParser
         units = ExtractRoots(units);
         units = ExtractFractions(units);
         units = CombinePairs(units);
+        units = ExtractArrowConditions(units);
         units = ExtractAccents(units);
         units = MarkDecimalCommasAndDegrees(units);
         units = MarkAbsoluteBars(units);
-        bool chemistry = IsChemistry(units);
+        // Índices à esquerda (isótopos) também dizem que a linha é química.
+        Dictionary<Unit, (Unit Base, bool Superscript)> prescripts = FindPrescripts(units);
+        bool chemistry = prescripts.Count > 0 || IsChemistry(units);
         if (chemistry)
         {
             units = CirclesAsOxygen(units);
+            prescripts = FindPrescripts(units);
         }
 
-        List<RowItem> items = AssignScripts(units, chemistry);
+        List<RowItem> items = AssignScripts(units, prescripts, chemistry);
         if (chemistry)
         {
             ApplyChemistryCase(items);
@@ -72,10 +76,7 @@ public static partial class LayoutParser
             children.Add(BuildItem(items[i], previous, next));
         }
 
-        if (!chemistry)
-        {
-            children = MergeFunctionNames(children);
-        }
+        children = chemistry ? FixStates(children) : MergeFunctionNames(children);
 
         return children.Count == 1 ? children[0] : new RowNode([.. children]);
     }
@@ -85,11 +86,16 @@ public static partial class LayoutParser
     /// a linha. Uma unidade é script da base mais próxima à sua esquerda em cuja zona de expoente
     /// ou de índice ela cai; operadores podem estar num script (x⁻²), mas nunca são base.
     /// </summary>
-    private static List<RowItem> AssignScripts(List<Unit> units, bool chemistry = false)
+    private static List<RowItem> AssignScripts(List<Unit> units, Dictionary<Unit, (Unit Base, bool Superscript)> prescripts, bool chemistry = false)
     {
         var scriptOf = new Dictionary<Unit, (Unit Base, bool Superscript)>();
         foreach (Unit unit in units)
         {
+            if (prescripts.ContainsKey(unit))
+            {
+                continue;
+            }
+
             // Relações, setas e o ponto da multiplicação (escrito no meio da altura) nunca são índice nem expoente.
             // Em química, só algarismos e cargas (+, −) são scripts: uma letra pequena depois de um elemento é
             // a segunda letra dele (o "o" de "Co"), não um índice.
@@ -101,7 +107,7 @@ public static partial class LayoutParser
             (Unit Base, bool Superscript, double Gap)? best = null;
             foreach (Unit candidate in units)
             {
-                if (candidate == unit || !candidate.CanCarryScripts)
+                if (candidate == unit || !candidate.CanCarryScripts || prescripts.ContainsKey(candidate))
                 {
                     continue;
                 }
@@ -137,7 +143,7 @@ public static partial class LayoutParser
             grew = false;
             foreach (Unit unit in units)
             {
-                if (scriptOf.ContainsKey(unit) || scriptOf.Values.Any(v => v.Base == unit))
+                if (scriptOf.ContainsKey(unit) || scriptOf.Values.Any(v => v.Base == unit) || prescripts.ContainsKey(unit))
                 {
                     continue;
                 }
@@ -147,7 +153,10 @@ public static partial class LayoutParser
                     bool sameBand = unit.Bounds.VerticalOverlapRatio(script.Bounds) >= 0.4
                         || Math.Abs(unit.Bounds.CenterY - script.Bounds.CenterY) <= 0.5 * script.Bounds.Height;
                     bool adjacent = unit.Bounds.Left >= script.Bounds.Left
-                        && unit.Bounds.Left - script.Bounds.Right <= 0.6 * baseUnit.Bounds.Height;
+                        && unit.Bounds.Left - script.Bounds.Right <= 0.6 * baseUnit.Bounds.Height
+                        // Nada da linha no caminho: o "g" de "CO₂(g)" não pula o parêntese para entrar no índice.
+                        && !units.Any(o => o != unit && o != script && !scriptOf.ContainsKey(o)
+                            && o.Bounds.CenterX > script.Bounds.Right && o.Bounds.CenterX < unit.Bounds.Left);
                     // Em química, o algarismo colado a um índice continua o número dele (o "2" de "H₁₂").
                     bool chemistryDigits = chemistry && !superscript && unit.IsNumberLike && script.IsNumberLike
                         && !units.Any(o => o != unit && o != script
@@ -185,16 +194,25 @@ public static partial class LayoutParser
             }
         }
 
-        // Uma base que é ela mesma script de outra não recebe scripts (sem aninhamento na etapa 1).
+        // Uma base que é ela mesma script de outra não recebe scripts (sem aninhamento na etapa 1). O expoente
+        // escrito logo depois de um índice passa para a base dos dois, se a geometria permitir: a carga de
+        // "SO₄²⁻" e o "2" de "x₁²".
         foreach (Unit unit in scriptOf.Keys.ToList())
         {
-            if (scriptOf.ContainsKey(scriptOf[unit].Base))
+            if (scriptOf.TryGetValue(scriptOf[unit].Base, out (Unit Base, bool Superscript) outer))
             {
-                scriptOf.Remove(unit);
+                if (ScriptRelation(unit, outer.Base, checkHorizontal: false) is bool superscript && superscript != outer.Superscript)
+                {
+                    scriptOf[unit] = (outer.Base, superscript);
+                }
+                else
+                {
+                    scriptOf.Remove(unit);
+                }
             }
         }
 
-        var items = units.Where(u => !scriptOf.ContainsKey(u))
+        var items = units.Where(u => !scriptOf.ContainsKey(u) && !prescripts.ContainsKey(u))
             .OrderBy(u => u.Bounds.Left)
             .Select(u => new RowItem(u))
             .ToList();
@@ -205,6 +223,14 @@ public static partial class LayoutParser
                 if (baseUnit == item.Unit)
                 {
                     (superscript ? item.Superscripts : item.Subscripts).Add(script);
+                }
+            }
+
+            foreach ((Unit script, (Unit baseUnit, bool superscript)) in prescripts.OrderBy(s => s.Key.Bounds.Left))
+            {
+                if (baseUnit == item.Unit)
+                {
+                    (superscript ? item.PreSuperscripts : item.PreSubscripts).Add(script);
                 }
             }
         }
@@ -270,16 +296,74 @@ public static partial class LayoutParser
 
     private static MathNode BuildItem(RowItem item, RowItem? previous, RowItem? next)
     {
-        MathNode baseNode = item.Unit.Node ?? SymbolFor(item, previous, next);
-        if (item.Superscripts.Count == 0 && item.Subscripts.Count == 0)
+        MathNode node = item.Unit.Node ?? SymbolFor(item, previous, next);
+        if (item.Superscripts.Count > 0 || item.Subscripts.Count > 0)
         {
-            return baseNode;
+            node = new ScriptNode(
+                node,
+                item.Superscripts.Count > 0 ? ParseRow(item.Superscripts) : null,
+                item.Subscripts.Count > 0 ? ParseRow(item.Subscripts) : null);
         }
 
-        return new ScriptNode(
-            baseNode,
-            item.Superscripts.Count > 0 ? ParseRow(item.Superscripts) : null,
-            item.Subscripts.Count > 0 ? ParseRow(item.Subscripts) : null);
+        return item.PreSuperscripts.Count == 0 && item.PreSubscripts.Count == 0
+            ? node
+            : new PrescriptNode(
+                node,
+                item.PreSuperscripts.Count > 0 ? ParseRow(item.PreSuperscripts) : null,
+                item.PreSubscripts.Count > 0 ? ParseRow(item.PreSubscripts) : null);
+    }
+
+    /// <summary>
+    /// Índices à esquerda (isótopos, ¹⁴₆C): algarismos pequenos logo à esquerda de uma letra, em cima (número
+    /// de massa) ou embaixo (número atômico), sem nada perto à esquerda deles que pudesse recebê-los como
+    /// índice ou expoente: o "2" de "H₂O", o "6" de "C₆H₁₂O₆" e o "2" de "x²y" continuam com o anterior. O
+    /// número atômico (embaixo) só vale junto com o de massa (em cima), como na notação de isótopo.
+    /// </summary>
+    private static Dictionary<Unit, (Unit Base, bool Superscript)> FindPrescripts(List<Unit> units)
+    {
+        var result = new Dictionary<Unit, (Unit Base, bool Superscript)>();
+        List<Unit> ordered = [.. units.OrderBy(u => u.Bounds.Left)];
+        foreach (Unit letter in ordered.Where(u => u.Node is null && ValueOf(u) is [char c] && (char.IsAsciiLetter(c) || c == '0')))
+        {
+            Bounds l = letter.Bounds;
+            double h = l.Height;
+            foreach (bool superscript in new[] { true, false })
+            {
+                var digits = new List<Unit>();
+                double edge = l.Left;
+                while (ordered.Where(u => u != letter && u.Node is null && IsDigitUnit(u) && !result.ContainsKey(u) && !digits.Contains(u)
+                        && u.Bounds.Height <= 0.6 * h && u.Bounds.Right <= edge + (0.1 * h)
+                        && edge - u.Bounds.Right <= (digits.Count == 0 ? 0.5 : 0.3) * h
+                        && (superscript ? u.Bounds.Bottom <= l.Top + (0.5 * h) : u.Bounds.Top >= l.Top + (0.5 * h)))
+                    .MaxBy(u => u.Bounds.Right) is { } next)
+                {
+                    digits.Add(next);
+                    edge = next.Bounds.Left;
+                }
+
+                if (digits.Count == 0)
+                {
+                    continue;
+                }
+
+                Bounds span = Span(digits);
+                Unit? before = ordered.Where(u => u != letter && !digits.Contains(u) && !result.ContainsKey(u) && u.Bounds.CenterX < span.Left)
+                    .MaxBy(u => u.Bounds.Right);
+                bool free = before is null || before.IsOperatorShape || before.IsNeverScript || span.Left - before.Bounds.Right > 0.6 * h;
+
+                // O isótopo sempre mostra o número de massa em cima; o atômico sozinho, embaixo, não se usa.
+                bool hasMass = superscript || result.Any(r => r.Value.Base == letter && r.Value.Superscript);
+                if (free && hasMass)
+                {
+                    foreach (Unit digit in digits)
+                    {
+                        result[digit] = (letter, superscript);
+                    }
+                }
+            }
+        }
+
+        return result;
     }
 
     /// <summary>
@@ -371,6 +455,50 @@ public static partial class LayoutParser
 
     /// <summary>Papel do símbolo: a mesma regra da entrada digitada (<see cref="SymbolRoles"/>).</summary>
     internal static SymbolRole RoleOf(string label) => SymbolRoles.Of(label);
+
+    /// <summary>
+    /// Condições de uma seta (de reação): o que está escrito pequeno logo acima (Δ, luz) ou logo abaixo
+    /// (catalisador, Pt) de uma seta, dentro da largura dela, vai para cima ou para baixo da seta. A unidade
+    /// nova fica com a caixa da seta, para o resto da linha não mudar de altura.
+    /// </summary>
+    private static List<Unit> ExtractArrowConditions(List<Unit> units)
+    {
+        var remaining = new List<Unit>(units);
+        double typical = TypicalHeight(units);
+        foreach (Unit arrow in units.Where(u => u.Node is null
+            && (u.ForcedLabel ?? u.Shape) is ShapeClasses.ArrowRight or ShapeClasses.ArrowLeft or Equilibrium or "⇌"))
+        {
+            Bounds a = arrow.Bounds;
+            bool Within(Unit u) => u != arrow && u.Bounds.CenterX >= a.Left && u.Bounds.CenterX <= a.Right
+                && u.Bounds.Height <= 0.8 * typical;
+            List<Unit> over = [.. remaining.Where(u => Within(u) && u.Bounds.Bottom <= a.CenterY && a.Top - u.Bounds.Bottom <= 0.8 * typical)];
+            List<Unit> under = [.. remaining.Where(u => Within(u) && u.Bounds.Top >= a.CenterY && u.Bounds.Top - a.Bottom <= 0.8 * typical)];
+
+            // Condição tem algo além de operadores: um traço solto perto da seta é outra coisa (o "=" mal lido
+            // como "←" e "−", visto no treino em 10/12/2026).
+            over = over.Any(u => !u.IsOperatorShape) ? over : [];
+            under = under.Any(u => !u.IsOperatorShape) ? under : [];
+            if (over.Count == 0 && under.Count == 0)
+            {
+                continue;
+            }
+
+            string symbol = (arrow.ForcedLabel ?? arrow.Shape) switch
+            {
+                ShapeClasses.ArrowRight => "→",
+                ShapeClasses.ArrowLeft => "←",
+                _ => "⇌",
+            };
+            var node = new StackNode(
+                new SymbolNode(symbol, SymbolRole.Arrow, arrow.Strokes),
+                over.Count > 0 ? ParseRow(over) : null,
+                under.Count > 0 ? ParseRow(under) : null);
+            remaining.RemoveAll(u => u == arrow || over.Contains(u) || under.Contains(u));
+            remaining.Add(Unit.FromNode(node, a));
+        }
+
+        return remaining;
+    }
 
     /// <summary>
     /// Barra ou seta logo acima de letras ou algarismos vira acento: seta (lida como "→" ou "⇀") é vetor, F⃗;
@@ -847,6 +975,11 @@ public static partial class LayoutParser
 
         public List<Unit> Subscripts { get; } = [];
 
+        /// <summary>Índices à esquerda (número de massa em cima, número atômico embaixo).</summary>
+        public List<Unit> PreSuperscripts { get; } = [];
+
+        public List<Unit> PreSubscripts { get; } = [];
+
         /// <summary>Leitura escolhida pela análise da linha (maiúscula pelo tamanho, elemento químico), no lugar da do símbolo.</summary>
         public string? Value { get; set; }
 
@@ -921,7 +1054,7 @@ public static partial class LayoutParser
         public bool HasDescender => (ForcedLabel ?? Shape) is [char c] && "gjpqyβμρ".Contains(c);
 
         /// <summary>Relações, setas e o ponto da multiplicação: ficam sempre na linha.</summary>
-        public bool IsNeverScript => (ForcedLabel ?? Shape) is { } value
+        public bool IsNeverScript => Node is StackNode || (ForcedLabel ?? Shape) is { } value
             && (value is ShapeClasses.Dot or "·" or "," or "°" or ShapeClasses.EqualsSign or EqualsCombined or Equilibrium
                     or ShapeClasses.ArrowRight or ShapeClasses.ArrowLeft or ShapeClasses.HarpoonRight or ShapeClasses.HarpoonLeft
                 || RoleOf(value) is SymbolRole.Relation or SymbolRole.Arrow);

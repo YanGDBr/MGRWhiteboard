@@ -39,6 +39,8 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? lette
         SystemNode system => LayoutSystem(system, size),
         RootNode root => LayoutRoot(root, size),
         AccentNode accent => LayoutAccent(accent, size),
+        StackNode stack => LayoutStack(stack, size),
+        PrescriptNode prescript => LayoutPrescript(prescript, size),
         _ => throw new NotSupportedException($"Nó desconhecido: {node.GetType().Name}"),
     };
 
@@ -241,6 +243,97 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? lette
 
         result.Append(new Box(right + (0.04 * size), -y + head + thickness, 0), 0, 0);
         return result;
+    }
+
+    /// <summary>Índices à esquerda, menores e alinhados à direita, colados à base (¹⁴₆C).</summary>
+    private Box LayoutPrescript(PrescriptNode prescript, double size)
+    {
+        Box? sup = prescript.Superscript is null ? null : LayoutNode(prescript.Superscript, size * ScriptScale);
+        Box? sub = prescript.Subscript is null ? null : LayoutNode(prescript.Subscript, size * ScriptScale);
+        double width = Math.Max(sup?.Width ?? 0, sub?.Width ?? 0);
+        var result = new Box(0, 0, 0);
+        if (sup is not null)
+        {
+            result.Append(sup, width - sup.Width, -SuperscriptRise * size);
+        }
+
+        if (sub is not null)
+        {
+            result.Append(sub, width - sub.Width, SubscriptDrop * size);
+        }
+
+        result.Append(LayoutNode(prescript.Base, size), width + (0.04 * size), 0);
+        return result;
+    }
+
+    /// <summary>
+    /// Base com condições em cima e embaixo, menores e centradas. Uma seta (→, ←, ⇌) estica até cobrir a
+    /// condição mais larga; ela é desenhada em traços, nos dois estilos.
+    /// </summary>
+    private Box LayoutStack(StackNode stack, double size)
+    {
+        Box? over = stack.Over is null ? null : LayoutNode(stack.Over, size * ScriptScale);
+        Box? under = stack.Under is null ? null : LayoutNode(stack.Under, size * ScriptScale);
+        double content = Math.Max(over?.Width ?? 0, under?.Width ?? 0);
+        double gap = 0.08 * size;
+
+        Box baseBox;
+        double top, bottom;
+        if (stack.Base is SymbolNode { Value: "→" or "←" or "⇌" } arrow)
+        {
+            baseBox = LayoutArrow(arrow, size, Math.Max(0.9 * size, content + (0.3 * size)));
+            double axis = -AxisHeight * size;
+            (top, bottom) = (axis - (0.2 * size), axis + (0.2 * size));
+        }
+        else
+        {
+            baseBox = LayoutNode(stack.Base, size);
+            (top, bottom) = (-baseBox.Ascent, baseBox.Descent);
+        }
+
+        double width = Math.Max(baseBox.Width, content);
+        var result = new Box(0, 0, 0);
+        result.Append(baseBox, (width - baseBox.Width) / 2, 0);
+        if (over is not null)
+        {
+            result.Append(over, (width - over.Width) / 2, top - gap - over.Descent);
+        }
+
+        if (under is not null)
+        {
+            result.Append(under, (width - under.Width) / 2, bottom + gap + under.Ascent);
+        }
+
+        result.Width = width;
+        return result;
+    }
+
+    /// <summary>Seta de reação desenhada em traços, com o corpo de <paramref name="length"/> e o espaço de seta dos lados.</summary>
+    private static Box LayoutArrow(SymbolNode arrow, double size, double length)
+    {
+        double space = 0.3 * size, thickness = RuleThickness * size;
+        double y = -AxisHeight * size, head = 0.16 * size, barb = 0.09 * size;
+        double x0 = space, x1 = space + length;
+        var box = new Box(length + (2 * space), -(y - (0.2 * size)), 0);
+        var strokes = arrow.Strokes;
+        switch (arrow.Value)
+        {
+            case "→":
+                box.Paths.Add(new PlacedPath([(x0, y), (x1, y)], thickness, strokes, arrow.Value));
+                box.Paths.Add(new PlacedPath([(x1 - head, y - barb), (x1, y), (x1 - head, y + barb)], thickness, strokes, arrow.Value));
+                break;
+            case "←":
+                box.Paths.Add(new PlacedPath([(x1, y), (x0, y)], thickness, strokes, arrow.Value));
+                box.Paths.Add(new PlacedPath([(x0 + head, y - barb), (x0, y), (x0 + head, y + barb)], thickness, strokes, arrow.Value));
+                break;
+            default:
+                double upper = y - (0.07 * size), lower = y + (0.07 * size);
+                box.Paths.Add(new PlacedPath([(x0, upper), (x1, upper), (x1 - head, upper - barb)], thickness, strokes, arrow.Value));
+                box.Paths.Add(new PlacedPath([(x1, lower), (x0, lower), (x0 + head, lower + barb)], thickness, strokes, arrow.Value));
+                break;
+        }
+
+        return box;
     }
 
     /// <summary>Letras sem haste, cujo alto fica na altura do x.</summary>

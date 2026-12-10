@@ -66,6 +66,69 @@ public static class MathText
                 }
 
                 break;
+            case PrescriptNode prescript:
+                builder.Append("{}");
+                if (prescript.Superscript is not null)
+                {
+                    builder.Append('^');
+                    AppendGrouped(builder, prescript.Superscript, alwaysBrace: true);
+                }
+
+                if (prescript.Subscript is not null)
+                {
+                    builder.Append('_');
+                    AppendGrouped(builder, prescript.Subscript, alwaysBrace: true);
+                }
+
+                AppendGrouped(builder, prescript.Base, alwaysBrace: false);
+                break;
+            case StackNode { Base: SymbolNode { Value: "→" or "←" or "⇌" } arrow } stack:
+                builder.Append(arrow.Value switch
+                {
+                    "→" => @"\xrightarrow",
+                    "←" => @"\xleftarrow",
+                    _ => @"\xrightleftharpoons",
+                });
+                if (stack.Under is not null)
+                {
+                    builder.Append('[');
+                    Append(builder, stack.Under);
+                    builder.Append(']');
+                }
+
+                builder.Append('{');
+                if (stack.Over is not null)
+                {
+                    Append(builder, stack.Over);
+                }
+
+                builder.Append('}');
+                break;
+            case StackNode stack:
+                if (stack.Under is not null)
+                {
+                    builder.Append(@"\underset");
+                    AppendGrouped(builder, stack.Under, alwaysBrace: true);
+                    builder.Append('{');
+                }
+
+                if (stack.Over is not null)
+                {
+                    builder.Append(@"\overset");
+                    AppendGrouped(builder, stack.Over, alwaysBrace: true);
+                    AppendGrouped(builder, stack.Base, alwaysBrace: true);
+                }
+                else
+                {
+                    Append(builder, stack.Base);
+                }
+
+                if (stack.Under is not null)
+                {
+                    builder.Append('}');
+                }
+
+                break;
             case AccentNode accent:
                 builder.Append(accent.Kind == AccentKind.Arrow ? @"\vec" : @"\overline");
                 AppendGrouped(builder, accent.Base, alwaysBrace: true);
@@ -107,7 +170,10 @@ public static class MathText
 
     private static void AppendGrouped(StringBuilder builder, MathNode node, bool alwaysBrace)
     {
-        bool brace = alwaysBrace || node is RowNode or FractionNode or RootNode;
+        // Operador, relação ou seta com expoente vai entre chaves: sem elas, "≤^{2}" seria lido como índice à
+        // esquerda do símbolo seguinte.
+        bool brace = alwaysBrace || node is RowNode or FractionNode or RootNode
+            or SymbolNode { Role: SymbolRole.Operator or SymbolRole.Relation or SymbolRole.Arrow };
         if (brace)
         {
             builder.Append('{');

@@ -84,6 +84,19 @@ public sealed class SignRecognitionTests
         Assert.Equal([@"\vec{x}"], Read([.. arrow, .. ink.Strokes]));
     }
 
+    [Fact]
+    public void SmallTriangleOverAnArrowIsTheHeatCondition()
+    {
+        // "2 → 3" com um Δ pequeno em cima da seta (a seta em dois traços: corpo e ponta).
+        var ink = new Handwriting();
+        ink.Write(ShapeClasses.Digit(2), 0, 0, 30);
+        ink.Write(ShapeClasses.Digit(3), 90, 0, 30);
+        List<Stroke> arrow = [Polyline(5000, (30, 16), (76, 16)), Polyline(5500, (68, 10), (76, 16), (68, 22))];
+        Stroke delta = Polyline(6000, (53, -4), (46, 9), (60, 9), (53, -4));
+
+        Assert.Equal([@"2\xrightarrow{Δ}3"], Read([.. ink.Strokes, .. arrow, delta]));
+    }
+
     private static double Right(Handwriting ink) => ink.Strokes.Max(s => s.Bounds.Right);
 
     private static Stroke Circle(long start, double centerX, double centerY, double radius) =>

@@ -220,6 +220,18 @@ public static class DocumentCommands
             Superscript = script.Superscript is null ? null : RemapStrokes(script.Superscript, map),
             Subscript = script.Subscript is null ? null : RemapStrokes(script.Subscript, map),
         },
+        PrescriptNode prescript => prescript with
+        {
+            Base = RemapStrokes(prescript.Base, map),
+            Superscript = prescript.Superscript is null ? null : RemapStrokes(prescript.Superscript, map),
+            Subscript = prescript.Subscript is null ? null : RemapStrokes(prescript.Subscript, map),
+        },
+        StackNode stack => stack with
+        {
+            Base = RemapStrokes(stack.Base, map),
+            Over = stack.Over is null ? null : RemapStrokes(stack.Over, map),
+            Under = stack.Under is null ? null : RemapStrokes(stack.Under, map),
+        },
         AccentNode accent => accent with
         {
             Base = RemapStrokes(accent.Base, map),

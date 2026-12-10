@@ -515,6 +515,20 @@ public static class BoardFile
             ["superscript"] = s.Superscript is null ? null : NodeToJson(s.Superscript),
             ["subscript"] = s.Subscript is null ? null : NodeToJson(s.Subscript),
         },
+        PrescriptNode p => new JsonObject
+        {
+            ["type"] = "prescript",
+            ["base"] = NodeToJson(p.Base),
+            ["superscript"] = p.Superscript is null ? null : NodeToJson(p.Superscript),
+            ["subscript"] = p.Subscript is null ? null : NodeToJson(p.Subscript),
+        },
+        StackNode k => new JsonObject
+        {
+            ["type"] = "stack",
+            ["base"] = NodeToJson(k.Base),
+            ["over"] = k.Over is null ? null : NodeToJson(k.Over),
+            ["under"] = k.Under is null ? null : NodeToJson(k.Under),
+        },
         AccentNode a => new JsonObject
         {
             ["type"] = "accent",
@@ -556,6 +570,14 @@ public static class BoardFile
             NodeFromJson(Required(json["base"])),
             json["superscript"] is JsonObject sup ? NodeFromJson(sup) : null,
             json["subscript"] is JsonObject sub ? NodeFromJson(sub) : null),
+        "prescript" => new PrescriptNode(
+            NodeFromJson(Required(json["base"])),
+            json["superscript"] is JsonObject preSup ? NodeFromJson(preSup) : null,
+            json["subscript"] is JsonObject preSub ? NodeFromJson(preSub) : null),
+        "stack" => new StackNode(
+            NodeFromJson(Required(json["base"])),
+            json["over"] is JsonObject over ? NodeFromJson(over) : null,
+            json["under"] is JsonObject under ? NodeFromJson(under) : null),
         "accent" => new AccentNode(
             NodeFromJson(Required(json["base"])),
             (string?)json["kind"] switch

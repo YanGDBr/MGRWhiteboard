@@ -44,6 +44,59 @@ public static partial class LayoutParser
         return false;
     }
 
+    /// <summary>
+    /// Estado físico depois de uma fórmula: (s), (l), (g), (aq). Entre parênteses, logo depois de uma fórmula,
+    /// o "1" é o "l" (o modelo não os separa), o "5" e o "S" são o "s", o "9" é o "g" (ou o "q" de "aq").
+    /// </summary>
+    private static List<MathNode> FixStates(List<MathNode> children)
+    {
+        var result = new List<MathNode>(children);
+        for (int i = 1; i + 2 < result.Count; i++)
+        {
+            int close = result.FindIndex(i + 1, c => c is SymbolNode { Value: ")" });
+            if (result[i] is not SymbolNode { Value: "(" } || close - i - 1 is < 1 or > 2
+                || result[i - 1] is SymbolNode { Role: SymbolRole.Operator or SymbolRole.Relation or SymbolRole.Arrow })
+            {
+                continue;
+            }
+
+            // O "q" de "aq" lido como "9" pode ter virado índice do "a": desfaz.
+            List<SymbolNode> inside = [];
+            foreach (MathNode node in result.Skip(i + 1).Take(close - i - 1))
+            {
+                if (node is SymbolNode symbol)
+                {
+                    inside.Add(symbol);
+                }
+                else if (node is ScriptNode { Base: SymbolNode letter, Subscript: SymbolNode low, Superscript: null })
+                {
+                    inside.AddRange([letter, low]);
+                }
+                else
+                {
+                    inside.Clear();
+                    break;
+                }
+            }
+
+            string[]? letters = inside switch
+            {
+                [{ Value: "1" or "l" or "I" or "|" }] => ["l"],
+                [{ Value: "5" or "s" or "S" }] => ["s"],
+                [{ Value: "9" or "g" }] => ["g"],
+                [{ Value: "a" or "A" or "α" }, { Value: "q" or "9" or "g" }] => ["a", "q"],
+                _ => null,
+            };
+            if (letters is not null)
+            {
+                result.RemoveRange(i + 1, close - i - 1);
+                result.InsertRange(i + 1, letters.Select((l, k) => (MathNode)new SymbolNode(l, SymbolRole.Identifier, inside[k].Strokes)));
+            }
+        }
+
+        return result;
+    }
+
     private static bool IsAsciiLetterLike(string? value) => value is [char c] && (char.IsAsciiLetter(c) || c is '0' or '1');
 
     /// <summary>
@@ -53,7 +106,17 @@ public static partial class LayoutParser
     /// </summary>
     private static bool IsChemistry(List<Unit> units)
     {
-        if (units.Any(u => ValueOf(u) is "=" or "·" or ShapeClasses.EqualsSign or EqualsCombined or ShapeClasses.Dot))
+        // O ponto de um hidrato (CuSO₄·5H₂O), seguido de um coeficiente e de um elemento, não tira a linha da química.
+        List<Unit> byX = [.. units.OrderBy(u => u.Bounds.Left)];
+        bool HydrateDot(Unit dot)
+        {
+            int k = byX.IndexOf(dot);
+            return k + 2 < byX.Count && IsDigitUnit(byX[k + 1])
+                && ValueOf(byX[k + 2]) is [char c] && char.IsAsciiLetter(c) && Elements.Contains(char.ToUpperInvariant(c).ToString());
+        }
+
+        if (units.Any(u => ValueOf(u) is "=" or ShapeClasses.EqualsSign or EqualsCombined
+            || (ValueOf(u) is "·" or ShapeClasses.Dot && !HydrateDot(u))))
         {
             return false;
         }

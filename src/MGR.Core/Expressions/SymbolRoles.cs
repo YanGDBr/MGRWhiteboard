@@ -9,7 +9,7 @@ public static class SymbolRoles
         "→" or "←" or "⇀" or "↽" or "⇒" or "⇌" => SymbolRole.Arrow,
         "(" or ")" or "[" or "]" or "∞" or "Σ" => SymbolRole.Other,
         // Delimitadores do módulo, vírgula decimal, ponto, ponto e vírgula, porcentagem e grau: sem espaço de operador.
-        "|" or "," or "." or ";" or "%" or "°" => SymbolRole.Other,
+        "|" or "," or "." or ";" or "%" or "°" or "↑" or "↓" => SymbolRole.Other,
         { Length: > 0 } when value.All(char.IsAsciiDigit) => SymbolRole.Digit,
         _ when MathFunctions.IsFunction(value) => SymbolRole.Function,
         { Length: > 0 } when value.All(char.IsLetter) => SymbolRole.Identifier,

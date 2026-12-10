@@ -482,6 +482,80 @@ public sealed class LayoutParserTests
         Assert.Equal("x−y", Parse(Neural("x", 0, 18, 16, 40), Neural("−", 22, 28, 34, 30), Neural("y", 40, 18, 56, 50)));
     }
 
+    [Fact]
+    public void ChargeAfterASubscriptGoesToTheElement()
+    {
+        Assert.Equal("SO_{4}^{2−}", Parse(
+            Neural("S", 0, 0, 20, 40), Neural("0", 24, 0, 44, 40), Neural("4", 47, 30, 55, 46),
+            Neural("2", 48, -6, 56, 8), Neural("−", 58, 0, 66, 2)));
+
+        // O mesmo vale fora da química: o expoente logo depois do índice.
+        Assert.Equal("x_{1}^{2}", Parse(
+            Neural("x", 0, 18, 18, 40), Neural("1", 21, 34, 24, 48), Neural("2", 23, 4, 31, 16)));
+    }
+
+    [Fact]
+    public void StatesAfterAFormulaAreLetters()
+    {
+        // O "g" não entra no índice pulando o parêntese, e o "1" entre parênteses é o "l".
+        Assert.Equal("CO_{2}(g)", Parse(
+            Neural("C", 0, 0, 20, 40), Neural("0", 24, 0, 44, 40), Neural("2", 46, 30, 54, 46),
+            Neural("(", 58, 10, 64, 44), Neural("g", 66, 22, 78, 50), Neural(")", 80, 10, 86, 44)));
+        Assert.Equal("H_{2}O(l)", Parse(
+            Neural("H", 0, 0, 20, 40), Neural("2", 22, 30, 30, 46), Neural("0", 34, 0, 54, 40),
+            Neural("(", 58, 10, 64, 44), Neural("1", 67, 12, 70, 40), Neural(")", 73, 10, 79, 44)));
+        Assert.Equal("NaCl(aq)", Parse(
+            Neural("N", 0, 0, 20, 40), Neural("a", 24, 18, 38, 40), Neural("C", 42, 0, 60, 40), Neural("1", 64, 0, 67, 40),
+            Neural("(", 72, 10, 78, 44), Neural("a", 80, 22, 92, 40), Neural("9", 94, 22, 106, 50), Neural(")", 108, 10, 114, 44)));
+    }
+
+    [Fact]
+    public void HydrateDotKeepsTheFormulaChemical()
+    {
+        Assert.Equal("CuSO_{4}·5H_{2}O", Parse(
+            Neural("C", 0, 0, 20, 40), Neural("u", 24, 18, 38, 40), Neural("S", 42, 0, 62, 40), Neural("0", 66, 0, 86, 40),
+            Neural("4", 89, 30, 97, 46), Neural("·", 102, 18, 106, 22), Neural("5", 110, 0, 130, 40), Neural("H", 134, 0, 154, 40),
+            Neural("2", 156, 30, 164, 46), Neural("0", 168, 0, 188, 40)));
+
+        // Fora disso, o ponto continua dizendo que não é química: "2·3".
+        Assert.Equal("2·3", Parse(Neural("2", 0, 0, 20, 40), Neural("·", 24, 18, 28, 22), Neural("3", 32, 0, 52, 40)));
+    }
+
+    [Fact]
+    public void GasArrowAfterAFormula() =>
+        Assert.Equal("CO_{2}↑", Parse(
+            Neural("C", 0, 0, 20, 40), Neural("0", 24, 0, 44, 40), Neural("2", 46, 30, 54, 46), Neural("↑", 60, 0, 68, 40)));
+
+    [Fact]
+    public void SmallWritingOverAnArrowIsItsCondition() =>
+        Assert.Equal(@"CaCO_{3}\xrightarrow{Δ}CaO", Parse(
+            Neural("C", 0, 0, 20, 40), Neural("a", 24, 18, 38, 40), Neural("C", 42, 0, 62, 40), Neural("0", 66, 0, 86, 40),
+            Neural("3", 89, 30, 97, 46), Neural("Δ", 112, -2, 124, 10), Neural("→", 104, 18, 134, 24),
+            Neural("C", 142, 0, 162, 40), Neural("a", 166, 18, 180, 40), Neural("0", 184, 0, 204, 40)));
+
+    [Fact]
+    public void LoneDashNearAnArrowIsNotACondition() =>
+        Assert.DoesNotContain(@"\x", Parse(
+            Neural("k", 0, 0, 18, 40), Neural("−", 22, 12, 36, 14), Neural("←", 22, 22, 40, 30), Neural("2", 46, 0, 66, 40)));
+
+    [Fact]
+    public void SmallDigitsLeftOfAnElementAreIsotopeNumbers()
+    {
+        Assert.Equal(@"{}^{14}_{6}C", Parse(
+            Neural("1", 0, -6, 2, 8), Neural("4", 4, -6, 12, 8), Neural("6", 4, 28, 12, 42), Neural("C", 16, 0, 36, 40)));
+        Assert.Equal(@"+{}^{4}_{2}He", Parse(
+            Neural("+", 0, 12, 16, 28), Neural("4", 24, -6, 32, 8), Neural("2", 24, 28, 32, 42), Neural("H", 36, 0, 56, 40), Neural("e", 60, 18, 74, 40)));
+
+        // Só o número atômico, sem o de massa, não é isótopo.
+        Assert.DoesNotContain("{}", Parse(Neural("+", 0, 12, 16, 28), Neural("2", 24, 28, 32, 42), Neural("0", 36, 0, 56, 40)));
+
+        // O expoente de "x²y" e os índices de "C₆H₁₂O₆" continuam onde estavam.
+        Assert.Equal("x^{2}y", Parse(Neural("x", 0, 18, 18, 40), Neural("2", 20, 4, 28, 16), Neural("y", 32, 18, 48, 50)));
+        Assert.Equal("C_{6}H_{12}O_{6}", Parse(
+            Neural("C", 0, 0, 20, 40), Neural("6", 22, 30, 30, 46), Neural("H", 34, 0, 54, 40), Neural("1", 56, 30, 58, 46),
+            Neural("2", 60, 30, 68, 46), Neural("0", 72, 0, 92, 40), Neural("6", 94, 30, 102, 46)));
+    }
+
     private static SymbolHypothesis Neural(string label, double left, double top, double right, double bottom) =>
         new([Stroke(left, top, right, bottom)], [new ShapeCandidate(label, 0.01, false, 0.99)]);
 

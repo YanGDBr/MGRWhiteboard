@@ -43,6 +43,9 @@ APP_LABELS = {
     "\\sqrt{}": "√",
     # Porcentagem (C3, 10/12/2026).
     "\\%": "%",
+    # Gás e precipitado (C5, 10/12/2026).
+    "\\uparrow": "↑",
+    "\\downarrow": "↓",
     "\\rho": "ρ",
     "\\pm": "±",
     "\\neq": "≠",
