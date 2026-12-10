@@ -61,7 +61,8 @@ public sealed partial class BoardCanvas
             }
         }
 
-        _selectedItems.UnionWith(items.Where(id => document.FindItem(id) is not null));
+        _selectedItems.UnionWith(items.Where(id => document.FindItem(id) is not null && !document.IsLocked(id)));
+        ExpandGroups(document);
         InvalidateVisual();
         SelectionChanged?.Invoke(this, EventArgs.Empty);
     }

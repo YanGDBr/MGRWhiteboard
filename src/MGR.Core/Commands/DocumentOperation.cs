@@ -74,6 +74,33 @@ internal sealed class RemoveItemOperation(ItemId id) : DocumentOperation
         document.InsertItem(_removed ?? throw new InvalidOperationException("Operação não aplicada."), _index);
 }
 
+internal sealed class AddGroupOperation(BoardGroup group) : DocumentOperation
+{
+    public override void Apply(BoardDocument document) => document.AddGroup(group);
+
+    public override void Revert(BoardDocument document) => document.RemoveGroup(group.Id);
+}
+
+internal sealed class RemoveGroupOperation(BoardGroup group) : DocumentOperation
+{
+    public override void Apply(BoardDocument document) => document.RemoveGroup(group.Id);
+
+    public override void Revert(BoardDocument document) => document.AddGroup(group);
+}
+
+internal sealed class LockItemOperation(ItemId id, bool locked) : DocumentOperation
+{
+    private bool _before;
+
+    public override void Apply(BoardDocument document)
+    {
+        _before = document.IsLocked(id);
+        document.SetLocked(id, locked);
+    }
+
+    public override void Revert(BoardDocument document) => document.SetLocked(id, _before);
+}
+
 internal sealed class MoveItemOperation(ItemId id, int to) : DocumentOperation
 {
     private int _from;

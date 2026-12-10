@@ -245,6 +245,56 @@ public static class DocumentCommands
     }
 
     /// <summary>
+    /// Agrupa traços e itens para serem selecionados e movidos juntos. Quem já estava em outro grupo sai
+    /// dele (um traço ou item fica em um grupo só); grupos que sobram com menos de dois membros somem.
+    /// </summary>
+    public static DocumentCommand Group(BoardDocument document, IEnumerable<StrokeId> strokeIds, IEnumerable<ItemId> itemIds)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        var strokes = strokeIds.Where(id => document.FindStroke(id) is not null).ToHashSet();
+        var items = itemIds.Where(id => document.FindItem(id) is not null).ToHashSet();
+        if (strokes.Count + items.Count < 2)
+        {
+            return new("Agrupar", []);
+        }
+
+        var operations = new List<DocumentOperation>();
+        foreach (BoardGroup old in document.Groups.Where(g => g.Strokes.Overlaps(strokes) || g.Items.Overlaps(items)).ToList())
+        {
+            operations.Add(new RemoveGroupOperation(old));
+            BoardGroup rest = old with { Strokes = old.Strokes.Except(strokes), Items = old.Items.Except(items) };
+            if (rest.Strokes.Count + rest.Items.Count >= 2)
+            {
+                operations.Add(new AddGroupOperation(rest));
+            }
+        }
+
+        operations.Add(new AddGroupOperation(BoardGroup.Create(strokes, items)));
+        return new("Agrupar", operations);
+    }
+
+    /// <summary>Desfaz os grupos que têm algum dos traços ou itens.</summary>
+    public static DocumentCommand Ungroup(BoardDocument document, IEnumerable<StrokeId> strokeIds, IEnumerable<ItemId> itemIds)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        var strokes = strokeIds.ToHashSet();
+        var items = itemIds.ToHashSet();
+        return new("Desagrupar", [.. document.Groups
+            .Where(g => g.Strokes.Overlaps(strokes) || g.Items.Overlaps(items))
+            .Select(g => (DocumentOperation)new RemoveGroupOperation(g))]);
+    }
+
+    /// <summary>Trava ou destrava itens (travados não são selecionados, movidos nem apagados por engano).</summary>
+    public static DocumentCommand SetLocked(BoardDocument document, IEnumerable<ItemId> itemIds, bool locked)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        return new(locked ? "Travar" : "Destravar", [.. itemIds
+            .Where(id => document.FindItem(id) is not null && document.IsLocked(id) != locked)
+            .Distinct()
+            .Select(id => (DocumentOperation)new LockItemOperation(id, locked))]);
+    }
+
+    /// <summary>
     /// Leva os itens para cima de todos os outros (<paramref name="toFront"/>) ou para baixo, mantendo a ordem
     /// entre eles. Traços e expressões continuam sempre por cima dos itens.
     /// </summary>

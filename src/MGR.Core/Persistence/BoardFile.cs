@@ -76,6 +76,27 @@ public static class BoardFile
             ["expressions"] = new JsonArray([.. document.Expressions.Select(ExpressionToJson)]),
             ["items"] = new JsonArray([.. document.Items.Select(ItemToJson)]),
         };
+
+        // Grupos e itens travados são opcionais: uma versão anterior do app abre a lousa e só não os vê.
+        JsonArray groups = [.. document.Groups
+            .Select(g => (Strokes: g.Strokes.Where(id => document.FindStroke(id) is not null).ToList(), Items: g.Items.Where(id => document.FindItem(id) is not null).ToList()))
+            .Where(g => g.Strokes.Count + g.Items.Count >= 2)
+            .Select(g => (JsonNode)new JsonObject
+            {
+                ["strokes"] = new JsonArray([.. g.Strokes.Select(id => (JsonNode)JsonValue.Create(id.Value))]),
+                ["items"] = new JsonArray([.. g.Items.Select(id => (JsonNode)JsonValue.Create(id.Value))]),
+            })];
+        if (groups.Count > 0)
+        {
+            board["groups"] = groups;
+        }
+
+        List<ItemId> locked = [.. document.LockedItems.Where(id => document.FindItem(id) is not null)];
+        if (locked.Count > 0)
+        {
+            board["locked"] = new JsonArray([.. locked.Select(id => (JsonNode)JsonValue.Create(id.Value))]);
+        }
+
         WriteEntry(zip, BoardEntry, board);
 
         // Só as imagens ainda usadas: o documento guarda as removidas para o desfazer.
@@ -143,6 +164,24 @@ public static class BoardFile
                 foreach (JsonNode? node in items)
                 {
                     document.InsertItem(ItemFromJson(Required(node)), document.Items.Count);
+                }
+            }
+
+            if (board["groups"] is JsonArray groups)
+            {
+                foreach (JsonObject group in groups.Select(Required))
+                {
+                    document.AddGroup(BoardGroup.Create(
+                        Array(group, "strokes").Select(id => new StrokeId((Guid)id!)),
+                        Array(group, "items").Select(id => new ItemId((Guid)id!))));
+                }
+            }
+
+            if (board["locked"] is JsonArray lockedItems)
+            {
+                foreach (JsonNode? id in lockedItems)
+                {
+                    document.SetLocked(new ItemId((Guid)id!), locked: true);
                 }
             }
 

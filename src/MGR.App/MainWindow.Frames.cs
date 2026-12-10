@@ -16,7 +16,11 @@ namespace MGR.App;
 /// </summary>
 public partial class MainWindow
 {
-    private void SetUpFrames() => Board.SelectionContextRequested += (_, _) => ShowSelectionMenu();
+    private void SetUpFrames()
+    {
+        Board.SelectionContextRequested += (_, _) => ShowSelectionMenu();
+        SetUpGroups();
+    }
 
     /// <summary>Emoldura a seleção do laço; a moldura passa a fazer parte da seleção. Devolve se havia o que emoldurar.</summary>
     internal bool FrameSelection(FrameKind kind)
@@ -55,6 +59,9 @@ public partial class MainWindow
         Item(Text("Command.Cut"), () => _ = CopyAsync(cut: true)),
         Item(Text("Command.Duplicate"), () => Duplicate()),
         Item(Text("Command.Cover"), () => CoverSelection()),
+        Item(Text("Command.Group"), () => GroupSelection()),
+        Item(Text("Command.Ungroup"), UngroupSelection),
+        Item(Text("Command.Lock"), () => LockSelection()),
         Item(Text("Command.RotateRight"), () => Board.RotateSelection(90)),
         Item(Text("Command.RotateLeft"), () => Board.RotateSelection(-90)),
         Item(Text("Command.BringToFront"), () => ReorderSelection(toFront: true)),

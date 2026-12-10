@@ -23,7 +23,7 @@ public sealed partial class BoardCanvas
         double tolerance = PickTolerance / _viewport.Scale;
 
         // Os cartões ficam por cima de tudo; depois, expressões e traços, desenhados por cima dos itens.
-        if (PickCover(document, board, tolerance) is { } cover)
+        if (PickCover(document, board, tolerance) is { } cover && !document.IsLocked(cover.Id))
         {
             return ([], cover.Id);
         }
@@ -61,7 +61,7 @@ public sealed partial class BoardCanvas
 
         for (int i = document.Items.Count - 1; i >= 0; i--)
         {
-            if (document.Items[i] is not CoverItem && Hits(document.Items[i], board, tolerance))
+            if (document.Items[i] is not CoverItem && !document.IsLocked(document.Items[i].Id) && Hits(document.Items[i], board, tolerance))
             {
                 return ([], document.Items[i].Id);
             }
@@ -151,24 +151,26 @@ public sealed partial class BoardCanvas
             _selectedItems.Clear();
         }
 
-        bool alreadySelected = picked.Item is ItemId item
-            ? _selectedItems.Contains(item)
-            : picked.Strokes.All(_selection.Contains);
+        // Um membro de grupo traz o grupo inteiro (para pôr, tirar ou selecionar).
+        BoardGroup? group = picked.Item is ItemId member ? document.GroupOf(member) : picked.Strokes.Select(document.GroupOf).FirstOrDefault(g => g is not null);
+        IEnumerable<StrokeId> strokes = group is null ? picked.Strokes : picked.Strokes.Concat(group.Strokes.Where(id => document.FindStroke(id) is not null));
+        IEnumerable<ItemId> items = group is null
+            ? picked.Item is ItemId single ? [single] : []
+            : group.Items.Where(id => document.FindItem(id) is not null && !document.IsLocked(id));
+        List<StrokeId> strokeList = [.. strokes];
+        List<ItemId> itemList = [.. items];
+
+        bool alreadySelected = strokeList.All(_selection.Contains) && itemList.All(_selectedItems.Contains);
         if (additive && alreadySelected)
         {
-            _selection.ExceptWith(picked.Strokes);
-            if (picked.Item is ItemId removed)
-            {
-                _selectedItems.Remove(removed);
-            }
+            _selection.ExceptWith(strokeList);
+            _selectedItems.ExceptWith(itemList);
         }
         else
         {
-            _selection.UnionWith(picked.Strokes);
-            if (picked.Item is ItemId added)
-            {
-                _selectedItems.Add(added);
-            }
+            _selection.UnionWith(strokeList);
+            _selectedItems.UnionWith(itemList);
+            ExpandGroups(document);
         }
 
         SelectionChanged?.Invoke(this, EventArgs.Empty);

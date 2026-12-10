@@ -305,6 +305,7 @@ public sealed partial class BoardCanvas : Control
             }
 
             DrawCovers(context, document);
+            DrawLockBadges(context, document);
             DrawSelectionChrome(context);
             DrawGuides(context);
             DrawEraserCursor(context);
@@ -782,6 +783,12 @@ public sealed partial class BoardCanvas : Control
         if (suggestion is not null)
         {
             SymbolContextRequested?.Invoke(this, new SymbolContextEventArgs(null, suggestion));
+            return;
+        }
+
+        if (Document is { } document && LockedItemAt(document, board) is ItemId locked)
+        {
+            LockedItemContextRequested?.Invoke(this, locked);
         }
     }
 
@@ -851,7 +858,7 @@ public sealed partial class BoardCanvas : Control
 
         foreach (BoardItem item in document.Items)
         {
-            if (IsInsidePolygon(_lasso, item.Bounds.CenterX, item.Bounds.CenterY))
+            if (!document.IsLocked(item.Id) && IsInsidePolygon(_lasso, item.Bounds.CenterX, item.Bounds.CenterY))
             {
                 _selectedItems.Add(item.Id);
             }
@@ -868,6 +875,8 @@ public sealed partial class BoardCanvas : Control
                 _selection.UnionWith(expression.Strokes);
             }
         }
+
+        ExpandGroups(document);
     }
 
     private static bool IsInsidePolygon(List<Point> polygon, double x, double y)

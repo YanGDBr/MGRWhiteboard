@@ -31,6 +31,8 @@ public sealed class BoardDocument
     private readonly List<BoardItem> _items = [];
     private readonly Dictionary<ItemId, BoardItem> _itemsById = [];
     private readonly Dictionary<string, byte[]> _images = new(StringComparer.Ordinal);
+    private readonly Dictionary<Guid, BoardGroup> _groups = [];
+    private readonly HashSet<ItemId> _locked = [];
 
     // Registro de mudanças (revisão e área), para saber se uma região mudou desde uma fotografia,
     // mesmo que a mudança tenha sido desfeita depois.
@@ -58,6 +60,41 @@ public sealed class BoardDocument
     public BoardItem? FindItem(ItemId id) => _itemsById.GetValueOrDefault(id);
 
     public IEnumerable<BoardItem> ItemsIntersecting(Bounds area) => _items.Where(i => i.Bounds.Intersects(area));
+
+    /// <summary>Grupos de traços e itens que andam juntos.</summary>
+    public IReadOnlyCollection<BoardGroup> Groups => _groups.Values;
+
+    /// <summary>Itens travados: não são selecionados, movidos nem apagados por engano.</summary>
+    public IReadOnlyCollection<ItemId> LockedItems => _locked;
+
+    public bool IsLocked(ItemId id) => _locked.Contains(id);
+
+    /// <summary>Grupo do traço, se ele estiver em um.</summary>
+    public BoardGroup? GroupOf(StrokeId id) => _groups.Values.FirstOrDefault(g => g.Strokes.Contains(id));
+
+    /// <summary>Grupo do item, se ele estiver em um.</summary>
+    public BoardGroup? GroupOf(ItemId id) => _groups.Values.FirstOrDefault(g => g.Items.Contains(id));
+
+    internal void AddGroup(BoardGroup group)
+    {
+        ArgumentNullException.ThrowIfNull(group);
+        _groups[group.Id] = group;
+        RaiseChanged(Bounds.Empty);
+    }
+
+    internal void RemoveGroup(Guid id)
+    {
+        _groups.Remove(id);
+        RaiseChanged(Bounds.Empty);
+    }
+
+    internal void SetLocked(ItemId id, bool locked)
+    {
+        if (locked ? _locked.Add(id) : _locked.Remove(id))
+        {
+            RaiseChanged(Bounds.Empty);
+        }
+    }
 
     /// <summary>Conteúdo das imagens por chave. Imagens ficam guardadas enquanto o documento existir (para desfazer).</summary>
     public IReadOnlyDictionary<string, byte[]> Images => _images;

@@ -50,7 +50,7 @@ public sealed partial class BoardCanvas
         double radius = EraserSize / _viewport.Scale;
         Bounds probe = new Bounds(Math.Min(from.X, to.X), Math.Min(from.Y, to.Y), Math.Max(from.X, to.X), Math.Max(from.Y, to.Y)).Inflate(radius);
         // A borracha não apaga cartões de resposta (apagar um é com o laço e Delete).
-        foreach (BoardItem item in document.ItemsIntersecting(probe).Where(i => i is not CoverItem))
+        foreach (BoardItem item in document.ItemsIntersecting(probe).Where(i => i is not CoverItem && !document.IsLocked(i.Id)))
         {
             _erasingItems.Add(item.Id);
         }

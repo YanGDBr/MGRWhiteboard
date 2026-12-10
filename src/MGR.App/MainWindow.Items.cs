@@ -72,6 +72,15 @@ public partial class MainWindow
             case Key.R when ctrl:
                 Board.RotateSelection(90);
                 return true;
+            case Key.G when ctrl && e.KeyModifiers.HasFlag(KeyModifiers.Shift):
+                UngroupSelection();
+                return true;
+            case Key.G when ctrl:
+                GroupSelection();
+                return true;
+            case Key.L when ctrl && e.KeyModifiers.HasFlag(KeyModifiers.Shift):
+                LockSelection();
+                return true;
             case Key.H when ctrl:
                 CoverSelection();
                 return true;
