@@ -66,6 +66,29 @@ public static class MathText
                 }
 
                 break;
+            case MatrixNode matrix:
+                string environment = EnvironmentOf(matrix.Delimiter);
+                builder.Append(@"\begin{").Append(environment).Append('}');
+                for (int r = 0; r < matrix.Rows.Length; r++)
+                {
+                    if (r > 0)
+                    {
+                        builder.Append(@"\\");
+                    }
+
+                    for (int c = 0; c < matrix.Rows[r].Length; c++)
+                    {
+                        if (c > 0)
+                        {
+                            builder.Append('&');
+                        }
+
+                        Append(builder, matrix.Rows[r][c]);
+                    }
+                }
+
+                builder.Append(@"\end{").Append(environment).Append('}');
+                break;
             case PrescriptNode prescript:
                 builder.Append("{}");
                 if (prescript.Superscript is not null)
@@ -167,6 +190,15 @@ public static class MathText
                 throw new NotSupportedException($"Nó desconhecido: {node.GetType().Name}");
         }
     }
+
+    /// <summary>Ambiente do LaTeX de cada delimitador de matriz.</summary>
+    public static string EnvironmentOf(MatrixDelimiter delimiter) => delimiter switch
+    {
+        MatrixDelimiter.Parentheses => "pmatrix",
+        MatrixDelimiter.Brackets => "bmatrix",
+        MatrixDelimiter.Bars => "vmatrix",
+        _ => "matrix",
+    };
 
     private static void AppendGrouped(StringBuilder builder, MathNode node, bool alwaysBrace)
     {

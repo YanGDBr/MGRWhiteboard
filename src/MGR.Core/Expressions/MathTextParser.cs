@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using System.Text;
 
@@ -25,15 +26,6 @@ public static class MathTextParser
         if (text.Length > MaxLength)
         {
             throw Error(MaxLength, "Fórmula longa demais");
-        }
-
-        // Sistema digitado: \begin{cases} linha \\ linha \end{cases}.
-        string trimmed = text.Trim();
-        const string Begin = @"\begin{cases}", End = @"\end{cases}";
-        if (trimmed.StartsWith(Begin, StringComparison.Ordinal) && trimmed.EndsWith(End, StringComparison.Ordinal))
-        {
-            string inner = trimmed[Begin.Length..^End.Length];
-            return new SystemNode([.. inner.Split(@"\\").Select(line => new Parser(line).Read())], []);
         }
 
         return new Parser(text).Read();
@@ -162,6 +154,9 @@ public static class MathTextParser
         _ => null,
     };
 
+    private const string RowBreak = @"\\";
+    private const string CellBreak = "&";
+
     private const string CombiningArrow = "\u20D7";
     private const string CombiningMacron = "\u0304";
     private const string CombiningOverline = "\u0305";
@@ -276,12 +271,35 @@ public static class MathTextParser
         if (text[position] == '\\')
         {
             position++;
+
+            // Fim de linha de matriz ou sistema.
+            if (position < text.Length && text[position] == '\\')
+            {
+                position++;
+                return RowBreak;
+            }
+
             while (position < text.Length && char.IsAsciiLetter(text[position]))
             {
                 position++;
             }
 
             string command = text[start..position];
+
+            // \begin{nome} e \end{nome}: um ambiente (cases, matrix, pmatrix, bmatrix, vmatrix) vira um token só.
+            if (command is @"\begin" or @"\end")
+            {
+                int close = text.IndexOf('}', position);
+                string name = position < text.Length && text[position] == '{' && close > position ? text[(position + 1)..close] : string.Empty;
+                if (name is not ("cases" or "matrix" or "pmatrix" or "bmatrix" or "vmatrix"))
+                {
+                    throw Error(start, $"Ambiente desconhecido '{name}'");
+                }
+
+                position = close + 1;
+                return $"{command}{{{name}}}";
+            }
+
             return command is @"\frac" or @"\sqrt" or @"\overset" or @"\underset" or @"\xrightarrow" or @"\xleftarrow" or @"\xrightleftharpoons" ? command
                 : AccentOf(command) is not null ? command
                 : CommandSymbol(command) ?? MathFunctions.MeaningOf(command[1..])
@@ -450,6 +468,9 @@ public static class MathTextParser
         private bool StartsOperand() => Current.Value switch
         {
             "{" or @"\frac" or @"\sqrt" or "√" or "∛" or "∜" or @"\overset" or @"\underset" => true,
+            string environment when environment.StartsWith(@"\begin{", StringComparison.Ordinal) => true,
+            CellBreak or RowBreak => false,
+            string environment when environment.StartsWith(@"\end{", StringComparison.Ordinal) => false,
             string accent when AccentOf(accent) is not null => true,
             "(" or "[" => Current.ClosingIndex >= 0,
             ")" or "]" or "" => false,
@@ -548,6 +569,12 @@ public static class MathTextParser
                     return ReadRoot();
                 case @"\xrightarrow" or @"\xleftarrow" or @"\xrightleftharpoons":
                     return ReadConditionArrow();
+                case string environment when environment.StartsWith(@"\begin{", StringComparison.Ordinal):
+                    return ReadEnvironment();
+                case CellBreak or RowBreak:
+                    throw Error(token.Position, "Separador de célula ou de linha fora de uma matriz ou de um sistema");
+                case string environment when environment.StartsWith(@"\end{", StringComparison.Ordinal):
+                    throw Error(token.Position, "Fim de ambiente sem o começo");
                 case @"\overset":
                 {
                     _index++;
@@ -647,6 +674,107 @@ public static class MathTextParser
             }
 
             return ReadAtom();
+        }
+
+        /// <summary>
+        /// Ambiente: <c>\begin{cases}</c> vira sistema (as células de uma linha, separadas por <c>&amp;</c>, ficam
+        /// juntas); <c>matrix</c>, <c>pmatrix</c>, <c>bmatrix</c> e <c>vmatrix</c> viram matriz, com todas as linhas
+        /// do mesmo tamanho. Linhas separadas por <c>\\</c>; um <c>\\</c> antes do fim é aceito.
+        /// </summary>
+        private MathNode ReadEnvironment()
+        {
+            Token begin = _tokens[_index++];
+            string name = begin.Value[7..^1];
+            string end = $@"\end{{{name}}}";
+            var rows = new List<List<MathNode>> { new() };
+            while (true)
+            {
+                int stop = CellEnd();
+                if (stop < 0)
+                {
+                    throw Error(begin.Position, $"Esperava {end}");
+                }
+
+                MathNode? cell = ReadRow(stop);
+                Token separator = _tokens[_index++];
+                bool closing = separator.Value.StartsWith(@"\end{", StringComparison.Ordinal);
+                if (closing && separator.Value != end)
+                {
+                    throw Error(separator.Position, $"Esperava {end}");
+                }
+
+                if (cell is not null)
+                {
+                    rows[^1].Add(cell);
+                }
+                else if (!(closing && rows[^1].Count == 0 && rows.Count > 1))
+                {
+                    throw Error(separator.Position, "Célula vazia");
+                }
+
+                if (closing)
+                {
+                    break;
+                }
+
+                if (separator.Value == RowBreak)
+                {
+                    rows.Add([]);
+                }
+            }
+
+            rows.RemoveAll(r => r.Count == 0);
+            if (name == "cases")
+            {
+                return new SystemNode([.. rows.Select(r => r.Count == 1 ? r[0] : MakeRow(r))], []);
+            }
+
+            if (rows.Any(r => r.Count != rows[0].Count))
+            {
+                throw Error(begin.Position, "As linhas da matriz têm tamanhos diferentes");
+            }
+
+            MatrixDelimiter delimiter = name switch
+            {
+                "pmatrix" => MatrixDelimiter.Parentheses,
+                "bmatrix" => MatrixDelimiter.Brackets,
+                "vmatrix" => MatrixDelimiter.Bars,
+                _ => MatrixDelimiter.None,
+            };
+            return new MatrixNode([.. rows.Select(r => (ImmutableArray<MathNode>)[.. r])], delimiter, [], []);
+        }
+
+        /// <summary>Índice do separador que fecha a célula atual (&amp;, \\ ou o fim do ambiente), ou −1.</summary>
+        private int CellEnd()
+        {
+            int depth = 0;
+            for (int k = _index; k < _tokens.Count - 1; k++)
+            {
+                string value = _tokens[k].Value;
+                if (value.StartsWith(@"\begin{", StringComparison.Ordinal))
+                {
+                    depth++;
+                }
+                else if (value.StartsWith(@"\end{", StringComparison.Ordinal))
+                {
+                    if (depth == 0)
+                    {
+                        return k;
+                    }
+
+                    depth--;
+                }
+                else if (depth == 0 && value is CellBreak or RowBreak)
+                {
+                    return k;
+                }
+                else if (value is "{" or "(" or "[" && _tokens[k].ClosingIndex > k)
+                {
+                    k = _tokens[k].ClosingIndex;
+                }
+            }
+
+            return -1;
         }
 
         /// <summary>Índices à esquerda (<c>^{14}_{6}C</c>): primeiro os índices, depois o símbolo que os recebe.</summary>

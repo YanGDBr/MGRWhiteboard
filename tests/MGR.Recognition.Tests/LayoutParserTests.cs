@@ -556,6 +556,29 @@ public sealed class LayoutParserTests
             Neural("2", 60, 30, 68, 46), Neural("0", 72, 0, 92, 40), Neural("6", 94, 30, 102, 46)));
     }
 
+    [Fact]
+    public void GridBetweenTallDelimitersIsAMatrix()
+    {
+        Assert.Equal(@"\begin{bmatrix}1&2\\3&4\end{bmatrix}", Parse(
+            Neural("[", 0, 0, 8, 90), Neural("1", 16, 4, 30, 40), Neural("2", 50, 4, 66, 40),
+            Neural("3", 16, 50, 30, 86), Neural("4", 50, 50, 66, 86), Neural("]", 74, 0, 82, 90)));
+
+        // Traços verticais altos (lidos como "1") dos dois lados: determinante.
+        Assert.Equal(@"\begin{vmatrix}a&b\\c&d\end{vmatrix}", Parse(
+            Neural("1", 0, 0, 3, 90), Neural("a", 12, 18, 28, 40), Neural("b", 48, 4, 62, 40),
+            Neural("c", 12, 64, 26, 86), Neural("d", 48, 50, 62, 86), Neural("1", 72, 0, 75, 90)));
+
+        // Vetor coluna depois de "A =".
+        Assert.Equal(@"A=\begin{pmatrix}x\\y\end{pmatrix}", Parse(
+            Neural("A", 0, 25, 20, 65), Neural("=", 26, 40, 40, 50), Neural("(", 48, 0, 56, 90),
+            Neural("x", 64, 18, 80, 40), Neural("y", 64, 60, 80, 90), Neural(")", 88, 0, 96, 90)));
+    }
+
+    [Fact]
+    public void TallParenthesesAroundAFractionAreNotAMatrix() =>
+        Assert.Equal(@"(\frac{1}{2})", Parse(
+            Neural("(", 0, 0, 8, 90), Neural("1", 20, 4, 24, 40), Neural("−", 12, 44, 36, 46), Neural("2", 16, 50, 32, 86), Neural(")", 44, 0, 52, 90)));
+
     private static SymbolHypothesis Neural(string label, double left, double top, double right, double bottom) =>
         new([Stroke(left, top, right, bottom)], [new ShapeCandidate(label, 0.01, false, 0.99)]);
 

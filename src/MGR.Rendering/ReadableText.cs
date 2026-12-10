@@ -53,6 +53,18 @@ public static class ReadableText
                 AppendScript(text, script.Subscript, Subscripts, "_");
                 AppendScript(text, script.Superscript, Superscripts, "^");
                 break;
+            case MatrixNode matrix:
+                // [1 2; 3 4], com o delimitador da matriz (barras no determinante).
+                (string open, string close) = matrix.Delimiter switch
+                {
+                    MatrixDelimiter.Parentheses => ("(", ")"),
+                    MatrixDelimiter.Brackets => ("[", "]"),
+                    MatrixDelimiter.Bars => ("|", "|"),
+                    _ => ("", ""),
+                };
+                text.Append(open).Append(string.Join("; ", matrix.Rows.Select(r => string.Join(" ", r.Select(c => Format(c).Replace(" ", string.Empty, StringComparison.Ordinal))))))
+                    .Append(close);
+                break;
             case PrescriptNode prescript:
                 AppendScript(text, prescript.Superscript, Superscripts, "^");
                 AppendScript(text, prescript.Subscript, Subscripts, "_");

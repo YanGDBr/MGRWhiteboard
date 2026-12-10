@@ -260,6 +260,25 @@ public sealed class MathLayoutEngineTests
         Assert.Equal(four.X + four.Metrics.Width, six.X + six.Metrics.Width, 6);
     }
 
+    [Fact]
+    public void MatrixAlignsColumnsAndStretchesItsDelimiters()
+    {
+        MathLayout layout = _engine.Layout(MathTextParser.Parse(@"\begin{bmatrix}1&2\\30&4\end{bmatrix}"), 20);
+
+        PlacedPath left = layout.Paths.Single(p => p.Label == "[");
+        PlacedPath right = layout.Paths.Single(p => p.Label == "]");
+        PlacedGlyph one = layout.Glyphs.Single(g => g.Text == "1"), two = layout.Glyphs.Single(g => g.Text == "2");
+        PlacedGlyph four = layout.Glyphs.Single(g => g.Text == "4");
+        Assert.True(left.Top < one.Top && left.Bottom > four.Bottom, "o colchete cobre as duas linhas");
+        Assert.True(left.Right < one.X && right.Left > four.X + four.Metrics.Width, "o conteúdo fica entre os delimitadores");
+        Assert.Equal(two.X + (two.Metrics.Width / 2), four.X + (four.Metrics.Width / 2), 6);
+        Assert.True(four.BaselineY > two.BaselineY, "a segunda linha fica embaixo");
+
+        // O bloco fica centrado no eixo (meio do "=" e da barra de fração).
+        double middle = (left.Top + left.Bottom) / 2;
+        Assert.Equal(-0.27 * 20, middle, 1);
+    }
+
     private sealed class FixedMeasurer : IGlyphMeasurer
     {
         public GlyphExtent Measure(string text, double fontSize, GlyphStyle style) =>

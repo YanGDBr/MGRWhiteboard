@@ -19,6 +19,7 @@ public static class MathFunctions
         ["csc"] = "cossec",
         ["log"] = "log",
         ["ln"] = "ln",
+        ["det"] = "det",
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     private static readonly FrozenDictionary<string, string> s_spellings = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -36,6 +37,7 @@ public static class MathFunctions
         ["csc"] = "csc",
         ["log"] = "log",
         ["ln"] = "ln",
+        ["det"] = "det",
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>Grafias aceitas, da mais longa para a mais curta (cossec antes de cos, cotg antes de cot).</summary>

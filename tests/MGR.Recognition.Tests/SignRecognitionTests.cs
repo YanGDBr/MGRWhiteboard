@@ -97,6 +97,18 @@ public sealed class SignRecognitionTests
         Assert.Equal([@"2\xrightarrow{Δ}3"], Read([.. ink.Strokes, .. arrow, delta]));
     }
 
+    [Fact]
+    public void MatrixBetweenBrackets()
+    {
+        // [1 2 / 3 4]: colchetes altos, cada um num traço.
+        Handwriting ink = new Handwriting()
+            .Write(ShapeClasses.Digit(1), 16, 0, 30).Write(ShapeClasses.Digit(2), 54, 0, 30)
+            .Write(ShapeClasses.Digit(3), 16, 48, 30).Write(ShapeClasses.Digit(4), 54, 48, 30);
+        List<Stroke> brackets = [Polyline(5000, (10, -6), (2, -6), (2, 84), (10, 84)), Polyline(6000, (80, -6), (88, -6), (88, 84), (80, 84))];
+
+        Assert.Equal([@"\begin{bmatrix}1&2\\3&4\end{bmatrix}"], Read([brackets[0], .. ink.Strokes, brackets[1]]));
+    }
+
     private static double Right(Handwriting ink) => ink.Strokes.Max(s => s.Bounds.Right);
 
     private static Stroke Circle(long start, double centerX, double centerY, double radius) =>

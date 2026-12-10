@@ -220,6 +220,12 @@ public static class DocumentCommands
             Superscript = script.Superscript is null ? null : RemapStrokes(script.Superscript, map),
             Subscript = script.Subscript is null ? null : RemapStrokes(script.Subscript, map),
         },
+        MatrixNode matrix => matrix with
+        {
+            Rows = [.. matrix.Rows.Select(r => (ImmutableArray<MathNode>)[.. r.Select(c => RemapStrokes(c, map))])],
+            LeftStrokes = [.. matrix.LeftStrokes.Select(id => map[id])],
+            RightStrokes = [.. matrix.RightStrokes.Select(id => map[id])],
+        },
         PrescriptNode prescript => prescript with
         {
             Base = RemapStrokes(prescript.Base, map),

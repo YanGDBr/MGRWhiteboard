@@ -51,6 +51,31 @@ public sealed record ScriptNode(MathNode Base, MathNode? Superscript, MathNode? 
 }
 
 /// <summary>Fração empilhada, com os traços da barra desenhada.</summary>
+/// <summary>Delimitador de uma matriz: nenhum, parênteses, colchetes ou barras (determinante).</summary>
+public enum MatrixDelimiter
+{
+    None,
+    Parentheses,
+    Brackets,
+    Bars,
+}
+
+/// <summary>
+/// Matriz: linhas de células do mesmo tamanho, entre delimitadores. <see cref="LeftStrokes"/> e
+/// <see cref="RightStrokes"/> são os traços do delimitador da esquerda e do da direita.
+/// </summary>
+public sealed record MatrixNode(
+    ImmutableArray<ImmutableArray<MathNode>> Rows,
+    MatrixDelimiter Delimiter,
+    ImmutableArray<StrokeId> LeftStrokes,
+    ImmutableArray<StrokeId> RightStrokes) : MathNode
+{
+    public int Columns => Rows.IsEmpty ? 0 : Rows[0].Length;
+
+    public override IEnumerable<StrokeId> SourceStrokes() =>
+        LeftStrokes.Concat(Rows.SelectMany(r => r.SelectMany(c => c.SourceStrokes()))).Concat(RightStrokes);
+}
+
 /// <summary>Índices à esquerda da base: número de massa em cima e número atômico embaixo (¹⁴₆C).</summary>
 public sealed record PrescriptNode(MathNode Base, MathNode? Superscript, MathNode? Subscript) : MathNode
 {

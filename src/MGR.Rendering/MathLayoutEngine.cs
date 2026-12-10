@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 
 using MGR.Core.Expressions;
+using MGR.Core.Ink;
 
 namespace MGR.Rendering;
 
@@ -41,6 +42,7 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? lette
         AccentNode accent => LayoutAccent(accent, size),
         StackNode stack => LayoutStack(stack, size),
         PrescriptNode prescript => LayoutPrescript(prescript, size),
+        MatrixNode matrix => LayoutMatrix(matrix, size),
         _ => throw new NotSupportedException($"Nó desconhecido: {node.GetType().Name}"),
     };
 
@@ -245,6 +247,79 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? lette
         return result;
     }
 
+    /// <summary>
+    /// Matriz: cada coluna com a largura da célula mais larga, células centradas, o bloco centrado no eixo da
+    /// expressão e os delimitadores desenhados em traços, esticados até a altura do bloco.
+    /// </summary>
+    private Box LayoutMatrix(MatrixNode matrix, double size)
+    {
+        Box[][] cells = [.. matrix.Rows.Select(r => r.Select(c => LayoutNode(c, size)).ToArray())];
+        int columns = matrix.Columns;
+        double[] widths = [.. Enumerable.Range(0, columns).Select(c => cells.Max(r => r[c].Width))];
+        double[] ascents = [.. cells.Select(r => r.Max(c => c.Ascent))];
+        double[] descents = [.. cells.Select(r => r.Max(c => c.Descent))];
+        double columnGap = 0.8 * size, rowGap = 0.3 * size, pad = 0.12 * size;
+        double total = ascents.Sum() + descents.Sum() + (rowGap * Math.Max(0, cells.Length - 1));
+        double top = (-AxisHeight * size) - (total / 2);
+        double delimiter = matrix.Delimiter switch
+        {
+            MatrixDelimiter.None => 0,
+            MatrixDelimiter.Bars => 0.12 * size,
+            _ => 0.24 * size,
+        };
+
+        var result = new Box(0, 0, 0);
+        double x0 = delimiter + pad;
+        double y = top;
+        for (int r = 0; r < cells.Length; r++)
+        {
+            double x = x0;
+            for (int c = 0; c < columns; c++)
+            {
+                result.Append(cells[r][c], x + ((widths[c] - cells[r][c].Width) / 2), y + ascents[r]);
+                x += widths[c] + columnGap;
+            }
+
+            y += ascents[r] + descents[r] + rowGap;
+        }
+
+        double right = x0 + widths.Sum() + (columnGap * Math.Max(0, columns - 1)) + pad;
+        double low = top + total + (0.05 * size);
+        double high = top - (0.05 * size);
+        AddDelimiter(result, matrix.Delimiter, left: true, 0.04 * size, delimiter, high, low, size, matrix.LeftStrokes);
+        AddDelimiter(result, matrix.Delimiter, left: false, right, delimiter, high, low, size, matrix.RightStrokes);
+        result.Append(new Box(right + delimiter + (0.04 * size), -high, low), 0, 0);
+        return result;
+    }
+
+    /// <summary>Delimitador esticado entre <paramref name="top"/> e <paramref name="bottom"/>, na faixa que começa em <paramref name="x"/>.</summary>
+    private static void AddDelimiter(Box box, MatrixDelimiter kind, bool left, double x, double width, double top, double bottom, double size, ImmutableArray<StrokeId> strokes)
+    {
+        double thickness = RuleThickness * size;
+        switch (kind)
+        {
+            case MatrixDelimiter.Brackets:
+                double inner = left ? x + width : x, outer = left ? x + (0.06 * size) : x + width - (0.06 * size);
+                box.Paths.Add(new PlacedPath([(inner, top), (outer, top), (outer, bottom), (inner, bottom)], thickness, strokes, left ? "[" : "]"));
+                break;
+            case MatrixDelimiter.Parentheses:
+                const int Steps = 24;
+                box.Paths.Add(new PlacedPath(
+                    [.. Enumerable.Range(0, Steps + 1).Select(i =>
+                    {
+                        double t = (double)i / Steps;
+                        double bulge = (width - (0.06 * size)) * Math.Sin(Math.PI * t);
+                        return (left ? x + width - bulge : x + bulge, top + ((bottom - top) * t));
+                    })],
+                    thickness, strokes, left ? "(" : ")"));
+                break;
+            case MatrixDelimiter.Bars:
+                double bar = x + (width / 2);
+                box.Paths.Add(new PlacedPath([(bar, top), (bar, bottom)], thickness, strokes, "|"));
+                break;
+        }
+    }
+
     /// <summary>Índices à esquerda, menores e alinhados à direita, colados à base (¹⁴₆C).</summary>
     private Box LayoutPrescript(PrescriptNode prescript, double size)
     {
@@ -315,7 +390,7 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? lette
         double y = -AxisHeight * size, head = 0.16 * size, barb = 0.09 * size;
         double x0 = space, x1 = space + length;
         var box = new Box(length + (2 * space), -(y - (0.2 * size)), 0);
-        var strokes = arrow.Strokes;
+        ImmutableArray<StrokeId> strokes = arrow.Strokes;
         switch (arrow.Value)
         {
             case "→":

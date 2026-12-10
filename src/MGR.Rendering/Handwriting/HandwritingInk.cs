@@ -58,10 +58,12 @@ public static class HandwritingInk
         HandwritingPenStyle style = HandwritingPenStyle.For(pen);
         var strokes = ImmutableArray.CreateBuilder<HandwrittenStroke>();
         var fallback = ImmutableArray.CreateBuilder<PlacedGlyph>();
-        // Uma caneta só para a expressão inteira: expoentes e índices saem com quase a mesma espessura.
-        double baseSize = layout.Glyphs.IsEmpty
+        // Uma caneta só para a expressão inteira: expoentes e índices saem com quase a mesma espessura. O tamanho
+        // de referência é a mediana: a chave de um sistema, esticada até a altura das linhas, não engrossa o resto.
+        double[] sizes = [.. layout.Glyphs.Select(g => g.FontSize).Order()];
+        double baseSize = sizes.Length == 0
             ? Math.Max(1e-6, layout.Height / (HandwritingGlyphMeasurer.Ascent + HandwritingGlyphMeasurer.Descent))
-            : layout.Glyphs.Max(g => g.FontSize);
+            : sizes[sizes.Length / 2];
         int index = 0;
         foreach (PlacedGlyph placed in layout.Glyphs)
         {
@@ -76,7 +78,7 @@ public static class HandwritingInk
             foreach (string character in HandwrittenGlyphs.Characters(placed.Text))
             {
                 HandwrittenGlyph glyph = glyphs.TryGet(character, out HandwrittenGlyph? found) ? found : throw new InvalidOperationException(character);
-                double width = style.Width * baseSize * (0.75 + (0.25 * placed.FontSize / baseSize));
+                double width = style.Width * baseSize * Math.Min(1.1, 0.75 + (0.25 * placed.FontSize / baseSize));
                 WriteGlyph(strokes, glyph, x, placed.BaselineY, placed.FontSize, width, placed.SourceStrokes, style, new Variation(seed, index++));
                 x += glyph.Advance * placed.FontSize;
             }

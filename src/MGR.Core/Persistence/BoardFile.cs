@@ -515,6 +515,14 @@ public static class BoardFile
             ["superscript"] = s.Superscript is null ? null : NodeToJson(s.Superscript),
             ["subscript"] = s.Subscript is null ? null : NodeToJson(s.Subscript),
         },
+        MatrixNode m => new JsonObject
+        {
+            ["type"] = "matrix",
+            ["delimiter"] = MathText.EnvironmentOf(m.Delimiter),
+            ["rows"] = new JsonArray([.. m.Rows.Select(r => (JsonNode)new JsonArray([.. r.Select(c => (JsonNode)NodeToJson(c))]))]),
+            ["left"] = Ids(m.LeftStrokes),
+            ["right"] = Ids(m.RightStrokes),
+        },
         PrescriptNode p => new JsonObject
         {
             ["type"] = "prescript",
@@ -570,6 +578,19 @@ public static class BoardFile
             NodeFromJson(Required(json["base"])),
             json["superscript"] is JsonObject sup ? NodeFromJson(sup) : null,
             json["subscript"] is JsonObject sub ? NodeFromJson(sub) : null),
+        "matrix" => new MatrixNode(
+            [.. Array(json, "rows").Select(r => (ImmutableArray<MathNode>)[.. (r as JsonArray ?? throw new InvalidDataException("Linha de matriz inválida no arquivo"))
+                .Select(c => NodeFromJson(Required(c)))])],
+            (string?)json["delimiter"] switch
+            {
+                "pmatrix" => MatrixDelimiter.Parentheses,
+                "bmatrix" => MatrixDelimiter.Brackets,
+                "vmatrix" => MatrixDelimiter.Bars,
+                "matrix" => MatrixDelimiter.None,
+                var other => throw new InvalidDataException($"Delimitador de matriz desconhecido no arquivo: {other}"),
+            },
+            StrokeIds(json, "left"),
+            StrokeIds(json, "right")),
         "prescript" => new PrescriptNode(
             NodeFromJson(Required(json["base"])),
             json["superscript"] is JsonObject preSup ? NodeFromJson(preSup) : null,

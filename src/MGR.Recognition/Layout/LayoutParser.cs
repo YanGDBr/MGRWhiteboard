@@ -43,6 +43,7 @@ public static partial class LayoutParser
     private static MathNode ParseRow(List<Unit> units)
     {
         units = ExtractRoots(units);
+        units = ExtractMatrices(units);
         units = ExtractFractions(units);
         units = CombinePairs(units);
         units = ExtractArrowConditions(units);
@@ -457,6 +458,133 @@ public static partial class LayoutParser
     internal static SymbolRole RoleOf(string label) => SymbolRoles.Of(label);
 
     /// <summary>
+    /// Matriz: dois delimitadores altos (1,6 símbolo ou mais) e estreitos, um de cada lado, com a escrita entre
+    /// eles arrumada em duas ou mais linhas e em colunas. O da esquerda lido como "[", "(" ou traço vertical
+    /// ("1", que o modelo não separa de "|"); o da direita como "]", ")" ou traço vertical; dois traços são o
+    /// determinante. Linhas e colunas saem das faixas vazias da escrita, e toda célula precisa ter algo. Com
+    /// uma barra de fração dentro (que juntaria linhas) ou uma célula vazia, a escrita fica como está.
+    /// </summary>
+    private static List<Unit> ExtractMatrices(List<Unit> units)
+    {
+        var remaining = new List<Unit>(units);
+        double typical = TypicalHeight(units);
+        foreach (Unit left in units.Where(u => DelimiterOf(u, typical, opening: true) is not null).OrderBy(u => u.Bounds.Left))
+        {
+            if (!remaining.Contains(left))
+            {
+                continue;
+            }
+
+            Bounds l = left.Bounds;
+            Unit? right = remaining
+                .Where(u => u != left && u.Bounds.Left > l.Right && DelimiterOf(u, typical, opening: false) is not null
+                    && l.VerticalOverlapRatio(u.Bounds) >= 0.7)
+                .MinBy(u => u.Bounds.Left);
+            if (right is null)
+            {
+                continue;
+            }
+
+            Bounds r = right.Bounds;
+            double top = Math.Max(l.Top, r.Top) - (0.1 * typical), bottom = Math.Min(l.Bottom, r.Bottom) + (0.1 * typical);
+            List<Unit> content = [.. remaining.Where(u => u != left && u != right
+                && u.Bounds.CenterX > l.Right && u.Bounds.CenterX < r.Left && u.Bounds.CenterY > top && u.Bounds.CenterY < bottom)];
+            if (Grid(content, typical) is not { } grid)
+            {
+                continue;
+            }
+
+            MatrixDelimiter opening = DelimiterOf(left, typical, opening: true)!.Value;
+            MatrixDelimiter closing = DelimiterOf(right, typical, opening: false)!.Value;
+            MatrixDelimiter kind = opening == closing || closing == MatrixDelimiter.Bars ? opening
+                : opening == MatrixDelimiter.Bars ? closing : opening;
+            var node = new MatrixNode(
+                [.. grid.Select(row => (ImmutableArray<MathNode>)[.. row.Select(cell => ParseRow(cell))])],
+                kind,
+                left.Strokes,
+                right.Strokes);
+            remaining.RemoveAll(u => u == left || u == right || content.Contains(u));
+            remaining.Add(Unit.FromNode(node, Span([left, right, .. content])));
+        }
+
+        return remaining;
+    }
+
+    /// <summary>Tipo de delimitador alto e estreito que a unidade pode ser, pelas três primeiras leituras.</summary>
+    private static MatrixDelimiter? DelimiterOf(Unit unit, double typical, bool opening)
+    {
+        Bounds b = unit.Bounds;
+        if (unit.Node is not null || b.Height < 1.6 * typical || b.Width > 0.5 * b.Height)
+        {
+            return null;
+        }
+
+        IEnumerable<string?> readings = unit.ForcedLabel is { } forced ? [forced] : unit.Candidates.Where(c => !c.IsJunk).Take(3).Select(c => c.ShapeClass);
+        foreach (string? reading in readings)
+        {
+            MatrixDelimiter? kind = (reading, opening) switch
+            {
+                ("[", true) or ("]", false) => MatrixDelimiter.Brackets,
+                ("(", true) or (")", false) => MatrixDelimiter.Parentheses,
+                ("1" or "|" or "l" or "I", _) => MatrixDelimiter.Bars,
+                _ => null,
+            };
+            if (kind is not null)
+            {
+                return kind;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Escrita arrumada em grade: linhas pelas faixas vazias na vertical, colunas pelas faixas vazias na
+    /// horizontal (folga de meio símbolo dentro de uma célula). Nulo se for uma linha só, se alguma célula
+    /// ficar vazia ou se houver uma barra de fração.
+    /// </summary>
+    private static List<List<List<Unit>>>? Grid(List<Unit> content, double typical)
+    {
+        if (content.Count < 2 || content.Any(bar => bar.CouldBeBar
+            && content.Any(u => u != bar && u.Bounds.CenterX >= bar.Bounds.Left && u.Bounds.CenterX <= bar.Bounds.Right && u.Bounds.Bottom <= bar.Bounds.CenterY)
+            && content.Any(u => u != bar && u.Bounds.CenterX >= bar.Bounds.Left && u.Bounds.CenterX <= bar.Bounds.Right && u.Bounds.Top >= bar.Bounds.CenterY)))
+        {
+            return null;
+        }
+
+        List<(double Start, double End)> rows = Bands(content.Select(u => (u.Bounds.Top, u.Bounds.Bottom)), 0.15 * typical);
+        List<(double Start, double End)> columns = Bands(content.Select(u => (u.Bounds.Left, u.Bounds.Right)), 0.5 * typical);
+        if (rows.Count < 2)
+        {
+            return null;
+        }
+
+        var grid = rows.Select(row => columns.Select(column => content.Where(u =>
+            u.Bounds.CenterY >= row.Start && u.Bounds.CenterY <= row.End
+            && u.Bounds.CenterX >= column.Start && u.Bounds.CenterX <= column.End).ToList()).ToList()).ToList();
+        return grid.All(row => row.All(cell => cell.Count > 0)) ? grid : null;
+    }
+
+    /// <summary>Junta intervalos que se cruzam ou ficam a menos de <paramref name="gap"/> um do outro.</summary>
+    private static List<(double Start, double End)> Bands(IEnumerable<(double Start, double End)> intervals, double gap)
+    {
+        var bands = new List<(double Start, double End)>();
+        foreach ((double start, double end) in intervals.OrderBy(i => i.Start))
+        {
+            if (bands.Count > 0 && start <= bands[^1].End + gap)
+            {
+                bands[^1] = (bands[^1].Start, Math.Max(bands[^1].End, end));
+            }
+            else
+            {
+                bands.Add((start, end));
+            }
+        }
+
+        return bands;
+    }
+
+    /// <summary>
     /// Condições de uma seta (de reação): o que está escrito pequeno logo acima (Δ, luz) ou logo abaixo
     /// (catalisador, Pt) de uma seta, dentro da largura dela, vai para cima ou para baixo da seta. A unidade
     /// nova fica com a caixa da seta, para o resto da linha não mudar de altura.
@@ -668,7 +796,7 @@ public static partial class LayoutParser
     /// Grafias de função reconhecidas na escrita, da mais longa para a mais curta. Só as brasileiras (e as
     /// iguais em inglês): sin, tan, cot e csc ficam para a digitação, porque "csc" apareceria em CsCl.
     /// </summary>
-    private static readonly string[] HandwrittenFunctions = ["cossec", "cosec", "cotg", "sen", "cos", "sec", "log", "tg", "ln"];
+    private static readonly string[] HandwrittenFunctions = ["cossec", "cosec", "cotg", "sen", "cos", "sec", "log", "det", "tg", "ln"];
 
     /// <summary>Letra que um símbolo lido pode ser num nome de função ("0" é o "o", "1" é o "l").</summary>
     private static char FunctionLetter(char c) => c switch

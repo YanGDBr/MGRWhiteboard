@@ -127,6 +127,22 @@ public static class RecognitionEvaluator
     private static string Key(IEnumerable<StrokeId> strokes) =>
         string.Join(',', strokes.Select(s => s.Value.ToString("N")).Order(StringComparer.Ordinal));
 
+    private static string Opening(MatrixDelimiter delimiter) => delimiter switch
+    {
+        MatrixDelimiter.Parentheses => "(",
+        MatrixDelimiter.Brackets => "[",
+        MatrixDelimiter.Bars => "|",
+        _ => string.Empty,
+    };
+
+    private static string Closing(MatrixDelimiter delimiter) => delimiter switch
+    {
+        MatrixDelimiter.Parentheses => ")",
+        MatrixDelimiter.Brackets => "]",
+        MatrixDelimiter.Bars => "|",
+        _ => string.Empty,
+    };
+
     private static IEnumerable<SymbolNode> Leaves(MathNode node) => node switch
     {
         SymbolNode symbol => [symbol],
@@ -135,6 +151,11 @@ public static class RecognitionEvaluator
             .Concat(script.Superscript is null ? [] : Leaves(script.Superscript))
             .Concat(script.Subscript is null ? [] : Leaves(script.Subscript)),
         SystemNode system => system.Lines.SelectMany(Leaves),
+        // Os delimitadores contam como os símbolos que eles são: "[" e "]", "(" e ")" ou duas barras.
+        MatrixNode matrix => new[] { new SymbolNode(Opening(matrix.Delimiter), SymbolRole.Other, matrix.LeftStrokes) }
+            .Concat(matrix.Rows.SelectMany(r => r.SelectMany(Leaves)))
+            .Append(new SymbolNode(Closing(matrix.Delimiter), SymbolRole.Other, matrix.RightStrokes))
+            .Where(s => s.Value.Length > 0),
         PrescriptNode prescript => (prescript.Superscript is null ? [] : Leaves(prescript.Superscript))
             .Concat(prescript.Subscript is null ? [] : Leaves(prescript.Subscript))
             .Concat(Leaves(prescript.Base)),
