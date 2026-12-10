@@ -13,6 +13,14 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <!-- Raiz do repositório gravada no assembly: acha data/samples mesmo com a saída do build fora da pasta do projeto. -->
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>RepositoryRoot</_Parameter1>
+      <_Parameter2>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..'))</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\MGR.Recognition\MGR.Recognition.csproj" />
   </ItemGroup>
