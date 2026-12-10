@@ -1499,6 +1499,8 @@ public sealed partial class BoardCanvas : Control
             [
                 .. layout.Glyphs.Select(g => (new Bounds(origin.X + g.X, origin.Y + g.Top, origin.X + g.X + g.Metrics.Width, origin.Y + g.Bottom), g.Text, (IReadOnlyList<StrokeId>)g.SourceStrokes)),
                 .. layout.Rules.Select(r => (new Bounds(origin.X + r.X, origin.Y + r.Y, origin.X + r.X + r.Width, origin.Y + r.Y + r.Thickness), "—", (IReadOnlyList<StrokeId>)r.SourceStrokes)),
+                // O sinal da raiz: só a parte da ponta (o traço de cima cobre o radicando, que tem os próprios alvos).
+                .. layout.Paths.Select(p => (new Bounds(origin.X + p.Left, origin.Y + p.Top, origin.X + p.Points[^2].X, origin.Y + p.Bottom), "√", (IReadOnlyList<StrokeId>)p.SourceStrokes)),
             ];
             parts.Sort((a, b) => a.Box.Left.CompareTo(b.Box.Left));
             for (int i = 0; i < parts.Count; i++)

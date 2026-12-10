@@ -124,6 +124,39 @@ public sealed class MathLayoutEngineTests
         Assert.Equal(equals[0].X, equals[1].X, 6);
     }
 
+    [Fact]
+    public void RootSignCoversTheRadicandAndGrowsWithIt()
+    {
+        MathLayout small = _engine.Layout(new RootNode(Symbol("x", SymbolRole.Identifier), null, []), 20);
+        MathLayout tall = _engine.Layout(new RootNode(new FractionNode(Symbol("a", SymbolRole.Identifier), Symbol("b", SymbolRole.Identifier), []), null, []), 20);
+
+        PlacedPath sign = Assert.Single(small.Paths);
+        PlacedGlyph x = Assert.Single(small.Glyphs);
+        Assert.True(sign.Points[^1].X >= x.X + x.Metrics.Width, "o traço de cima passa do fim do radicando");
+        Assert.True(sign.Top < x.Top, "o traço de cima fica acima do radicando");
+        Assert.True(sign.Points[2].X < x.X, "a ponta do sinal fica à esquerda do radicando");
+        Assert.True(small.Ascent >= -sign.Top);
+        Assert.True(Assert.Single(tall.Paths).Bottom - Assert.Single(tall.Paths).Top > sign.Bottom - sign.Top, "o sinal cresce com o radicando");
+    }
+
+    [Fact]
+    public void RootIndexSitsSmallInTheCornerAndAWideOnePushesTheSign()
+    {
+        MathLayout cube = _engine.Layout(new RootNode(Symbol("x", SymbolRole.Identifier), Symbol("3", SymbolRole.Digit), []), 20);
+        PlacedGlyph three = cube.Glyphs.Single(g => g.Text == "3");
+        PlacedGlyph x = cube.Glyphs.Single(g => g.Text == "x");
+        PlacedPath sign = Assert.Single(cube.Paths);
+
+        Assert.True(three.FontSize < x.FontSize);
+        Assert.True(three.X >= 0 && three.X + three.Metrics.Width <= sign.Points[2].X + 1e-9, "o índice fica antes da ponta do sinal");
+        Assert.True(three.BaselineY < sign.Points[0].Y, "o índice fica acima da ponta");
+
+        var wide = new RowNode([Symbol("1", SymbolRole.Digit), Symbol("0", SymbolRole.Digit), Symbol("0", SymbolRole.Digit)]);
+        MathLayout hundredth = _engine.Layout(new RootNode(Symbol("x", SymbolRole.Identifier), wide, []), 20);
+        Assert.True(hundredth.Glyphs.Min(g => g.X) >= -1e-9, "nada sai para a esquerda da origem");
+        Assert.True(Assert.Single(hundredth.Paths).Left > sign.Left, "um índice largo empurra o sinal");
+    }
+
     private sealed class FixedMeasurer : IGlyphMeasurer
     {
         public GlyphExtent Measure(string text, double fontSize, GlyphStyle style) =>

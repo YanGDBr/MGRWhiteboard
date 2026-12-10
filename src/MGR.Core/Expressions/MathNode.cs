@@ -48,6 +48,16 @@ public sealed record ScriptNode(MathNode Base, MathNode? Superscript, MathNode? 
 }
 
 /// <summary>Fração empilhada, com os traços da barra desenhada.</summary>
+/// <summary>
+/// Raiz: o radicando sob o traço e, se houver, o índice (o 3 da raiz cúbica) no canto. Sem índice é a
+/// raiz quadrada. <see cref="RadicalStrokes"/> são os traços do sinal da raiz.
+/// </summary>
+public sealed record RootNode(MathNode Radicand, MathNode? Index, ImmutableArray<StrokeId> RadicalStrokes) : MathNode
+{
+    public override IEnumerable<StrokeId> SourceStrokes() =>
+        RadicalStrokes.Concat(Index?.SourceStrokes() ?? []).Concat(Radicand.SourceStrokes());
+}
+
 /// <summary>Sistema de equações: as linhas, uma embaixo da outra, com a chave à esquerda.</summary>
 public sealed record SystemNode(ImmutableArray<MathNode> Lines, ImmutableArray<StrokeId> BraceStrokes) : MathNode
 {

@@ -18,6 +18,7 @@ public static partial class LayoutParser
 {
     private const string Equilibrium = "⇌";
     private const string EqualsCombined = "=";
+    private const string Radical = "√";
 
     /// <summary>Quanto um candidato alternativo pode ficar acima do primeiro e ainda ser considerado.</summary>
     private const double AlternativeRatio = 1.5;
@@ -41,6 +42,7 @@ public static partial class LayoutParser
 
     private static MathNode ParseRow(List<Unit> units)
     {
+        units = ExtractRoots(units);
         units = ExtractFractions(units);
         units = CombinePairs(units);
         bool chemistry = IsChemistry(units);
@@ -363,6 +365,47 @@ public static partial class LayoutParser
     internal static SymbolRole RoleOf(string label) => SymbolRoles.Of(label);
 
     /// <summary>
+    /// Raiz: o "√" com escrita sob o traço de cima vira raiz. O radicando é o que fica à direita da ponta de
+    /// baixo do sinal (a do "V") e dentro da altura dele; o índice é o que fica pequeno, à esquerda dessa
+    /// ponta e acima do meio do sinal. Raízes maiores primeiro (raiz dentro de raiz). Roda antes das frações:
+    /// a raiz de uma fração leva a fração inteira, e uma raiz no numerador vira uma unidade só para a barra.
+    /// Sem nada embaixo, o "√" fica como símbolo.
+    /// </summary>
+    private static List<Unit> ExtractRoots(List<Unit> units)
+    {
+        var remaining = new List<Unit>(units);
+        foreach (Unit sign in units.Where(u => u.IsRadical).OrderByDescending(u => u.Bounds.Width * u.Bounds.Height))
+        {
+            if (!remaining.Contains(sign))
+            {
+                continue;
+            }
+
+            Bounds b = sign.Bounds;
+            double h = b.Height;
+            double hook = sign.HookX ?? (b.Left + (0.3 * h));
+            List<Unit> radicand = [.. remaining.Where(u => u != sign
+                && u.Bounds.CenterX > hook && u.Bounds.CenterX < b.Right + (0.1 * h)
+                && u.Bounds.CenterY > b.Top && u.Bounds.CenterY < b.Bottom + (0.1 * h)
+                && u.Bounds.Top >= b.Top - (0.1 * h))];
+            if (radicand.Count == 0)
+            {
+                continue;
+            }
+
+            List<Unit> index = [.. remaining.Where(u => u != sign && !radicand.Contains(u)
+                && u.Bounds.Right <= hook + (0.05 * h) && u.Bounds.Right >= b.Left - (0.1 * h)
+                && u.Bounds.Bottom <= b.Top + (0.65 * h) && u.Bounds.Bottom >= b.Top - (0.3 * h)
+                && Math.Max(u.Bounds.Width, u.Bounds.Height) <= 0.6 * h)];
+            var node = new RootNode(ParseRow(radicand), index.Count == 0 ? null : ParseRow(index), sign.Strokes);
+            remaining.RemoveAll(u => u == sign || radicand.Contains(u) || index.Contains(u));
+            remaining.Add(Unit.FromNode(node, Span([.. radicand, .. index, sign])));
+        }
+
+        return remaining;
+    }
+
+    /// <summary>
     /// Traço horizontal com escrita acima e abaixo, dentro da sua largura, vira fração. Barras mais
     /// largas primeiro (frações dentro de frações). Numerador, denominador e barra nunca dividem traços.
     /// Um traço cuja primeira leitura não é "hline", mas que é reto e tem "hline" como alternativa
@@ -401,7 +444,7 @@ public static partial class LayoutParser
 
             var node = new FractionNode(ParseRow(above), ParseRow(below), bar.Strokes);
             remaining.RemoveAll(u => u == bar || above.Contains(u) || below.Contains(u));
-            remaining.Add(Unit.FromFraction(node, Span([.. above, .. below, bar])));
+            remaining.Add(Unit.FromNode(node, Span([.. above, .. below, bar])));
         }
 
         return remaining;
@@ -585,8 +628,10 @@ public static partial class LayoutParser
             string? forcedLabel,
             ImmutableArray<StrokeId> strokes,
             MathNode? node,
-            ImmutableArray<ShapeCandidate> candidates)
+            ImmutableArray<ShapeCandidate> candidates,
+            double? hookX = null)
         {
+            HookX = hookX;
             Bounds = bounds;
             Shape = shape;
             ForcedLabel = forcedLabel;
@@ -603,8 +648,13 @@ public static partial class LayoutParser
 
         public ImmutableArray<StrokeId> Strokes { get; }
 
-        /// <summary>Nó já montado (frações).</summary>
+        /// <summary>Nó já montado (frações e raízes).</summary>
         public MathNode? Node { get; }
+
+        /// <summary>Num sinal de raiz, o x da ponta de baixo do "V" (o ponto mais baixo da tinta).</summary>
+        public double? HookX { get; }
+
+        public bool IsRadical => Node is null && (ForcedLabel ?? Shape) == Radical;
 
         public ImmutableArray<ShapeCandidate> Candidates { get; }
 
@@ -635,7 +685,7 @@ public static partial class LayoutParser
                     or ShapeClasses.ArrowRight or ShapeClasses.ArrowLeft or ShapeClasses.HarpoonRight or ShapeClasses.HarpoonLeft
                 || RoleOf(value) is SymbolRole.Relation or SymbolRole.Arrow);
 
-        public bool IsNumberLike => Node is FractionNode
+        public bool IsNumberLike => Node is FractionNode or RootNode
             || (ForcedLabel ?? Shape) is { } s && s.All(char.IsAsciiDigit);
 
         /// <summary>
@@ -675,8 +725,14 @@ public static partial class LayoutParser
         /// <summary>A mesma unidade com outra leitura (o círculo de uma fórmula química vira "O").</summary>
         public Unit WithShape(string shape) => new(Bounds, shape, ForcedLabel, Strokes, Node, Candidates);
 
-        public static Unit FromSymbol(SymbolHypothesis symbol) =>
-            new(symbol.Bounds, ShapeOf(symbol.BestShape), symbol.ForcedLabel, symbol.StrokeIds, null, symbol.Candidates);
+        public static Unit FromSymbol(SymbolHypothesis symbol)
+        {
+            string? shape = ShapeOf(symbol.BestShape);
+            double? hook = (symbol.ForcedLabel ?? shape) == Radical
+                ? symbol.Strokes.SelectMany(s => s.Points).MaxBy(p => p.Y).X
+                : null;
+            return new(symbol.Bounds, shape, symbol.ForcedLabel, symbol.StrokeIds, null, symbol.Candidates, hook);
+        }
 
         /// <summary>
         /// O modelo neural dá significados ("−", "+", "→"); o $Q dá classes de forma ("hline", "plus").
@@ -686,7 +742,7 @@ public static partial class LayoutParser
         private static string? ShapeOf(string? label) =>
             label is null ? null : ShapeMeanings.ShapeOf(label) ?? label;
 
-        public static Unit FromFraction(FractionNode node, Bounds bounds) =>
+        public static Unit FromNode(MathNode node, Bounds bounds) =>
             new(bounds, null, null, [.. node.SourceStrokes()], node, []);
 
         public static Unit Combine(Unit a, Unit b, string shape) =>

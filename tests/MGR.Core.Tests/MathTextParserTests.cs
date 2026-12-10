@@ -60,6 +60,16 @@ public sealed class MathTextParserTests
     [InlineData(@"\gamma \epsilon \varepsilon \zeta \eta \iota \kappa \nu \xi \tau \phi \varphi \chi \psi", "γεεζηικνξτφφχψ")]
     [InlineData(@"\Gamma \Theta \Lambda \Xi \Pi \Phi \Psi \Omega", "ΓΘΛΞΠΦΨΩ")]
     [InlineData(@"\infty \cdot \times \pm \leq \geq \neq", "∞·×±≤≥≠")]
+    [InlineData(@"\sqrt{x}", @"\sqrt{x}")]
+    [InlineData(@"\sqrt[3]{27}", @"\sqrt[3]{27}")]
+    [InlineData("√25+√(x+1)", @"\sqrt{25}+\sqrt{x+1}")]
+    [InlineData("∛8·∜16", @"\sqrt[3]{8}·\sqrt[4]{16}")]
+    [InlineData(@"\sqrt{x}^2", @"{\sqrt{x}}^{2}")]
+    [InlineData(@"\sqrt{2}/2", @"\frac{\sqrt{2}}{2}")]
+    [InlineData("x=(-b+-√Δ)/(2a)", @"x=\frac{−b±\sqrt{Δ}}{2a}")]
+    [InlineData(@"\sqrt{\frac{a}{b}}", @"\sqrt{\frac{a}{b}}")]
+    [InlineData("d = sqrt(x^2 + y^2)", @"d=\sqrt{x^{2}+y^{2}}")]
+    [InlineData("sqrt[3](8) + sqrt{2}", @"\sqrt[3]{8}+\sqrt{2}")]
     [InlineData(@"\to \rightarrow \leftarrow \Rightarrow \rightleftharpoons", "→→←⇒⇌")]
     public void FormatsToStableCanonicalText(string input, string expected)
     {

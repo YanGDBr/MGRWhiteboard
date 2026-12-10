@@ -48,7 +48,7 @@
   <sys:String x:Key="Highlighter.Color.Orange">Laranja</sys:String>
   <sys:String x:Key="Tool.Text">Texto digitado: clique na lousa para escrever; clique num texto para editar</sys:String>
   <sys:String x:Key="Action.PasteImage">Colar imagem (Ctrl+V)</sys:String>
-  <sys:String x:Key="Tool.TypedFormula">Fórmula digitada: clique e digite, por exemplo x^2 + 2x = 3, v = Δs/Δt ou N_2 + 3H_2 &lt;=&gt; 2NH_3</sys:String>
+  <sys:String x:Key="Tool.TypedFormula">Fórmula digitada: clique e digite, por exemplo x^2 + 2x = 3, v = Δs/Δt, d = sqrt(x^2 + y^2) ou N_2 + 3H_2 &lt;=&gt; 2NH_3</sys:String>
   <sys:String x:Key="Formula.Watermark">x^2 + 2x = 3</sys:String>
   <sys:String x:Key="Formula.Error">Não entendi a fórmula perto do caractere {0}. Exemplos: x^2 + 1, v = Δs/Δt, H_2O.</sys:String>
   <sys:String x:Key="Formula.TooLong">Fórmula longa demais (até {0} caracteres). Divida em partes.</sys:String>

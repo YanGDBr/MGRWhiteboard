@@ -267,8 +267,16 @@ public static class MathTextParser
             }
 
             string command = text[start..position];
-            return command == @"\frac" ? command : CommandSymbol(command)
+            return command is @"\frac" or @"\sqrt" ? command : CommandSymbol(command)
                 ?? throw Error(start, $"Comando desconhecido '{command}'");
+        }
+
+        // Atalho de teclado para a raiz: sqrt(x), sqrt{x} e sqrt[3](x).
+        if (text.AsSpan(position).StartsWith("sqrt", StringComparison.Ordinal)
+            && position + 4 < text.Length && text[position + 4] is '(' or '{' or '[')
+        {
+            position += 4;
+            return @"\sqrt";
         }
 
         if (text.AsSpan(position).StartsWith("<=>", StringComparison.Ordinal))
@@ -408,7 +416,7 @@ public static class MathTextParser
 
         private bool StartsOperand() => Current.Value switch
         {
-            "{" or @"\frac" => true,
+            "{" or @"\frac" or @"\sqrt" or "√" or "∛" or "∜" => true,
             "(" or "[" => Current.ClosingIndex >= 0,
             ")" or "]" or "" => false,
             string value => SymbolRoles.Of(value) is SymbolRole.Identifier or SymbolRole.Digit or SymbolRole.Other,
@@ -489,6 +497,8 @@ public static class MathTextParser
                 case @"\frac":
                     _index++;
                     return new FractionNode(ReadGroup(), ReadGroup(), []);
+                case @"\sqrt" or "√" or "∛" or "∜":
+                    return ReadRoot();
                 case "^" or "_":
                     throw Error(token.Position, "Marcador de expoente ou índice inesperado");
                 case "/":
@@ -499,6 +509,66 @@ public static class MathTextParser
                     _index++;
                     return Symbol(token.Value);
             }
+        }
+
+        /// <summary>
+        /// Raiz: <c>\sqrt{x}</c>, <c>\sqrt[3]{x}</c> ou, digitada direto, <c>√x</c>, <c>√25</c>, <c>√(x+1)</c>,
+        /// <c>∛8</c> e <c>∜16</c>. Os parênteses logo depois do sinal só delimitam o radicando.
+        /// </summary>
+        private RootNode ReadRoot()
+        {
+            Token sign = _tokens[_index++];
+            MathNode? index = sign.Value switch
+            {
+                "∛" => Symbol("3"),
+                "∜" => Symbol("4"),
+                _ => null,
+            };
+            if (sign.Value == @"\sqrt" && Current.Value == "[" && Current.ClosingIndex >= 0)
+            {
+                int closing = Current.ClosingIndex;
+                _index++;
+                index = ReadRow(closing) ?? throw Error(Current.Position, "Esperava o índice da raiz");
+                _index++;
+            }
+
+            return new RootNode(ReadRadicand(), index, []);
+        }
+
+        private MathNode ReadRadicand()
+        {
+            Token token = Current;
+            if (token.Value == "{")
+            {
+                return ReadGroup();
+            }
+
+            if (token.Value == "(" && token.ClosingIndex >= 0)
+            {
+                _index++;
+                MathNode content = ReadRow(token.ClosingIndex) ?? throw Error(Current.Position, "Esperava o radicando");
+                _index++;
+                return content;
+            }
+
+            if (token.Value.All(char.IsAsciiDigit) && token.Value.Length > 0)
+            {
+                // Um número inteiro fica todo sob a raiz (√25, não √2 seguido de 5).
+                var digits = new List<MathNode>();
+                while (Current.Value.Length > 0 && Current.Value.All(char.IsAsciiDigit))
+                {
+                    digits.Add(Symbol(_tokens[_index++].Value));
+                }
+
+                return MakeRow(digits);
+            }
+
+            if (token.Value is "}" or ")" or "]" or "" or "^" or "_" or "/")
+            {
+                throw Error(token.Position, "Esperava o radicando");
+            }
+
+            return ReadAtom();
         }
 
         private MathNode ReadGroup()

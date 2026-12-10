@@ -87,6 +87,11 @@ public static class HandwritingInk
             strokes.Add(WriteRule(rule, baseSize, style, new Variation(seed, index++)));
         }
 
+        foreach (PlacedPath placedPath in layout.Paths)
+        {
+            strokes.Add(WritePath(placedPath, baseSize, style, new Variation(seed, index++)));
+        }
+
         return new HandwrittenFormula(strokes.ToImmutable(), fallback.ToImmutable());
     }
 
@@ -159,6 +164,27 @@ public static class HandwritingInk
         }
 
         return new HandwrittenStroke(Pace(path, size), pen.Width * size, rule.SourceStrokes);
+    }
+
+    /// <summary>Sinal da raiz à mão: um traço só, com os cantos um pouco fora do lugar.</summary>
+    private static HandwrittenStroke WritePath(PlacedPath placed, double size, HandwritingPenStyle pen, Variation variation)
+    {
+        var corners = placed.Points
+            .Select(p => (X: p.X + (0.012 * size * variation.Normal()), Y: p.Y + (0.012 * size * variation.Normal())))
+            .ToList();
+        var path = new List<(double X, double Y)> { corners[0] };
+        for (int i = 1; i < corners.Count; i++)
+        {
+            (double X, double Y) from = corners[i - 1], to = corners[i];
+            int steps = Math.Max(2, (int)(Distance(from, to) / (0.008 * size)));
+            for (int k = 1; k <= steps; k++)
+            {
+                double t = (double)k / steps;
+                path.Add((from.X + ((to.X - from.X) * t), from.Y + ((to.Y - from.Y) * t)));
+            }
+        }
+
+        return new HandwrittenStroke(Pace(path, size), pen.Width * size, placed.SourceStrokes);
     }
 
     /// <summary>

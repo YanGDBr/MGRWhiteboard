@@ -43,6 +43,18 @@ public static class ReadableText
                 AppendScript(text, script.Subscript, Subscripts, "_");
                 AppendScript(text, script.Superscript, Superscripts, "^");
                 break;
+            case RootNode root:
+                string index = root.Index is null ? string.Empty : Format(root.Index).Replace(" ", string.Empty, StringComparison.Ordinal);
+                text.Append(index switch
+                {
+                    "" => "√",
+                    "3" => "∛",
+                    "4" => "∜",
+                    _ when index.All(char.IsAsciiDigit) => string.Concat(index.Select(c => Superscripts[c - '0'])) + "√",
+                    _ => $"^({index})√",
+                });
+                AppendGrouped(text, root.Radicand);
+                break;
             case SystemNode system:
                 text.Append("{ ");
                 for (int i = 0; i < system.Lines.Length; i++)

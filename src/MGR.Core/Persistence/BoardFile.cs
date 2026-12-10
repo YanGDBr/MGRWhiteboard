@@ -515,6 +515,13 @@ public static class BoardFile
             ["superscript"] = s.Superscript is null ? null : NodeToJson(s.Superscript),
             ["subscript"] = s.Subscript is null ? null : NodeToJson(s.Subscript),
         },
+        RootNode o => new JsonObject
+        {
+            ["type"] = "root",
+            ["radicand"] = NodeToJson(o.Radicand),
+            ["index"] = o.Index is null ? null : NodeToJson(o.Index),
+            ["radical"] = Ids(o.RadicalStrokes),
+        },
         SystemNode y => new JsonObject
         {
             ["type"] = "system",
@@ -542,6 +549,10 @@ public static class BoardFile
             NodeFromJson(Required(json["base"])),
             json["superscript"] is JsonObject sup ? NodeFromJson(sup) : null,
             json["subscript"] is JsonObject sub ? NodeFromJson(sub) : null),
+        "root" => new RootNode(
+            NodeFromJson(Required(json["radicand"])),
+            json["index"] is JsonObject index ? NodeFromJson(index) : null,
+            StrokeIds(json, "radical")),
         "system" => new SystemNode([.. Array(json, "lines").Select(l => NodeFromJson(Required(l)))], StrokeIds(json, "brace")),
         "fraction" => new FractionNode(
             NodeFromJson(Required(json["numerator"])),

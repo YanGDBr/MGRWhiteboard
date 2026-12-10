@@ -67,6 +67,8 @@ public sealed class NeuralShapeClassifier : ISymbolClassifier
         "γ", "ε", "ζ", "η", "ι", "ν", "ξ", "τ", "φ", "ψ", "Γ", "Λ", "Ξ", "Φ", "Ψ", "Ω",
         "+", "−", "=", "·", "±", "/", "<", ">", "≤", "≥", "≠", "∞",
         "→", "←", "⇀", "↽", "⇌", "⇒", "(", ")", "[", "]",
+        // Raiz (C1, 10/12/2026): na validação e no teste do HWRT é lida certo 102 vezes em 104 e rouba 3 de 5.515.
+        "√",
     ]);
 
     /// <summary>

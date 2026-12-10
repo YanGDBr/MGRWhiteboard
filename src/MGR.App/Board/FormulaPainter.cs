@@ -73,11 +73,11 @@ internal sealed class FormulaPainter
                 }
             }
 
-            DrawTypeset(context, painted.Fallback, [], origin, brushFor);
+            DrawTypeset(context, painted.Fallback, [], [], origin, brushFor);
             return;
         }
 
-        DrawTypeset(context, layout.Glyphs, layout.Rules, origin, brushFor);
+        DrawTypeset(context, layout.Glyphs, layout.Rules, layout.Paths, origin, brushFor);
     }
 
     /// <summary>Semente estável de um identificador (o hash de texto do .NET muda a cada execução).</summary>
@@ -92,6 +92,7 @@ internal sealed class FormulaPainter
         DrawingContext context,
         IEnumerable<PlacedGlyph> glyphs,
         IEnumerable<PlacedRule> rules,
+        IEnumerable<PlacedPath> paths,
         Point origin,
         Func<IReadOnlyCollection<StrokeId>, IBrush> brushFor)
     {
@@ -104,6 +105,24 @@ internal sealed class FormulaPainter
         foreach (PlacedRule rule in rules)
         {
             context.FillRectangle(brushFor(rule.SourceStrokes), new Rect(origin.X + rule.X, origin.Y + rule.Y, rule.Width, rule.Thickness));
+        }
+
+        foreach (PlacedPath path in paths)
+        {
+            var geometry = new StreamGeometry();
+            using (StreamGeometryContext figure = geometry.Open())
+            {
+                figure.BeginFigure(new Point(origin.X + path.Points[0].X, origin.Y + path.Points[0].Y), isFilled: false);
+                foreach ((double x, double y) in path.Points.Skip(1))
+                {
+                    figure.LineTo(new Point(origin.X + x, origin.Y + y));
+                }
+
+                figure.EndFigure(isClosed: false);
+            }
+
+            var pen = new Pen(brushFor(path.SourceStrokes), path.Thickness, lineCap: PenLineCap.Round) { LineJoin = PenLineJoin.Round };
+            context.DrawGeometry(null, pen, geometry);
         }
     }
 

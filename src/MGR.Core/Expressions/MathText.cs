@@ -45,6 +45,17 @@ public static class MathText
                 }
 
                 break;
+            case RootNode root:
+                builder.Append(@"\sqrt");
+                if (root.Index is not null)
+                {
+                    builder.Append('[');
+                    Append(builder, root.Index);
+                    builder.Append(']');
+                }
+
+                AppendGrouped(builder, root.Radicand, alwaysBrace: true);
+                break;
             case SystemNode system:
                 builder.Append(@"\begin{cases}");
                 for (int i = 0; i < system.Lines.Length; i++)
@@ -71,7 +82,7 @@ public static class MathText
 
     private static void AppendGrouped(StringBuilder builder, MathNode node, bool alwaysBrace)
     {
-        bool brace = alwaysBrace || node is RowNode or FractionNode;
+        bool brace = alwaysBrace || node is RowNode or FractionNode or RootNode;
         if (brace)
         {
             builder.Append('{');

@@ -135,6 +135,10 @@ public static class RecognitionEvaluator
             .Concat(script.Superscript is null ? [] : Leaves(script.Superscript))
             .Concat(script.Subscript is null ? [] : Leaves(script.Subscript)),
         SystemNode system => system.Lines.SelectMany(Leaves),
+        // O sinal da raiz conta como o símbolo "√".
+        RootNode root => new[] { new SymbolNode("√", SymbolRole.Operator, root.RadicalStrokes) }
+            .Concat(root.Index is null ? [] : Leaves(root.Index))
+            .Concat(Leaves(root.Radicand)),
         // A barra conta como "−", como o gravador a anota.
         FractionNode fraction => Leaves(fraction.Numerator)
             .Append(new SymbolNode("−", SymbolRole.Operator, fraction.BarStrokes))

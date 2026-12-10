@@ -66,13 +66,29 @@ public sealed record PlacedGlyph(
 /// <summary>Traço reto posicionado, como a barra de uma fração.</summary>
 public sealed record PlacedRule(double X, double Y, double Width, double Thickness, ImmutableArray<StrokeId> SourceStrokes);
 
+/// <summary>
+/// Traço em linhas retas posicionado, como o sinal da raiz: os pontos, na ordem em que a caneta passa,
+/// são relativos à origem da expressão; <see cref="Thickness"/> é a espessura da linha.
+/// </summary>
+public sealed record PlacedPath(ImmutableArray<(double X, double Y)> Points, double Thickness, ImmutableArray<StrokeId> SourceStrokes)
+{
+    public double Left => Points.Min(p => p.X);
+
+    public double Top => Points.Min(p => p.Y);
+
+    public double Right => Points.Max(p => p.X);
+
+    public double Bottom => Points.Max(p => p.Y);
+}
+
 /// <summary>Expressão pronta para desenhar: a origem (0, 0) fica no início da linha de base.</summary>
 public sealed record MathLayout(
     ImmutableArray<PlacedGlyph> Glyphs,
     ImmutableArray<PlacedRule> Rules,
     double Width,
     double Ascent,
-    double Descent)
+    double Descent,
+    ImmutableArray<PlacedPath> Paths)
 {
     public double Height => Ascent + Descent;
 }

@@ -220,6 +220,12 @@ public static class DocumentCommands
             Superscript = script.Superscript is null ? null : RemapStrokes(script.Superscript, map),
             Subscript = script.Subscript is null ? null : RemapStrokes(script.Subscript, map),
         },
+        RootNode root => root with
+        {
+            Radicand = RemapStrokes(root.Radicand, map),
+            Index = root.Index is null ? null : RemapStrokes(root.Index, map),
+            RadicalStrokes = [.. root.RadicalStrokes.Select(id => map[id])],
+        },
         SystemNode system => system with
         {
             Lines = [.. system.Lines.Select(l => RemapStrokes(l, map))],

@@ -17,6 +17,7 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? lette
     private const double AxisHeight = 0.27;
     private const double FractionGap = 0.14;
     private const double RuleThickness = 0.06;
+    private const double IndexScale = 0.55;
 
     private readonly IGlyphMeasurer _measurer = measurer ?? throw new ArgumentNullException(nameof(measurer));
     private readonly LetterStyle _letters = letters ?? LetterStyle.Italic;
@@ -26,7 +27,7 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? lette
         ArgumentNullException.ThrowIfNull(root);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(fontSize);
         Box box = LayoutNode(root, fontSize);
-        return new MathLayout([.. box.Glyphs], [.. box.Rules], box.Width, box.Ascent, box.Descent);
+        return new MathLayout([.. box.Glyphs], [.. box.Rules], box.Width, box.Ascent, box.Descent, [.. box.Paths]);
     }
 
     private Box LayoutNode(MathNode node, double size) => node switch
@@ -36,6 +37,7 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? lette
         ScriptNode script => LayoutScript(script, size),
         FractionNode fraction => LayoutFraction(fraction, size),
         SystemNode system => LayoutSystem(system, size),
+        RootNode root => LayoutRoot(root, size),
         _ => throw new NotSupportedException($"Nó desconhecido: {node.GetType().Name}"),
     };
 
@@ -145,6 +147,48 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? lette
         return result;
     }
 
+    /// <summary>
+    /// Raiz: o sinal (ponta curta, descida até embaixo e subida até o traço de cima) cresce com o radicando, e
+    /// o traço de cima o cobre inteiro. O índice, menor, fica no canto acima da ponta; se for largo, empurra o
+    /// sinal para a direita.
+    /// </summary>
+    private Box LayoutRoot(RootNode root, double size)
+    {
+        Box radicand = LayoutNode(root.Radicand, size);
+        double thickness = RuleThickness * size;
+        double top = -(radicand.Ascent + (0.12 * size) + (thickness / 2));
+        // A descida de um símbolo comum vale 0,22; a raiz desce só um pouco abaixo da linha de base dele.
+        double bottom = Math.Max(0.05 * size, radicand.Descent - (0.17 * size));
+        double height = bottom - top;
+        double tickY = top + (0.62 * height);
+        double hookX = 0.30 * size;
+        double riseX = hookX + (0.12 * size) + (0.10 * height);
+        double contentX = riseX + (0.08 * size);
+
+        var result = new Box(0, 0, 0);
+        double shift = 0;
+        if (root.Index is not null)
+        {
+            Box index = LayoutNode(root.Index, size * IndexScale);
+            double room = hookX - (0.04 * size);
+            shift = Math.Max(0, index.Width - room);
+            result.Append(index, shift + room - index.Width, tickY - (0.12 * size) - index.Descent);
+        }
+
+        result.Append(radicand, shift + contentX, 0);
+        double barEnd = shift + contentX + radicand.Width + (0.04 * size);
+        result.Paths.Add(new PlacedPath(
+        [
+            (shift, tickY),
+            (shift + (0.10 * size), tickY - (0.06 * size)),
+            (shift + hookX, bottom),
+            (shift + riseX, top),
+            (barEnd, top),
+        ], thickness, root.RadicalStrokes));
+        result.Append(new Box(barEnd + (0.06 * size), -top + thickness, bottom + (thickness / 2)), 0, 0);
+        return result;
+    }
+
     /// <summary>Largura do que vem antes da primeira relação da linha, ou nulo se ela não tem relação.</summary>
     private double? WidthBeforeRelation(MathNode line, double size)
     {
@@ -165,10 +209,13 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? lette
 
         public List<PlacedRule> Rules { get; } = [];
 
+        public List<PlacedPath> Paths { get; } = [];
+
         public void Append(Box child, double dx, double dy)
         {
             Glyphs.AddRange(child.Glyphs.Select(g => g with { X = g.X + dx, BaselineY = g.BaselineY + dy }));
             Rules.AddRange(child.Rules.Select(r => r with { X = r.X + dx, Y = r.Y + dy }));
+            Paths.AddRange(child.Paths.Select(p => p with { Points = [.. p.Points.Select(q => (q.X + dx, q.Y + dy))] }));
             Ascent = Math.Max(Ascent, child.Ascent - dy);
             Descent = Math.Max(Descent, child.Descent + dy);
             Width = Math.Max(Width, dx + child.Width);
