@@ -9,8 +9,10 @@ using MGR.Rendering.Handwriting;
 namespace MGR.App.Board;
 
 /// <summary>
-/// Mede e cria os textos das fórmulas na fonte tipográfica escolhida: a STIX Two Math, embutida no app
-/// (SIL OFL 1.1), ou a Cambria Math do Windows. Sem a Cambria Math instalada, usa a STIX.
+/// Mede e cria os textos das fórmulas na fonte tipográfica escolhida: STIX Two Math (SIL OFL 1.1), Latin
+/// Modern Math (GUST Font License) ou Fira Math (SIL OFL 1.1), embutidas no app, ou a Cambria Math do
+/// Windows (sem ela instalada, usa a STIX). Um símbolo que a fonte escolhida não tem (as letras cursivas
+/// da Latin Modern, por exemplo) sai na STIX, nunca numa fonte qualquer do sistema.
 /// </summary>
 /// <remarks>
 /// A STIX Two Math não tem versão itálica; itálico sintético fica torto. Por isso, só na hora de
@@ -22,22 +24,53 @@ public sealed class AvaloniaGlyphMeasurer(TypesetFont font = TypesetFont.Stix) :
 {
     private static readonly Typeface Stix = new(new FontFamily("avares://MGRWhiteboard/Assets/Fonts#STIX Two Math"));
 
+    private static readonly Typeface LatinModern = new(new FontFamily("avares://MGRWhiteboard/Assets/Fonts#Latin Modern Math"));
+
+    private static readonly Typeface FiraMath = new(new FontFamily("avares://MGRWhiteboard/Assets/Fonts#Fira Math"));
+
     // A Cambria Math vem com o Windows; procurada uma vez só.
     private static readonly Lazy<Typeface?> Cambria = new(() =>
         FontManager.Current.SystemFonts.Any(f => f.Name == "Cambria Math") ? new Typeface(new FontFamily("Cambria Math")) : null);
 
-    private readonly Typeface _typeface = font == TypesetFont.Cambria && Cambria.Value is Typeface cambria ? cambria : Stix;
+    private readonly Typeface _typeface = font switch
+    {
+        TypesetFont.Cambria when Cambria.Value is Typeface cambria => cambria,
+        TypesetFont.LatinModern => LatinModern,
+        TypesetFont.FiraMath => FiraMath,
+        _ => Stix,
+    };
 
-    /// <summary>A Cambria Math está instalada (no Windows, sempre).</summary>
-    public static bool HasCambria => Cambria.Value is not null;
+    // A STIX tem todos os símbolos do app; as outras fontes são conferidas caractere a caractere.
+    private readonly bool _isStix = font == TypesetFont.Stix || (font == TypesetFont.Cambria && Cambria.Value is null);
 
     /// <summary>Texto na STIX Two Math (rótulos de sugestão e reserva da escrita à mão).</summary>
     public static FormattedText Format(string text, double fontSize, GlyphStyle style, IBrush brush) =>
         Format(text, fontSize, style, brush, Stix);
 
-    /// <summary>Texto na fonte deste medidor.</summary>
+    /// <summary>Texto na fonte deste medidor (na STIX, se ela não tiver algum dos caracteres).</summary>
     public FormattedText Create(string text, double fontSize, GlyphStyle style, IBrush brush) =>
-        Format(text, fontSize, style, brush, _typeface);
+        Format(text, fontSize, style, brush, Covers(text, style) ? _typeface : Stix);
+
+    /// <summary>A fonte escolhida tem todos os caracteres do texto, no estilo pedido.</summary>
+    internal bool Covers(string text, GlyphStyle style)
+    {
+        if (_isStix)
+        {
+            return true;
+        }
+
+        var map = _typeface.GlyphTypeface.CharacterToGlyphMap;
+        string shown = Appearance(text, style);
+        for (int i = 0; i < shown.Length; i += char.IsSurrogatePair(shown, i) ? 2 : 1)
+        {
+            if (!map.ContainsGlyph(char.ConvertToUtf32(shown, i)))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     private static FormattedText Format(string text, double fontSize, GlyphStyle style, IBrush brush, Typeface typeface) =>
         new(Appearance(text, style), CultureInfo.InvariantCulture, FlowDirection.LeftToRight, typeface, fontSize, brush);

@@ -6,6 +6,8 @@
 | [SkiaSharp](https://github.com/mono/SkiaSharp) (via Avalonia.Skia) | Motor de desenho do Avalonia; usado também direto para desenhar o fundo de pontos da lousa | MIT |
 | [Inter](https://github.com/rsms/inter) (via Avalonia.Fonts.Inter) | Fonte da interface | SIL OFL 1.1 |
 | [STIX Two Math](https://github.com/stipub/stixfonts) v2.13b171 | Fonte das fórmulas, embutida no app (`assets/fonts`) | SIL OFL 1.1 ([texto](assets/fonts/STIX-OFL.txt)) |
+| [Latin Modern Math](https://ctan.org/pkg/lm-math) v1.959 (B. Jackowski, P. Strzelczyk e P. Pianowski, GUST) | Fonte da transcrição "como no LaTeX", embutida sem modificação (`assets/fonts/latinmodern-math.otf`); o pacote completo está no CTAN | GUST Font License, instância da LPPL 1.3c ([texto](assets/fonts/GUST-FONT-LICENSE.txt), [leia-me](assets/fonts/README-Latin-Modern-Math.txt), [manifesto](assets/fonts/MANIFEST-Latin-Modern-Math.txt)) |
+| [Fira Math](https://github.com/firamath/firamath) v0.3.4 (Xiangdong Zeng) | Fonte da transcrição sem serifa, embutida sem modificação (`assets/fonts/FiraMath-Regular.otf`) | SIL OFL 1.1 ([texto](assets/fonts/FiraMath-OFL.txt)) |
 | [$Q Super-Quick Recognizer](https://depts.washington.edu/acelab/proj/dollar/qdollar.html) | Algoritmo do reconhecedor de formas, reimplementado em `MGR.Recognition` | BSD (algoritmo publicado; nenhum código copiado) |
 | [perfect-freehand](https://github.com/steveruizok/perfect-freehand) (Steve Ruiz) | Algoritmo do contorno liso do traço à mão, reimplementado em `MGR.Rendering/Ink` | MIT |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) (Microsoft.ML.OnnxRuntime) | Executa o classificador neural de símbolos em CPU (`MGR.Recognition`) | MIT |

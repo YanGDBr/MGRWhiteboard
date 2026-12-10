@@ -130,6 +130,28 @@ public sealed class ShortcutAndLookTests
             return Task.CompletedTask;
         });
 
+    [Fact]
+    public Task SymbolsAFontLacksAreDrawnWithStix() =>
+        BoardDriver.RunAsync(board =>
+        {
+            var fira = new AvaloniaGlyphMeasurer(TypesetFont.FiraMath);
+            var latin = new AvaloniaGlyphMeasurer(TypesetFont.LatinModern);
+
+            // As duas têm itálico, gregas e operadores; nenhuma tem as minúsculas cursivas.
+            foreach (AvaloniaGlyphMeasurer measurer in new[] { fira, latin })
+            {
+                Assert.True(measurer.Covers("x", MGR.Rendering.GlyphStyle.Italic));
+                Assert.True(measurer.Covers("h", MGR.Rendering.GlyphStyle.Italic));
+                Assert.True(measurer.Covers("πΔ⇌≤", MGR.Rendering.GlyphStyle.Upright));
+                Assert.False(measurer.Covers("x", MGR.Rendering.GlyphStyle.Script));
+            }
+
+            Assert.True(latin.Covers("x", MGR.Rendering.GlyphStyle.Fraktur));
+            Assert.False(fira.Covers("x", MGR.Rendering.GlyphStyle.Fraktur));
+            Assert.True(new AvaloniaGlyphMeasurer().Covers("x", MGR.Rendering.GlyphStyle.Script));
+            return Task.CompletedTask;
+        });
+
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
     private static void Press(Window window, Key key, RawInputModifiers modifiers = RawInputModifiers.None) =>

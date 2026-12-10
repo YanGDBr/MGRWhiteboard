@@ -29,7 +29,9 @@ public partial class PreferencesWindow : Window
         ("Marker", TranscriptionStyle.Handwriting, HandwritingPen.Marker, TypesetFont.Stix),
         ("Quick", TranscriptionStyle.Handwriting, HandwritingPen.Quick, TypesetFont.Stix),
         ("Stix", TranscriptionStyle.Typeset, HandwritingPen.Neat, TypesetFont.Stix),
+        ("LatinModern", TranscriptionStyle.Typeset, HandwritingPen.Neat, TypesetFont.LatinModern),
         ("Cambria", TranscriptionStyle.Typeset, HandwritingPen.Neat, TypesetFont.Cambria),
+        ("Fira", TranscriptionStyle.Typeset, HandwritingPen.Neat, TypesetFont.FiraMath),
     ];
     private static readonly WheelAction[] WheelActions = [WheelAction.Scroll, WheelAction.Zoom];
 
@@ -57,9 +59,8 @@ public partial class PreferencesWindow : Window
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
 
         ThemeBox.ItemsSource = Themes.Select(t => Text($"Prefs.Theme.{t}")).ToList();
-        TranscriptionBox.ItemsSource = Transcriptions
-            .Where(t => t.Font != TypesetFont.Cambria || AvaloniaGlyphMeasurer.HasCambria)
-            .Select(t => Text($"Prefs.Transcription.{t.Key}")).ToList();
+        // A lista segue a ordem de Transcriptions (o índice escolhido é a posição nela).
+        TranscriptionBox.ItemsSource = Transcriptions.Select(t => Text($"Prefs.Transcription.{t.Key}")).ToList();
         BuildShortcutRows();
         BackgroundBox.ItemsSource = Backgrounds.Select(b => Text($"Background.{b}")).ToList();
         WheelBox.ItemsSource = WheelActions.Select(w => Text($"Prefs.Wheel.{w}")).ToList();

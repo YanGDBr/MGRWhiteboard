@@ -167,7 +167,9 @@
   <sys:String x:Key="Prefs.Transcription.Marker">Escrita à mão com marcador de quadro</sys:String>
   <sys:String x:Key="Prefs.Transcription.Quick">Escrita à mão corrida</sys:String>
   <sys:String x:Key="Prefs.Transcription.Stix">Tipográfica, como num livro (STIX Two)</sys:String>
+  <sys:String x:Key="Prefs.Transcription.LatinModern">Tipográfica, como no LaTeX (Latin Modern)</sys:String>
   <sys:String x:Key="Prefs.Transcription.Cambria">Tipográfica, como no Word (Cambria Math)</sys:String>
+  <sys:String x:Key="Prefs.Transcription.Fira">Tipográfica sem serifa, para slides (Fira Math)</sys:String>
   <sys:String x:Key="Prefs.TranscriptionHint">A escrita à mão organiza a conta com uma letra bonita, desenhada por uma caneta: caprichada, fina e regular, grossa como um marcador ou corrida e mais solta. A tipográfica usa a fonte das equações digitadas. Só muda a aparência: a fórmula guardada é a mesma.</sys:String>
   <sys:String x:Key="Prefs.Shortcuts">Atalhos das ferramentas</sys:String>
   <sys:String x:Key="Prefs.Shortcuts.Hint">Clique no atalho de uma ferramenta e tecle uma letra ou um algarismo. Backspace deixa a ferramenta sem atalho; Esc cancela.</sys:String>

@@ -15,6 +15,9 @@
     <AvaloniaResource Include="..\..\assets\app-icon\mgrwhiteboard.ico" Link="Assets\mgrwhiteboard.ico" />
     <!-- Fonte matemática STIX Two Math (SIL OFL 1.1); licença em assets/fonts/STIX-OFL.txt. -->
     <AvaloniaResource Include="..\..\assets\fonts\STIXTwoMath-Regular.otf" Link="Assets\Fonts\STIXTwoMath-Regular.otf" />
+    <!-- Latin Modern Math (GUST Font License; ver assets/fonts/GUST-FONT-LICENSE.txt) e Fira Math (SIL OFL 1.1; ver assets/fonts/FiraMath-OFL.txt). -->
+    <AvaloniaResource Include="..\..\assets\fonts\latinmodern-math.otf" Link="Assets\Fonts\latinmodern-math.otf" />
+    <AvaloniaResource Include="..\..\assets\fonts\FiraMath-Regular.otf" Link="Assets\Fonts\FiraMath-Regular.otf" />
   </ItemGroup>
 
   <ItemGroup>

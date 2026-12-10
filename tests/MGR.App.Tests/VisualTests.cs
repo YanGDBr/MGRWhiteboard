@@ -46,6 +46,9 @@ public sealed class VisualTests
     [InlineData("Quick", false, 28)]
     [InlineData("Stix", false, 28)]
     [InlineData("Cambria", false, 28)]
+    [InlineData("LatinModern", false, 28)]
+    [InlineData("Fira", false, 28)]
+    [InlineData("Fira", true, 28)]
     public Task TranscriptionStyles(string look, bool dark, double size) =>
         BoardDriver.RunAsync(board =>
         {

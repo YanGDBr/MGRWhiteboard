@@ -18,6 +18,12 @@ public enum TypesetFont
 
     /// <summary>Cambria Math, a fonte das equações do Word, que vem com o Windows (não é distribuída pelo app).</summary>
     Cambria,
+
+    /// <summary>Latin Modern Math, embutida no app: a aparência do LaTeX.</summary>
+    LatinModern,
+
+    /// <summary>Fira Math, embutida no app: sem serifa, boa para slides e para ler de longe.</summary>
+    FiraMath,
 }
 
 /// <summary>
