@@ -105,6 +105,7 @@ public partial class MainWindow
             new(Text("Gesture.Zoom"), Text("Gesture.Zoom.Keys"), null),
             new(Text("Gesture.Correct"), Text("Gesture.Correct.Keys"), null),
             new(Text("Gesture.Straight"), Text("Gesture.Straight.Keys"), null),
+            new(Text("Gesture.NoSnap"), Text("Gesture.NoSnap.Keys"), null),
             new(Text("Gesture.ClickSelect"), Text("Gesture.ClickSelect.Keys"), null),
         ]);
         return commands;

@@ -155,6 +155,8 @@
   <sys:String x:Key="Command.BringToFront">Trazer para frente</sys:String>
   <sys:String x:Key="Command.SendToBack">Enviar para trás</sys:String>
   <sys:String x:Key="Order.Nothing">Selecione com o laço{0} as formas, textos ou imagens que quer pôr na frente ou atrás. A escrita fica sempre por cima.</sys:String>
+  <sys:String x:Key="Gesture.NoSnap">Mover ou desenhar formas sem encaixar nas guias e na grade</sys:String>
+  <sys:String x:Key="Gesture.NoSnap.Keys">Alt enquanto arrasta</sys:String>
   <sys:String x:Key="Gesture.Straight">Reta perfeita (presa a 15°)</sys:String>
   <sys:String x:Key="Gesture.Straight.Keys">Shift enquanto desenha</sys:String>
   <sys:String x:Key="Gesture.ClickSelect">Selecionar um objeto (Shift: somar)</sys:String>

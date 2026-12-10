@@ -306,6 +306,7 @@ public sealed partial class BoardCanvas : Control
 
             DrawCovers(context, document);
             DrawSelectionChrome(context);
+            DrawGuides(context);
             DrawEraserCursor(context);
             DrawSolidPreview(context);
             DrawShapePreview(context);
@@ -376,13 +377,13 @@ public sealed partial class BoardCanvas : Control
 
         if (Tool == BoardTool.Solids)
         {
-            BeginSolid(board);
+            BeginSolid(SnapToGrid(board, e.KeyModifiers.HasFlag(KeyModifiers.Alt)));
             return;
         }
 
         if (Tool == BoardTool.Shapes && ShapePreset != ShapePreset.Freehand)
         {
-            BeginShape(board);
+            BeginShape(SnapToGrid(board, e.KeyModifiers.HasFlag(KeyModifiers.Alt)));
             return;
         }
 
@@ -526,23 +527,24 @@ public sealed partial class BoardCanvas : Control
         }
 
         _lastPointerBoard = board;
+        bool noSnap = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
         if (_placingSolid)
         {
-            _solidEnd = board;
+            _solidEnd = SnapToGrid(board, noSnap);
             InvalidateVisual();
             return;
         }
 
         if (_placingShape)
         {
-            _shapeEnd = board;
+            _shapeEnd = SnapToGrid(board, noSnap);
             InvalidateVisual();
             return;
         }
 
         if (_dragging)
         {
-            _dragOffset = board - _dragStart;
+            _dragOffset = _history is { } dragHistory ? SnapDrag(dragHistory.Document, board - _dragStart, noSnap) : board - _dragStart;
             InvalidateVisual();
             return;
         }
@@ -642,6 +644,7 @@ public sealed partial class BoardCanvas : Control
         else if (_dragging)
         {
             _dragging = false;
+            _guides.Clear();
             Vector offset = _dragOffset;
             _dragOffset = default;
             _history.Execute(DocumentCommands.TransformSelection(
