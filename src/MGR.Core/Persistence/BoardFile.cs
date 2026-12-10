@@ -151,7 +151,12 @@ public static class BoardFile
     private static JsonObject StrokeToJson(Stroke stroke) => new()
     {
         ["id"] = stroke.Id.Value,
-        ["kind"] = stroke.Kind == StrokeKind.Formula ? "formula" : "free",
+        ["kind"] = stroke.Kind switch
+        {
+            StrokeKind.Formula => "formula",
+            StrokeKind.Highlighter => "highlighter",
+            _ => "free",
+        },
         ["color"] = stroke.Style.ColorArgb,
         ["width"] = stroke.Style.Width,
         ["version"] = stroke.Version,
@@ -162,7 +167,13 @@ public static class BoardFile
         new StrokeId((Guid)json["id"]!),
         [.. Array(json, "points").Select(p => Required<JsonArray>(p)).Select(p => new InkPoint((double)p[0]!, (double)p[1]!, (long)p[2]!))],
         new StrokeStyle((uint)json["color"]!, (double)json["width"]!),
-        (string?)json["kind"] == "formula" ? StrokeKind.Formula : StrokeKind.Free,
+        // Versões antigas leem "highlighter" como traço livre: continua na lousa, translúcido pela cor.
+        (string?)json["kind"] switch
+        {
+            "formula" => StrokeKind.Formula,
+            "highlighter" => StrokeKind.Highlighter,
+            _ => StrokeKind.Free,
+        },
         (int)json["version"]!);
 
     private static JsonObject DecisionToJson(SymbolDecision decision) => new()

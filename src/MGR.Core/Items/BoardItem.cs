@@ -33,6 +33,9 @@ public abstract class BoardItem
     public abstract Bounds Bounds { get; }
 
     public abstract BoardItem Transform(Transform2D transform);
+
+    /// <summary>O mesmo conteúdo com outro identificador, na versão 1 (uma cópia colada).</summary>
+    public abstract BoardItem WithId(ItemId id);
 }
 
 /// <summary>Imagem colada na lousa. Os bytes ficam no documento, identificados por <see cref="ImageKey"/>.</summary>
@@ -68,6 +71,8 @@ public sealed class ImageItem : BoardItem
     public override Bounds Bounds => Placement;
 
     public override BoardItem Transform(Transform2D transform) => new ImageItem(Id, ImageKey, transform.Apply(Placement), Version + 1);
+
+    public override BoardItem WithId(ItemId id) => new ImageItem(id, ImageKey, Placement);
 }
 
 /// <summary>Texto digitado. A área é medida pela interface ao criar ou editar.</summary>
@@ -106,6 +111,8 @@ public sealed class TextItem : BoardItem
         new TextItem(Id, Text, transform.Apply(Placement), FontSize * Math.Abs(transform.ScaleY), ColorArgb, Version + 1, IsFormula);
 
     public TextItem WithText(string text, Bounds placement) => new(Id, text, placement, FontSize, ColorArgb, Version + 1, IsFormula);
+
+    public override BoardItem WithId(ItemId id) => new TextItem(id, Text, Placement, FontSize, ColorArgb, 1, IsFormula);
 }
 
 /// <summary>Tipos de forma geométrica editável.</summary>
@@ -156,6 +163,8 @@ public sealed class ShapeItem : BoardItem
 
     public override BoardItem Transform(Transform2D transform) =>
         new ShapeItem(Id, Kind, [.. Points.Select(p => transform.Apply(p.X, p.Y))], Style, Version + 1);
+
+    public override BoardItem WithId(ItemId id) => new ShapeItem(id, Kind, Points, Style);
 
     /// <summary>Caixa exata da elipse c + a·cos t + b·sin t.</summary>
     private static Bounds EllipseBounds(ImmutableArray<(double X, double Y)> points)

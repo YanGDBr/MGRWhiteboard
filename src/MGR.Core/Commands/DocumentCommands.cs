@@ -77,6 +77,61 @@ public static class DocumentCommands
         return new(description, operations);
     }
 
+    /// <summary>
+    /// Cola uma cópia deslocada de (<paramref name="dx"/>, <paramref name="dy"/>), num único passo: traços,
+    /// decisões e itens ganham identificadores novos, e as expressões convertidas continuam convertidas,
+    /// apontando para os traços novos. Devolve também os novos identificadores, para selecionar a cópia.
+    /// </summary>
+    public static PastedClip Paste(BoardClip clip, double dx, double dy, string description = "Colar")
+    {
+        ArgumentNullException.ThrowIfNull(clip);
+        Transform2D shift = Transform2D.Translation(dx, dy);
+        Dictionary<StrokeId, StrokeId> map = clip.Strokes.ToDictionary(s => s.Id, _ => StrokeId.New());
+        var operations = new List<DocumentOperation>();
+        foreach (Stroke stroke in clip.Strokes)
+        {
+            operations.Add(new AddStrokeOperation(new Stroke(map[stroke.Id], [.. stroke.Points.Select(shift.Apply)], stroke.Style, stroke.Kind)));
+        }
+
+        operations.AddRange(clip.Decisions.Select(d => new AddDecisionOperation(new SymbolDecision(d.StrokeIds.Select(id => map[id]), d.Kind, d.Label))));
+        operations.AddRange(clip.Expressions.Select(e => new AddExpressionOperation(new ConvertedExpression(RemapStrokes(e.Root, map), shift.Apply(e.InkBounds)))));
+
+        var items = new List<ItemId>(clip.Items.Length);
+        foreach (BoardItem item in clip.Items)
+        {
+            BoardItem copy = item.Transform(shift).WithId(ItemId.New());
+            byte[]? content = copy is ImageItem image ? clip.Images.GetValueOrDefault(image.ImageKey) : null;
+            if (copy is ImageItem && content is null)
+            {
+                continue;
+            }
+
+            operations.Add(new AddItemOperation(copy, content));
+            items.Add(copy.Id);
+        }
+
+        return new PastedClip(new DocumentCommand(description, operations), [.. map.Values], [.. items]);
+    }
+
+    private static MathNode RemapStrokes(MathNode node, IReadOnlyDictionary<StrokeId, StrokeId> map) => node switch
+    {
+        SymbolNode symbol => symbol with { Strokes = [.. symbol.Strokes.Select(id => map[id])] },
+        RowNode row => row with { Children = [.. row.Children.Select(c => RemapStrokes(c, map))] },
+        ScriptNode script => script with
+        {
+            Base = RemapStrokes(script.Base, map),
+            Superscript = script.Superscript is null ? null : RemapStrokes(script.Superscript, map),
+            Subscript = script.Subscript is null ? null : RemapStrokes(script.Subscript, map),
+        },
+        FractionNode fraction => fraction with
+        {
+            Numerator = RemapStrokes(fraction.Numerator, map),
+            Denominator = RemapStrokes(fraction.Denominator, map),
+            BarStrokes = [.. fraction.BarStrokes.Select(id => map[id])],
+        },
+        _ => throw new NotSupportedException($"Nó desconhecido: {node.GetType().Name}"),
+    };
+
     /// <summary>Adiciona um item; para imagens, informe o conteúdo, guardado no documento pela chave.</summary>
     public static DocumentCommand AddItem(BoardItem item, byte[]? imageContent = null)
     {
@@ -284,3 +339,6 @@ public static class DocumentCommands
             .DistinctBy(d => d.Id)
             .Select(d => new RemoveDecisionOperation(d));
 }
+
+/// <summary>Resultado de colar: o comando e os identificadores do que foi criado.</summary>
+public sealed record PastedClip(DocumentCommand Command, System.Collections.Immutable.ImmutableArray<StrokeId> Strokes, System.Collections.Immutable.ImmutableArray<ItemId> Items);

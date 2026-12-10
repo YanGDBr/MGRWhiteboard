@@ -43,10 +43,23 @@ public partial class MainWindow
         }
 
         bool ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
-        if (ctrl && e.Key == Key.V)
+        switch (e.Key)
         {
-            _ = PasteAsync();
-            return true;
+            case Key.V when ctrl:
+                _ = PasteAnythingAsync();
+                return true;
+            case Key.C when ctrl:
+                _ = CopyAsync();
+                return true;
+            case Key.X when ctrl:
+                _ = CopyAsync(cut: true);
+                return true;
+            case Key.D when ctrl:
+                Duplicate();
+                return true;
+            case Key.A when ctrl:
+                SelectAllOnBoard();
+                return true;
         }
 
         if (!ctrl && e.Key == Key.T)

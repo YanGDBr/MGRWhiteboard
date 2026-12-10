@@ -21,7 +21,7 @@ namespace MGR.App.Board;
 /// Superfície da lousa infinita: desenha traços e expressões convertidas e trata caneta,
 /// borracha, navegação (espaço + arrastar, botão do meio, roda do mouse) e atalhos.
 /// </summary>
-public sealed class BoardCanvas : Control
+public sealed partial class BoardCanvas : Control
 {
     private const double EraserRadius = 8;
 
@@ -145,63 +145,9 @@ public sealed class BoardCanvas : Control
 
     private void AfterZoom()
     {
-        _dotGrid = null;
+        _pattern = null;
         ScaleChanged?.Invoke(this, EventArgs.Empty);
         InvalidateVisual();
-    }
-
-    // Fundo de pontos (como no AFFiNE): uma geometria em coordenadas da lousa cobrindo a área visível
-    // com folga. Arrastar a lousa só move a geometria; ela é refeita ao sair da folga ou mudar o zoom.
-    private (Rect Area, double Scale, StreamGeometry Geometry)? _dotGrid;
-
-    private const double DotSpacing = 24;
-    private const int MaxDotsPerAxis = 400;
-
-    private void DrawDotGrid(DrawingContext context)
-    {
-        Point topLeft = _viewport.ToBoard(new Point(0, 0));
-        Point bottomRight = _viewport.ToBoard(new Point(Bounds.Width, Bounds.Height));
-        var visible = new Rect(topLeft, bottomRight);
-        if (_dotGrid is not { } grid || grid.Scale != _viewport.Scale || !grid.Area.Contains(visible))
-        {
-            // Com zoom pequeno os pontos ficariam colados: o espaçamento dobra até ficar confortável.
-            double spacing = DotSpacing;
-            while (spacing * _viewport.Scale < 14)
-            {
-                spacing *= 2;
-            }
-
-            Rect area = visible.Inflate(new Thickness(visible.Width / 2, visible.Height / 2));
-            double startX = Math.Floor(area.Left / spacing) * spacing;
-            double startY = Math.Floor(area.Top / spacing) * spacing;
-            // Contagem limitada: em coordenadas enormes, "x + espaçamento" poderia arredondar para "x".
-            int columns = (int)Math.Min(MaxDotsPerAxis, Math.Ceiling((area.Right - startX) / spacing) + 1);
-            int rows = (int)Math.Min(MaxDotsPerAxis, Math.Ceiling((area.Bottom - startY) / spacing) + 1);
-            double radius = 1.1 / _viewport.Scale;
-            var geometry = new StreamGeometry();
-            using (StreamGeometryContext g = geometry.Open())
-            {
-                for (int i = 0; i < columns; i++)
-                {
-                    for (int j = 0; j < rows; j++)
-                    {
-                        var center = new Point(startX + (i * spacing), startY + (j * spacing));
-                        g.BeginFigure(new Point(center.X - radius, center.Y), true);
-                        g.ArcTo(new Point(center.X + radius, center.Y), new Size(radius, radius), 0, false, SweepDirection.Clockwise);
-                        g.ArcTo(new Point(center.X - radius, center.Y), new Size(radius, radius), 0, false, SweepDirection.Clockwise);
-                        g.EndFigure(true);
-                    }
-                }
-            }
-
-            grid = (area, _viewport.Scale, geometry);
-            _dotGrid = grid;
-        }
-
-        using (context.PushTransform(_viewport.Transform))
-        {
-            context.DrawGeometry(new SolidColorBrush(ThemeColor("Board.DotColor", IsDark ? Color.FromRgb(0x2E, 0x2E, 0x31) : Color.FromRgb(0xD9, 0xD9, 0xDE))), null, grid.Geometry);
-        }
     }
 
     /// <summary>
@@ -222,6 +168,12 @@ public sealed class BoardCanvas : Control
     /// </summary>
     public StrokeStyle PenStyle { get; set; } = StrokeStyle.Default;
 
+    /// <summary>Cor (translúcida) e espessura do marca-texto.</summary>
+    public StrokeStyle HighlighterStyle { get; set; } = new(HighlighterDefaults.Color, HighlighterDefaults.Width);
+
+    /// <summary>Estilo dos traços da ferramenta atual.</summary>
+    private StrokeStyle ActiveStyle => Tool == BoardTool.Highlighter ? HighlighterStyle : PenStyle;
+
     private IBrush InkBrush => new SolidColorBrush(IsDark ? Color.FromRgb(0xE8, 0xEB, 0xF2) : Color.FromRgb(0x1F, 0x24, 0x30));
 
     private IBrush MutedBrush => new SolidColorBrush(IsDark ? Color.FromArgb(0x99, 0xE8, 0xEB, 0xF2) : Color.FromArgb(0x88, 0x1F, 0x24, 0x30));
@@ -229,13 +181,16 @@ public sealed class BoardCanvas : Control
     /// <summary>Destaque de seleção e prévias: o azul do tema (Assets/Theme.axaml).</summary>
     private IBrush AccentBrush => new SolidColorBrush(ThemeColor("Accent.Color", IsDark ? Color.FromRgb(0x4A, 0xA8, 0xF0) : Color.FromRgb(0x1E, 0x88, 0xE5)));
 
+    /// <summary>Destaque de seleção de um marca-texto: o azul do tema, translúcido como o marca-texto.</summary>
+    private IBrush TranslucentAccentBrush => new SolidColorBrush(ThemeColor("Accent.Color", Color.FromRgb(0x1E, 0x88, 0xE5)), 0.45);
+
     /// <summary>Âmbar das sugestões em dúvida: diferente da seleção, para indicar que falta confirmar.</summary>
     private static readonly Color DoubtColor = Color.FromRgb(0xE8, 0xA3, 0x3D);
 
     public override void Render(DrawingContext context)
     {
         context.FillRectangle(Background, new Rect(Bounds.Size));
-        DrawDotGrid(context);
+        DrawBackgroundPattern(context);
         BoardDocument? document = Document;
         if (document is null)
         {
@@ -259,19 +214,16 @@ public sealed class BoardCanvas : Control
                 }
             }
 
+            // O marca-texto fica por baixo da escrita: primeiro os traços dele, depois os outros.
             Bounds visible = VisibleArea.Inflate(32 / _viewport.Scale);
-            foreach (Stroke stroke in document.StrokesIntersecting(visible))
+            List<Stroke> visibleStrokes = [.. document.StrokesIntersecting(visible).Where(s => document.ExpressionFor(s.Id) is null)];
+            foreach (Stroke stroke in visibleStrokes.Where(s => s.Kind == StrokeKind.Highlighter).Concat(visibleStrokes.Where(s => s.Kind != StrokeKind.Highlighter)))
             {
-                if (document.ExpressionFor(stroke.Id) is not null)
-                {
-                    continue;
-                }
-
                 if (_selection.Contains(stroke.Id))
                 {
                     using (context.PushTransform(PreviewMatrix))
                     {
-                        DrawCachedStroke(context, stroke, AccentBrush);
+                        DrawCachedStroke(context, stroke, stroke.Kind == StrokeKind.Highlighter ? TranslucentAccentBrush : AccentBrush);
                     }
                 }
                 else
@@ -308,7 +260,10 @@ public sealed class BoardCanvas : Control
             if (_drawing && _currentPoints.Count > 0)
             {
                 // Traço em andamento: contorno liso ainda aberto no fim.
-                context.DrawGeometry(BrushFor(PenStyle), null, InkGeometry.Build(_currentPoints, PenStyle.Width, finished: false));
+                StreamGeometry current = Tool == BoardTool.Highlighter
+                    ? InkGeometry.Build(_currentPoints, InkGeometry.HighlighterOptions(HighlighterStyle.Width, finished: false))
+                    : InkGeometry.Build(_currentPoints, PenStyle.Width, finished: false);
+                context.DrawGeometry(BrushFor(ActiveStyle), null, current);
             }
         }
     }
@@ -500,7 +455,7 @@ public sealed class BoardCanvas : Control
                 return;
             }
 
-            Stroke stroke = Stroke.Create(drawn, CurrentKind, PenStyle);
+            Stroke stroke = Stroke.Create(drawn, CurrentKind, ActiveStyle);
             _history.Execute(DocumentCommands.AddStroke(stroke));
             if (stroke.Kind == StrokeKind.Formula)
             {
@@ -975,7 +930,12 @@ public sealed class BoardCanvas : Control
             _ => ShapeKind.Triangle,
         }, fitted.ControlPoints, style);
 
-    private StrokeKind CurrentKind => Tool == BoardTool.FormulaPen ? StrokeKind.Formula : StrokeKind.Free;
+    private StrokeKind CurrentKind => Tool switch
+    {
+        BoardTool.FormulaPen => StrokeKind.Formula,
+        BoardTool.Highlighter => StrokeKind.Highlighter,
+        _ => StrokeKind.Free,
+    };
 
     private IBrush BrushFor(StrokeStyle style) =>
         style.ColorArgb == StrokeStyle.Default.ColorArgb ? InkBrush : new SolidColorBrush(Color.FromUInt32(style.ColorArgb));
@@ -1082,7 +1042,9 @@ public sealed class BoardCanvas : Control
     {
         if (!_geometryCache.TryGetValue(stroke.Id, out (Stroke Stroke, StreamGeometry Geometry) cached) || !ReferenceEquals(cached.Stroke, stroke))
         {
-            cached = (stroke, InkGeometry.Build(stroke.Points, stroke.Style.Width, finished: true));
+            cached = (stroke, stroke.Kind == StrokeKind.Highlighter
+                ? InkGeometry.Build(stroke.Points, InkGeometry.HighlighterOptions(stroke.Style.Width, finished: true))
+                : InkGeometry.Build(stroke.Points, stroke.Style.Width, finished: true));
             _geometryCache[stroke.Id] = cached;
         }
 

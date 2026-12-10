@@ -1,0 +1,150 @@
+using Avalonia.Input;
+
+using MGR.App.Board;
+
+namespace MGR.App;
+
+/// <summary>
+/// Paleta de comandos (Ctrl+K ou F1): todas as ações do app com os atalhos delas, buscáveis pelo nome.
+/// Também serve de lista de atalhos: os gestos de mouse aparecem no fim, só para consulta.
+/// </summary>
+public partial class MainWindow
+{
+    private IReadOnlyList<AppCommand> _allCommands = [];
+
+    private void SetUpCommands()
+    {
+        CommandsMenuItem.Click += (_, _) => OpenCommandPalette();
+        CommandsButton.Click += (_, _) => OpenCommandPalette();
+        PaletteSearch.TextChanged += (_, _) => FilterCommands();
+        PaletteList.Tapped += (_, _) => RunSelectedCommand();
+    }
+
+    /// <summary>Todas as ações, na ordem em que aparecem na paleta.</summary>
+    internal IReadOnlyList<AppCommand> BuildCommands()
+    {
+        var commands = new List<AppCommand>
+        {
+            new(Text("Command.FormulaPen"), "F", () => SelectTool(BoardTool.FormulaPen)),
+            new(Text("Command.FreePen"), "P", () => SelectTool(BoardTool.FreePen)),
+            new(Text("Command.Highlighter"), "H", () => SelectTool(BoardTool.Highlighter)),
+            new(Text("Command.Shapes"), "G", () => SelectTool(BoardTool.Shapes)),
+            new(Text("Command.Eraser"), "E", () => SelectTool(BoardTool.Eraser)),
+            new(Text("Command.Lasso"), "L", () => SelectTool(BoardTool.Lasso)),
+            new(Text("Command.Text"), "T", () => SelectTool(BoardTool.Text)),
+            new(Text("Command.TypedFormula"), "M", () => SelectTool(BoardTool.TypedFormula)),
+            new(Text("Command.ConvertNow"), "Enter", () => _recognition.ConvertNow()),
+            new(Text("Command.Undo"), "Ctrl+Z", Undo),
+            new(Text("Command.Redo"), "Ctrl+Y", Redo),
+            new(Text("Command.Copy"), "Ctrl+C", () => _ = CopyAsync()),
+            new(Text("Command.Cut"), "Ctrl+X", () => _ = CopyAsync(cut: true)),
+            new(Text("Command.Paste"), "Ctrl+V", () => _ = PasteAnythingAsync()),
+            new(Text("Command.Duplicate"), "Ctrl+D", () => Duplicate()),
+            new(Text("Command.SelectAll"), "Ctrl+A", SelectAllOnBoard),
+            new(Text("Command.DeleteSelection"), "Delete", DeleteSelection),
+            new(Text("Command.PasteImage"), string.Empty, () => _ = PasteAsync()),
+            new(Text("Command.ZoomIn"), "Ctrl+=", () => Board.ZoomBy(1.25)),
+            new(Text("Command.ZoomOut"), "Ctrl+-", () => Board.ZoomBy(0.8)),
+            new(Text("Command.ZoomReset"), "Ctrl+0", Board.ResetZoom),
+            new(Text("Command.ZoomFit"), "Shift+1", Board.FitToContent),
+            new(Text("Command.Theme"), string.Empty, ToggleTheme),
+        };
+
+        commands.AddRange(PreferencesWindow.Backgrounds.Select(background =>
+            new AppCommand(Format("Command.Background", Text($"Background.{background}")), string.Empty,
+                () => UpdateSettings(_settings with { Background = background }))));
+        commands.AddRange(
+        [
+            new(Text("Command.New"), "Ctrl+N", () => _ = NewBoardAsync()),
+            new(Text("Command.Open"), "Ctrl+O", () => _ = OpenAsync()),
+            new(Text("Command.Save"), "Ctrl+S", () => _ = SaveAsync()),
+            new(Text("Command.SaveAs"), "Ctrl+Shift+S", () => _ = SaveAsync(saveAs: true)),
+        ]);
+        commands.AddRange(_recent.Paths.Select(path =>
+            new AppCommand(Format("Command.OpenRecent", Path.GetFileNameWithoutExtension(path)), string.Empty, () => _ = OpenRecentAsync(path))));
+        commands.AddRange(
+        [
+            new(Text("Command.HandwritingProfile"), string.Empty, () => OpenHandwritingProfile()),
+            new(Text("Command.Preferences"), "Ctrl+,", () => OpenPreferences()),
+            new(Text("Command.Commands"), "Ctrl+K", null),
+            new(Text("Gesture.Pan"), Text("Gesture.Pan.Keys"), null),
+            new(Text("Gesture.Zoom"), Text("Gesture.Zoom.Keys"), null),
+            new(Text("Gesture.Correct"), Text("Gesture.Correct.Keys"), null),
+        ]);
+        return commands;
+    }
+
+    /// <summary>Abre a paleta com a busca vazia e o foco nela.</summary>
+    internal void OpenCommandPalette()
+    {
+        if (!CommitTextEditing())
+        {
+            CancelTextEditing();
+        }
+
+        _allCommands = BuildCommands();
+        PaletteSearch.Text = string.Empty;
+        FilterCommands();
+        PalettePanel.IsVisible = true;
+        PaletteSearch.Focus();
+    }
+
+    internal void CloseCommandPalette()
+    {
+        PalettePanel.IsVisible = false;
+        Board.Focus();
+    }
+
+    /// <summary>Teclas da paleta aberta: setas escolhem, Enter executa, Esc fecha. Devolve se tratou a tecla.</summary>
+    private bool HandlePaletteKey(KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Key.Escape:
+                CloseCommandPalette();
+                return true;
+            case Key.Enter:
+                RunSelectedCommand();
+                return true;
+            case Key.Down:
+                PaletteList.SelectedIndex = Math.Min(PaletteList.ItemCount - 1, PaletteList.SelectedIndex + 1);
+                PaletteList.ScrollIntoView(PaletteList.SelectedIndex);
+                return true;
+            case Key.Up:
+                PaletteList.SelectedIndex = Math.Max(0, PaletteList.SelectedIndex - 1);
+                PaletteList.ScrollIntoView(PaletteList.SelectedIndex);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private void FilterCommands()
+    {
+        string query = PaletteSearch.Text ?? string.Empty;
+        List<AppCommand> shown = [.. _allCommands.Where(c => c.Matches(query))];
+        PaletteList.ItemsSource = shown;
+        PaletteList.SelectedIndex = shown.FindIndex(c => c.Run is not null);
+    }
+
+    /// <summary>Executa o comando escolhido e fecha a paleta (linhas só informativas não fazem nada).</summary>
+    internal void RunSelectedCommand()
+    {
+        if (PaletteList.SelectedItem is not AppCommand { Run: { } run })
+        {
+            return;
+        }
+
+        CloseCommandPalette();
+        run();
+    }
+
+    private void DeleteSelection()
+    {
+        if (Board.HasAnySelection)
+        {
+            _history.Execute(MGR.Core.Commands.DocumentCommands.EraseSelection(_history.Document, Board.Selection, Board.SelectedItems));
+            Board.ClearSelection();
+        }
+    }
+}

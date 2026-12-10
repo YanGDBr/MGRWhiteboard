@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:board="using:MGR.App.Board"
+        xmlns:app="using:MGR.App"
         x:Class="MGR.App.MainWindow"
         Title="MGRWhiteboard"
         Icon="avares://MGRWhiteboard/Assets/mgrwhiteboard.ico"
@@ -39,6 +40,14 @@
                 </MenuItem.Icon>
               </MenuItem>
               <MenuItem x:Name="SaveAsMenuItem" Header="{DynamicResource Menu.SaveAs}" InputGesture="Ctrl+Shift+S" />
+              <MenuItem x:Name="RecentMenuItem" Header="{DynamicResource Menu.Recent}" />
+              <Separator />
+              <MenuItem x:Name="BackgroundMenuItem" Header="{DynamicResource Menu.Background}" />
+              <MenuItem x:Name="CommandsMenuItem" Header="{DynamicResource Menu.Commands}" InputGesture="Ctrl+K">
+                <MenuItem.Icon>
+                  <Path Classes="icon" Data="{StaticResource Icon.Commands}" />
+                </MenuItem.Icon>
+              </MenuItem>
             </MenuFlyout>
           </Button.Flyout>
         </Button>
@@ -49,6 +58,9 @@
 
     <Border Classes="floating" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12">
       <StackPanel Orientation="Horizontal" Spacing="2">
+        <Button x:Name="CommandsButton" Classes="tool" ToolTip.Tip="{DynamicResource Action.Commands}">
+          <Path Classes="icon" Data="{StaticResource Icon.Commands}" />
+        </Button>
         <Button x:Name="ProfileButton" Classes="tool" ToolTip.Tip="{DynamicResource Action.HandwritingProfile}">
           <Path Classes="icon" Data="{StaticResource Icon.HandwritingProfile}" />
         </Button>
@@ -90,6 +102,9 @@
           </ToggleButton>
           <ToggleButton x:Name="FreePenButton" Classes="tool" ToolTip.Tip="{DynamicResource Tool.FreePen}">
             <Path Classes="icon" Data="{StaticResource Icon.PenFree}" />
+          </ToggleButton>
+          <ToggleButton x:Name="HighlighterButton" Classes="tool" ToolTip.Tip="{DynamicResource Tool.Highlighter}">
+            <Path Classes="icon" Data="{StaticResource Icon.Highlighter}" />
           </ToggleButton>
           <ToggleButton x:Name="ShapesButton" Classes="tool" ToolTip.Tip="{DynamicResource Tool.Shapes}">
             <Path Classes="icon" Data="{StaticResource Icon.Shapes}" />
@@ -136,6 +151,26 @@
         <Button x:Name="ZoomInButton" Classes="tool" ToolTip.Tip="{DynamicResource Action.ZoomIn}">
           <Path Classes="icon" Data="{StaticResource Icon.ZoomIn}" />
         </Button>
+      </StackPanel>
+    </Border>
+
+    <!-- Paleta de comandos (Ctrl+K): busca, lista de ações com os atalhos e uma dica de uso. -->
+    <Border x:Name="PalettePanel" Classes="floating" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="12,64,12,12"
+            Width="520" Padding="10" IsVisible="False">
+      <StackPanel Spacing="8">
+        <TextBox x:Name="PaletteSearch" PlaceholderText="{DynamicResource Palette.Watermark}" />
+        <ListBox x:Name="PaletteList" MaxHeight="380" Background="Transparent">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="app:AppCommand">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Shortcut}" Foreground="{DynamicResource Text.Secondary}"
+                           Margin="16,0,0,0" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              </DockPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <TextBlock Text="{DynamicResource Palette.Hint}" Foreground="{DynamicResource Text.Secondary}" FontSize="12" />
       </StackPanel>
     </Border>
 

@@ -9,6 +9,9 @@ public enum BoardTool
     /// <summary>Caneta de fórmula: o que é escrito passa pelo reconhecimento.</summary>
     FormulaPen,
 
+    /// <summary>Marca-texto: traço largo e translúcido, por baixo da escrita; nunca é convertido.</summary>
+    Highlighter,
+
     /// <summary>Borracha: apaga traços inteiros (ou o símbolo convertido) tocados.</summary>
     Eraser,
 

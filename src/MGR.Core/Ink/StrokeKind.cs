@@ -8,4 +8,7 @@ public enum StrokeKind
 
     /// <summary>Caneta de fórmula: o traço pode virar parte de uma expressão.</summary>
     Formula,
+
+    /// <summary>Marca-texto: traço largo e translúcido, desenhado por baixo da escrita e nunca convertido.</summary>
+    Highlighter,
 }

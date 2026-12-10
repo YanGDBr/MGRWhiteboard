@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
+using MGR.App.Board;
 using MGR.Core.Ink;
 using MGR.Recognition.Layout;
 using MGR.Rendering;
@@ -45,6 +46,18 @@ public sealed record AppSettings
     /// <summary>Como as letras (variáveis) aparecem na notação tipográfica.</summary>
     public GlyphStyle LetterStyle { get; init; } = GlyphStyle.Italic;
 
+    /// <summary>Desenho de fundo da lousa.</summary>
+    public BoardBackground Background { get; init; } = BoardBackground.Dots;
+
+    /// <summary>Ao abrir o app, reabrir a última lousa usada.</summary>
+    public bool ReopenLastBoard { get; init; } = true;
+
+    /// <summary>Cor do marca-texto (com transparência).</summary>
+    public uint HighlighterColor { get; init; } = HighlighterDefaults.Color;
+
+    /// <summary>Espessura do marca-texto.</summary>
+    public double HighlighterWidth { get; init; } = HighlighterDefaults.Width;
+
     /// <summary>Usar os exemplos de "Minha caligrafia" no reconhecimento.</summary>
     public bool UsePersonalProfile { get; init; } = true;
 
@@ -70,6 +83,8 @@ public sealed record AppSettings
         Conversion = Enum.IsDefined(Conversion) ? Conversion : Default.Conversion,
         LetterStyle = Enum.IsDefined(LetterStyle) ? LetterStyle : Default.LetterStyle,
         Transcription = Enum.IsDefined(Transcription) ? Transcription : Default.Transcription,
+        Background = Enum.IsDefined(Background) ? Background : Default.Background,
+        HighlighterWidth = double.IsFinite(HighlighterWidth) && HighlighterWidth is >= 4 and <= 60 ? HighlighterWidth : Default.HighlighterWidth,
     };
 }
 

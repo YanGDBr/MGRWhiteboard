@@ -54,6 +54,7 @@ internal sealed class BoardDriver
                     File.Delete(recovery);
                     File.Delete(profile);
                     File.Delete(settings);
+                    File.Delete(Path.ChangeExtension(settings, ".recent.json"));
                 }
 
                 return true;
@@ -188,6 +189,15 @@ internal sealed class BoardDriver
         Avalonia.Input.Key.P => PhysicalKey.P,
         Avalonia.Input.Key.M => PhysicalKey.M,
         Avalonia.Input.Key.T => PhysicalKey.T,
+        Avalonia.Input.Key.H => PhysicalKey.H,
+        Avalonia.Input.Key.L => PhysicalKey.L,
+        Avalonia.Input.Key.K => PhysicalKey.K,
+        Avalonia.Input.Key.A => PhysicalKey.A,
+        Avalonia.Input.Key.C => PhysicalKey.C,
+        Avalonia.Input.Key.D => PhysicalKey.D,
+        Avalonia.Input.Key.V => PhysicalKey.V,
+        Avalonia.Input.Key.Escape => PhysicalKey.Escape,
+        Avalonia.Input.Key.F1 => PhysicalKey.F1,
         _ => PhysicalKey.None,
     };
 }

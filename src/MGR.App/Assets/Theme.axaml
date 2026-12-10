@@ -8,6 +8,7 @@
     <ResourceDictionary x:Key="Light">
       <Color x:Key="Board.BackgroundColor">#FAFAFA</Color>
       <Color x:Key="Board.DotColor">#D9D9DE</Color>
+      <Color x:Key="Board.LineColor">#E7E7EB</Color>
       <SolidColorBrush x:Key="Page.Background" Color="#F3F3F5" />
       <SolidColorBrush x:Key="Floating.Background" Color="#FFFFFF" />
       <SolidColorBrush x:Key="Floating.Border" Color="#E6E6EA" />
@@ -21,6 +22,7 @@
     <ResourceDictionary x:Key="Dark">
       <Color x:Key="Board.BackgroundColor">#141414</Color>
       <Color x:Key="Board.DotColor">#2E2E31</Color>
+      <Color x:Key="Board.LineColor">#232326</Color>
       <SolidColorBrush x:Key="Page.Background" Color="#141414" />
       <SolidColorBrush x:Key="Floating.Background" Color="#1F1F1F" />
       <SolidColorBrush x:Key="Floating.Border" Color="#323236" />

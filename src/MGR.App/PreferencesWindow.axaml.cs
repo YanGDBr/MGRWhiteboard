@@ -18,6 +18,8 @@ public partial class PreferencesWindow : Window
 {
     private static readonly ThemeMode[] Themes = [ThemeMode.System, ThemeMode.Light, ThemeMode.Dark];
     private static readonly TranscriptionStyle[] Transcriptions = [TranscriptionStyle.Handwriting, TranscriptionStyle.Typeset];
+    internal static readonly BoardBackground[] Backgrounds =
+        [BoardBackground.Dots, BoardBackground.Grid, BoardBackground.Lined, BoardBackground.Graph, BoardBackground.Plain];
     private static readonly GlyphStyle[] LetterStyles = [GlyphStyle.Italic, GlyphStyle.Upright, GlyphStyle.Script, GlyphStyle.Fraktur, GlyphStyle.SansSerif];
     private static readonly ConversionMode[] Conversions = [ConversionMode.Direct, ConversionMode.AskWhenUnsure];
 
@@ -37,12 +39,15 @@ public partial class PreferencesWindow : Window
 
         ThemeBox.ItemsSource = Themes.Select(t => Text($"Prefs.Theme.{t}")).ToList();
         TranscriptionBox.ItemsSource = Transcriptions.Select(t => Text($"Prefs.Transcription.{t}")).ToList();
+        BackgroundBox.ItemsSource = Backgrounds.Select(b => Text($"Background.{b}")).ToList();
         LetterStyleBox.ItemsSource = LetterStyles.Select(s => Text($"Prefs.LetterStyle.{s}")).ToList();
         ConversionBox.ItemsSource = Conversions.Select(c => Text($"Prefs.Conversion.{c}")).ToList();
         ShowSettings(settings);
 
         ThemeBox.SelectionChanged += (_, _) => Change(s => s with { Theme = Themes[Math.Max(0, ThemeBox.SelectedIndex)] });
         TranscriptionBox.SelectionChanged += (_, _) => Change(s => s with { Transcription = Transcriptions[Math.Max(0, TranscriptionBox.SelectedIndex)] });
+        BackgroundBox.SelectionChanged += (_, _) => Change(s => s with { Background = Backgrounds[Math.Max(0, BackgroundBox.SelectedIndex)] });
+        ReopenCheck.IsCheckedChanged += (_, _) => Change(s => s with { ReopenLastBoard = ReopenCheck.IsChecked == true });
         LetterStyleBox.SelectionChanged += (_, _) => Change(s => s with { LetterStyle = LetterStyles[Math.Max(0, LetterStyleBox.SelectedIndex)] });
         ConversionBox.SelectionChanged += (_, _) => Change(s => s with { Conversion = Conversions[Math.Max(0, ConversionBox.SelectedIndex)] });
         DelaySlider.ValueChanged += (_, _) => Change(s => s with { ConvertAfterSeconds = DelaySlider.Value });
@@ -60,6 +65,8 @@ public partial class PreferencesWindow : Window
         _settings = settings;
         ThemeBox.SelectedIndex = Array.IndexOf(Themes, settings.Theme);
         TranscriptionBox.SelectedIndex = Array.IndexOf(Transcriptions, settings.Transcription);
+        BackgroundBox.SelectedIndex = Array.IndexOf(Backgrounds, settings.Background);
+        ReopenCheck.IsChecked = settings.ReopenLastBoard;
         LetterStyleBox.SelectedIndex = Array.IndexOf(LetterStyles, settings.LetterStyle);
         ConversionBox.SelectedIndex = Array.IndexOf(Conversions, settings.Conversion);
         DelaySlider.Value = settings.ConvertAfterSeconds;

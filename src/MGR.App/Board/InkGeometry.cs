@@ -45,6 +45,17 @@ internal static class InkGeometry
         return geometry;
     }
 
+    /// <summary>Marca-texto: largura constante (sem pressão) e pontas redondas.</summary>
+    public static StrokeOutlineOptions HighlighterOptions(double width, bool finished) => new()
+    {
+        Size = width,
+        Thinning = 0,
+        Smoothing = 0.5,
+        Streamline = 0.5,
+        SimulatePressure = false,
+        Last = finished,
+    };
+
     /// <summary>
     /// Traço de largura quase constante (afinamento leve pela velocidade), trajetória e contorno
     /// suavizados e pontas redondas, parecido com AFFiNE e Excalidraw.

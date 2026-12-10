@@ -44,6 +44,8 @@ public partial class MainWindow : Window
         _session = new BoardFileSession(recoveryPath);
         _settingsPath = settingsPath ?? AppSettingsStore.DefaultPath;
         _settings = AppSettingsStore.Load(_settingsPath);
+        // Com preferências próprias (testes), a lista de recentes também é própria.
+        _recent = new RecentBoards(settingsPath is null ? RecentBoards.DefaultPath : Path.ChangeExtension(settingsPath, ".recent.json"));
         _profilePath = profilePath ?? HandwritingProfileStore.DefaultPath;
         _profile = LoadProfile(_profilePath);
         _shapes = CreateClassifier(_profile);
@@ -51,13 +53,16 @@ public partial class MainWindow : Window
         SetUpFiles();
         SetUpItems();
         SetUpPen();
+        SetUpCommands();
         ApplyAppearance();
+        ReopenLastBoard();
 
         FreePenButton.Click += (_, _) => SelectTool(BoardTool.FreePen);
         FormulaPenButton.Click += (_, _) => SelectTool(BoardTool.FormulaPen);
         EraserButton.Click += (_, _) => SelectTool(BoardTool.Eraser);
         LassoButton.Click += (_, _) => SelectTool(BoardTool.Lasso);
         ShapesButton.Click += (_, _) => SelectTool(BoardTool.Shapes);
+        HighlighterButton.Click += (_, _) => SelectTool(BoardTool.Highlighter);
         UndoButton.Click += (_, _) => Undo();
         RedoButton.Click += (_, _) => Redo();
         ConvertButton.Click += (_, _) => _recognition.ConvertNow();
@@ -109,8 +114,22 @@ public partial class MainWindow : Window
 
     private void OnShortcut(object? sender, KeyEventArgs e)
     {
+        // Com a paleta aberta, as letras vão para a busca, não para as ferramentas.
+        if (PalettePanel.IsVisible)
+        {
+            e.Handled = HandlePaletteKey(e);
+            return;
+        }
+
         if (_textEditor is not null)
         {
+            return;
+        }
+
+        if ((e.Key == Key.K && e.KeyModifiers.HasFlag(KeyModifiers.Control)) || e.Key == Key.F1)
+        {
+            OpenCommandPalette();
+            e.Handled = true;
             return;
         }
 
@@ -146,6 +165,9 @@ public partial class MainWindow : Window
             case Key.G when !ctrl:
                 SelectTool(BoardTool.Shapes);
                 break;
+            case Key.H when !ctrl:
+                SelectTool(BoardTool.Highlighter);
+                break;
             case Key.Enter when e.Source is not Button:
                 _recognition.ConvertNow();
                 break;
@@ -179,6 +201,7 @@ public partial class MainWindow : Window
         EraserButton.IsChecked = tool == BoardTool.Eraser;
         LassoButton.IsChecked = tool == BoardTool.Lasso;
         ShapesButton.IsChecked = tool == BoardTool.Shapes;
+        HighlighterButton.IsChecked = tool == BoardTool.Highlighter;
         TextButton.IsChecked = tool == BoardTool.Text;
         TypedFormulaButton.IsChecked = tool == BoardTool.TypedFormula;
         UpdatePenPanel(tool);
@@ -461,6 +484,8 @@ public partial class MainWindow : Window
             _ => ThemeVariant.Default,
         };
         Board.UseTranscription(_settings.Transcription, new MGR.Rendering.LetterStyle(_settings.LetterStyle));
+        Board.BackgroundPattern = _settings.Background;
+        UpdateBackgroundMenu();
     }
 
     /// <summary>Perfil em uso (exposto para os testes de interface).</summary>

@@ -3,6 +3,7 @@ using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 
+using MGR.App.Settings;
 using MGR.Core.Documents;
 using MGR.Core.Persistence;
 
@@ -14,6 +15,7 @@ public partial class MainWindow
     private static readonly TimeSpan AutosaveInterval = TimeSpan.FromSeconds(20);
 
     private readonly BoardFileSession _session;
+    private readonly RecentBoards _recent;
     private readonly DispatcherTimer _autosaveTimer = new() { Interval = AutosaveInterval };
     private bool _closeConfirmed;
 
@@ -27,6 +29,7 @@ public partial class MainWindow
         OpenMenuItem.Click += (_, _) => _ = OpenAsync();
         SaveMenuItem.Click += (_, _) => _ = SaveAsync();
         SaveAsMenuItem.Click += (_, _) => _ = SaveAsync(saveAs: true);
+        UpdateRecentMenu();
         _autosaveTimer.Tick += (_, _) => AutosaveNow();
         _autosaveTimer.Start();
         RecoverButton.Click += (_, _) => RecoverFromAutosave();
@@ -106,6 +109,8 @@ public partial class MainWindow
         {
             UseDocument(BoardFile.Load(path), path);
             StatusText.Text = Format("File.Opened", Path.GetFileName(path));
+            _recent.Add(path);
+            UpdateRecentMenu();
             return true;
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
@@ -146,6 +151,8 @@ public partial class MainWindow
             _session.SaveAs(path);
             UpdateTitle();
             StatusText.Text = Format("File.Saved", Path.GetFileName(path));
+            _recent.Add(path);
+            UpdateRecentMenu();
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -153,6 +160,81 @@ public partial class MainWindow
             StatusText.Text = Format("File.SaveFailed", ex.Message);
             return false;
         }
+    }
+
+    /// <summary>Lousas recentes (exposto para os testes de interface).</summary>
+    internal RecentBoards Recent => _recent;
+
+    /// <summary>Ao abrir o app, volta à última lousa usada (se a opção está ligada e não há uma sessão para recuperar).</summary>
+    private void ReopenLastBoard()
+    {
+        if (_settings.ReopenLastBoard && !_session.HasRecovery && _recent.Paths.FirstOrDefault(File.Exists) is { } last)
+        {
+            OpenFrom(last);
+        }
+    }
+
+    /// <summary>Abre uma lousa da lista de recentes; um arquivo que sumiu sai da lista.</summary>
+    internal async Task OpenRecentAsync(string path)
+    {
+        if (!File.Exists(path))
+        {
+            _recent.Remove(path);
+            UpdateRecentMenu();
+            StatusText.Text = Format("File.Missing", Path.GetFileName(path));
+            return;
+        }
+
+        if (await ConfirmUnsavedAsync())
+        {
+            OpenFrom(path);
+        }
+    }
+
+    private void UpdateRecentMenu()
+    {
+        var items = new List<object>();
+        foreach (string path in _recent.Paths)
+        {
+            var item = new MenuItem { Header = Path.GetFileNameWithoutExtension(path) };
+            ToolTip.SetTip(item, path);
+            item.Click += (_, _) => _ = OpenRecentAsync(path);
+            items.Add(item);
+        }
+
+        if (items.Count == 0)
+        {
+            items.Add(new MenuItem { Header = Text("Menu.RecentEmpty"), IsEnabled = false });
+        }
+        else
+        {
+            var clear = new MenuItem { Header = Text("Menu.RecentClear") };
+            clear.Click += (_, _) =>
+            {
+                _recent.Clear();
+                UpdateRecentMenu();
+            };
+            items.Add(new Separator());
+            items.Add(clear);
+        }
+
+        RecentMenuItem.ItemsSource = items;
+    }
+
+    /// <summary>Fundos da lousa no menu, com o atual marcado.</summary>
+    private void UpdateBackgroundMenu()
+    {
+        BackgroundMenuItem.ItemsSource = PreferencesWindow.Backgrounds.Select(background =>
+        {
+            var item = new MenuItem
+            {
+                Header = Text($"Background.{background}"),
+                ToggleType = MenuItemToggleType.Radio,
+                IsChecked = background == _settings.Background,
+            };
+            item.Click += (_, _) => UpdateSettings(_settings with { Background = background });
+            return item;
+        }).ToList();
     }
 
     /// <summary>Grava a cópia de recuperação se houver alterações não salvas.</summary>

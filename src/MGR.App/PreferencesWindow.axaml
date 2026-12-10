@@ -43,6 +43,19 @@
 
       <Border Classes="card" Padding="18,14">
         <StackPanel Spacing="14">
+          <TextBlock Text="{DynamicResource Prefs.Board}" Classes="cardTitle" FontSize="15" />
+
+          <StackPanel Spacing="6">
+            <TextBlock Text="{DynamicResource Prefs.Background}" />
+            <ComboBox x:Name="BackgroundBox" HorizontalAlignment="Stretch" />
+          </StackPanel>
+
+          <CheckBox x:Name="ReopenCheck" Content="{DynamicResource Prefs.ReopenLast}" />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card" Padding="18,14">
+        <StackPanel Spacing="14">
           <TextBlock Text="{DynamicResource Prefs.Recognition}" Classes="cardTitle" FontSize="15" />
 
           <StackPanel Spacing="6">

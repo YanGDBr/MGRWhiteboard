@@ -8,8 +8,9 @@ using MGR.Core.Ink;
 namespace MGR.App;
 
 /// <summary>
-/// Painel de caneta (acima da barra de ferramentas, visível com as canetas e as formas): espessuras como
-/// bolinhas de tamanho crescente e cores como bolinhas; a escolhida ganha um anel.
+/// Painel de caneta (acima da barra de ferramentas, visível com as canetas, o marca-texto e as formas):
+/// espessuras como bolinhas de tamanho crescente e cores como bolinhas; a escolhida ganha um anel. Com o
+/// marca-texto, o painel mostra as cores e espessuras dele.
 /// </summary>
 public partial class MainWindow
 {
@@ -33,6 +34,8 @@ public partial class MainWindow
 
     private readonly List<(Button Button, Shape Dot, uint Argb)> _colorSwatches = [];
     private readonly List<(Button Button, Shape Dot, double Width)> _widthSwatches = [];
+    private readonly List<(Button Button, Shape Dot, uint Argb)> _highlighterColorSwatches = [];
+    private readonly List<(Button Button, Shape Dot, double Width)> _highlighterWidthSwatches = [];
 
     private void SetUpPen()
     {
@@ -59,9 +62,41 @@ public partial class MainWindow
             _colorSwatches.Add((swatch, dot, argb));
         }
 
+        foreach ((string key, double width) in HighlighterDefaults.Widths)
+        {
+            double diameter = 4 + (width * 0.6);
+            var dot = new Ellipse { Width = diameter, Height = diameter };
+            var swatch = new Button { Content = dot, IsVisible = false };
+            swatch.Classes.Add("swatch");
+            ToolTip.SetTip(swatch, Text(key));
+            swatch.Click += (_, _) => SetHighlighterStyle(Board.HighlighterStyle with { Width = width });
+            PenWidths.Children.Add(swatch);
+            _highlighterWidthSwatches.Add((swatch, dot, width));
+        }
+
+        foreach ((string key, uint argb) in HighlighterDefaults.Colors)
+        {
+            var dot = new Ellipse { Width = 16, Height = 16, Fill = new SolidColorBrush(Color.FromUInt32(argb | 0xFF000000)) };
+            var swatch = new Button { Content = dot, IsVisible = false };
+            swatch.Classes.Add("swatch");
+            ToolTip.SetTip(swatch, Text(key));
+            swatch.Click += (_, _) => SetHighlighterStyle(Board.HighlighterStyle with { ColorArgb = argb });
+            PenColors.Children.Add(swatch);
+            _highlighterColorSwatches.Add((swatch, dot, argb));
+        }
+
         ActualThemeVariantChanged += (_, _) => UpdatePenSwatches();
         Board.PenStyle = new StrokeStyle(_settings.PenColor, _settings.PenWidth);
+        Board.HighlighterStyle = new StrokeStyle(_settings.HighlighterColor, _settings.HighlighterWidth);
         UpdatePenSwatches();
+    }
+
+    /// <summary>Muda o marca-texto (exposto para os testes de interface).</summary>
+    internal void SetHighlighterStyle(StrokeStyle style)
+    {
+        Board.HighlighterStyle = style;
+        UpdatePenSwatches();
+        UpdateSettings(_settings with { HighlighterColor = style.ColorArgb, HighlighterWidth = style.Width });
     }
 
     /// <summary>Muda a caneta (exposto para os testes de interface).</summary>
@@ -72,9 +107,21 @@ public partial class MainWindow
         UpdateSettings(_settings with { PenColor = style.ColorArgb, PenWidth = style.Width });
     }
 
-    /// <summary>O painel só aparece com as ferramentas que desenham: canetas e formas.</summary>
-    private void UpdatePenPanel(BoardTool tool) =>
-        PenPanel.IsVisible = tool is BoardTool.FreePen or BoardTool.FormulaPen or BoardTool.Shapes;
+    /// <summary>O painel só aparece com as ferramentas que desenham: canetas, marca-texto e formas.</summary>
+    private void UpdatePenPanel(BoardTool tool)
+    {
+        PenPanel.IsVisible = tool is BoardTool.FreePen or BoardTool.FormulaPen or BoardTool.Shapes or BoardTool.Highlighter;
+        bool highlighter = tool == BoardTool.Highlighter;
+        foreach ((Button button, _, _) in _colorSwatches.Concat(_highlighterColorSwatches.Select(s => (s.Button, s.Dot, s.Argb))))
+        {
+            button.IsVisible = _highlighterColorSwatches.Any(s => s.Button == button) == highlighter;
+        }
+
+        foreach ((Button button, _, _) in _widthSwatches.Concat(_highlighterWidthSwatches))
+        {
+            button.IsVisible = _highlighterWidthSwatches.Any(s => s.Button == button) == highlighter;
+        }
+    }
 
     private void UpdatePenSwatches()
     {
@@ -90,6 +137,18 @@ public partial class MainWindow
         {
             dot.Fill = SwatchBrush(pen.ColorArgb);
             button.Classes.Set("selected", Math.Abs(width - pen.Width) < 0.01);
+        }
+
+        StrokeStyle highlighter = Board.HighlighterStyle;
+        foreach ((Button button, _, uint argb) in _highlighterColorSwatches)
+        {
+            button.Classes.Set("selected", argb == highlighter.ColorArgb);
+        }
+
+        foreach ((Button button, Shape dot, double width) in _highlighterWidthSwatches)
+        {
+            dot.Fill = new SolidColorBrush(Color.FromUInt32(highlighter.ColorArgb | 0xFF000000));
+            button.Classes.Set("selected", Math.Abs(width - highlighter.Width) < 0.01);
         }
     }
 
