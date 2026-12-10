@@ -195,6 +195,13 @@
   <sys:String x:Key="Table.AddColumn">Adicionar uma coluna à tabela</sys:String>
   <sys:String x:Key="Table.RemoveRow">Remover a última linha</sys:String>
   <sys:String x:Key="Table.RemoveColumn">Remover a última coluna</sys:String>
+  <sys:String x:Key="ShapePreset.Vector">Vetor: arraste do início até a ponta e digite o rótulo (F, P, N, v_0...)</sys:String>
+  <sys:String x:Key="ShapePreset.Angle">Ângulo: comece no vértice e arraste na direção do segundo lado (o primeiro é a horizontal)</sys:String>
+  <sys:String x:Key="ShapePreset.InclinedPlane">Plano inclinado com bloco e ângulo marcado</sys:String>
+  <sys:String x:Key="Vector.LabelHint">Rótulo (F, v_0)</sys:String>
+  <sys:String x:Key="Vector.Rename">Mudar o rótulo</sys:String>
+  <sys:String x:Key="Vector.ShowComponents">Decompor (componentes x e y e o ângulo)</sys:String>
+  <sys:String x:Key="Vector.HideComponents">Esconder as componentes</sys:String>
   <sys:String x:Key="Command.BringToFront">Trazer para frente</sys:String>
   <sys:String x:Key="Command.SendToBack">Enviar para trás</sys:String>
   <sys:String x:Key="Order.Nothing">Selecione com o laço{0} as formas, textos ou imagens que quer pôr na frente ou atrás. A escrita fica sempre por cima.</sys:String>

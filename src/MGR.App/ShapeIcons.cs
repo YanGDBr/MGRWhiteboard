@@ -24,7 +24,11 @@ public sealed class ShapePresetIcon : Control
             ShapePreset.Rectangle or ShapePreset.Ellipse => ((2.0, 6.0), (w - 2, h - 6)),
             _ => ((3.0, 3.0), (w - 3, h - 3)),
         };
-        if (Preset == ShapePreset.Table)
+        if (Preset is ShapePreset.Vector or ShapePreset.Angle or ShapePreset.InclinedPlane)
+        {
+            DrawPhysicsIcon(context, brush, w, h);
+        }
+        else if (Preset == ShapePreset.Table)
         {
             var table = new TableItem(ItemId.New(), new MGR.Core.Geometry.Bounds(2, 4, w - 2, h - 4), 3, 3, new StrokeStyle(0, 1.2));
             BoardCanvas.DrawTable(context, table, brush);
@@ -32,6 +36,29 @@ public sealed class ShapePresetIcon : Control
         else if (ShapePresets.Build(Preset, start, end) is { } built)
         {
             BoardCanvas.DrawShape(context, new ShapeItem(ItemId.New(), built.Kind, built.Points, new StrokeStyle(0, 1.4)), brush);
+        }
+    }
+
+    private void DrawPhysicsIcon(DrawingContext context, IBrush brush, double w, double h)
+    {
+        var pen = new Pen(brush, 1.4, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+        switch (Preset)
+        {
+            case ShapePreset.Vector:
+                context.DrawLine(pen, new Point(3, h - 4), new Point(w - 4, 5));
+                context.DrawLine(pen, new Point(w - 4, 5), new Point(w - 10, 6));
+                context.DrawLine(pen, new Point(w - 4, 5), new Point(w - 5, 11));
+                context.DrawLine(pen, new Point(4, 4), new Point(9, 4));
+                break;
+            case ShapePreset.Angle:
+                context.DrawLine(pen, new Point(3, h - 4), new Point(w - 3, h - 4));
+                context.DrawLine(pen, new Point(3, h - 4), new Point(w - 6, 4));
+                context.DrawGeometry(null, pen, StreamGeometry.Parse(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"M {11} {h - 4} A 8 8 0 0 0 {9.3} {h - 9}")));
+                break;
+            default:
+                context.DrawGeometry(null, pen, StreamGeometry.Parse(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"M 2 {h - 3} L {w - 2} {h - 3} L {w - 2} 4 Z")));
+                context.DrawGeometry(null, pen, StreamGeometry.Parse(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"M 9 {h - 8.5} L 13.5 {h - 11.5} L 16 {h - 7.5} L 11.5 {h - 4.5} Z")));
+                break;
         }
     }
 }

@@ -20,6 +20,7 @@ public partial class MainWindow
     {
         Board.SelectionContextRequested += (_, _) => ShowSelectionMenu();
         SetUpGroups();
+        SetUpPhysics();
     }
 
     /// <summary>Emoldura a seleção do laço; a moldura passa a fazer parte da seleção. Devolve se havia o que emoldurar.</summary>
@@ -50,7 +51,7 @@ public partial class MainWindow
     }
 
     /// <summary>Itens do clique direito sobre a seleção: emoldurar, chaves, copiar, recortar, duplicar e apagar.</summary>
-    internal List<MenuItem> BuildSelectionMenu() => [.. TableMenu(), .. CommonSelectionMenu()];
+    internal List<MenuItem> BuildSelectionMenu() => [.. TableMenu(), .. PhysicsMenu(), .. CommonSelectionMenu()];
 
     /// <summary>Com uma tabela selecionada: mais ou menos linhas e colunas.</summary>
     private List<MenuItem> TableMenu()

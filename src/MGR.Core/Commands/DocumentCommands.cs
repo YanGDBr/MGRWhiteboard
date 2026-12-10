@@ -163,9 +163,13 @@ public static class DocumentCommands
             operations.Add(new ReplaceStrokeOperation(before, before.Rotate(centerX, centerY, angle)));
         }
 
-        operations.AddRange(items.Select(i => new ReplaceItemOperation(i, i is ShapeItem shape
-            ? shape.Rotate(centerX, centerY, angle)
-            : i.Transform(Around(i.Bounds)))));
+        operations.AddRange(items.Select(i => new ReplaceItemOperation(i, i switch
+        {
+            ShapeItem shape => shape.Rotate(centerX, centerY, angle),
+            VectorItem vector => vector.Rotate(centerX, centerY, angle),
+            AngleItem mark => mark.Rotate(centerX, centerY, angle),
+            _ => i.Transform(Around(i.Bounds)),
+        })));
         return new(description, operations);
     }
 
@@ -386,6 +390,8 @@ public static class DocumentCommands
                 SolidItem solid when Apply(solid.Style) != solid.Style || (fill ?? solid.Fill) != solid.Fill => solid.Restyle(Apply(solid.Style), fill ?? solid.Fill),
                 TextItem text when color is { } c && c != text.ColorArgb => text.WithColor(c),
                 TableItem table when Apply(table.Style) != table.Style => table.Restyle(Apply(table.Style)),
+                VectorItem vector when Apply(vector.Style) != vector.Style => vector.With(style: Apply(vector.Style)),
+                AngleItem angle when Apply(angle.Style) != angle.Style => angle.With(style: Apply(angle.Style)),
                 _ => null,
             };
             if (updated is not null)

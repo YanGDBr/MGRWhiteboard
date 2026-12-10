@@ -1050,6 +1050,12 @@ public sealed partial class BoardCanvas : Control
             case TableItem table:
                 DrawTable(context, table, overrideBrush ?? BrushFor(table.Style));
                 break;
+            case VectorItem vector:
+                DrawVector(context, vector, overrideBrush ?? BrushFor(vector.Style));
+                break;
+            case AngleItem angle:
+                DrawAngle(context, angle, overrideBrush ?? BrushFor(angle.Style));
+                break;
         }
     }
 

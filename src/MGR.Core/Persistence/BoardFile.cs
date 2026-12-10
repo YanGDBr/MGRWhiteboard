@@ -265,7 +265,7 @@ public static class BoardFile
 
     /// <summary>A menor versão do formato que guarda tudo o que a lousa tem.</summary>
     private static int RequiredVersion(BoardDocument document) =>
-        document.Items.Any(i => i is TableItem) ? 4
+        document.Items.Any(i => i is TableItem or VectorItem or AngleItem) ? 4
         : document.Items.Any(i => i is CoverItem) ? 3
         : document.Items.Any(i => i is SolidItem or ShapeItem { Kind: ShapeKind.Polygon }) ? 2 : 1;
 
@@ -311,6 +311,26 @@ public static class BoardFile
                 json["type"] = "cover";
                 json["placement"] = BoundsToJson(cover.Placement);
                 break;
+            case VectorItem vector:
+                json["type"] = "vector";
+                json["start"] = new JsonArray(vector.Start.X, vector.Start.Y);
+                json["end"] = new JsonArray(vector.End.X, vector.End.Y);
+                json["label"] = vector.Label;
+                json["components"] = vector.ShowComponents;
+                json["color"] = vector.Style.ColorArgb;
+                json["width"] = vector.Style.Width;
+                break;
+            case AngleItem angle:
+                json["type"] = "angle";
+                json["vertex"] = new JsonArray(angle.Vertex.X, angle.Vertex.Y);
+                json["from"] = angle.FromDegrees;
+                json["to"] = angle.ToDegrees;
+                json["radius"] = angle.Radius;
+                json["label"] = angle.Label;
+                json["degrees"] = angle.ShowDegrees;
+                json["color"] = angle.Style.ColorArgb;
+                json["width"] = angle.Style.Width;
+                break;
             case TableItem table:
                 json["type"] = "table";
                 json["placement"] = BoundsToJson(table.Placement);
@@ -351,6 +371,12 @@ public static class BoardFile
                 version,
                 ReadFill(json)),
             "cover" => new CoverItem(id, BoundsFromJson(json["placement"]), version),
+            "vector" => new VectorItem(
+                id, PointFromJson(json["start"]), PointFromJson(json["end"]), (string?)json["label"] ?? "",
+                new StrokeStyle((uint)json["color"]!, (double)json["width"]!), (bool?)json["components"] ?? false, version),
+            "angle" => new AngleItem(
+                id, PointFromJson(json["vertex"]), (double)json["from"]!, (double)json["to"]!, (double)json["radius"]!, (string?)json["label"] ?? "",
+                new StrokeStyle((uint)json["color"]!, (double)json["width"]!), (bool?)json["degrees"] ?? true, version),
             "table" => new TableItem(
                 id, BoundsFromJson(json["placement"]), (int)json["rows"]!, (int)json["columns"]!,
                 new StrokeStyle((uint)json["color"]!, (double)json["width"]!), version),
@@ -359,6 +385,12 @@ public static class BoardFile
     }
 
     private static JsonArray BoundsToJson(Bounds b) => new(b.Left, b.Top, b.Right, b.Bottom);
+
+    private static (double X, double Y) PointFromJson(JsonNode? node)
+    {
+        JsonArray point = Required<JsonArray>(node);
+        return ((double)point[0]!, (double)point[1]!);
+    }
 
     // Preenchimento é opcional no arquivo: ausente quer dizer só o contorno (como nas lousas antigas).
     private static void WriteFill(JsonObject json, FillStyle fill)

@@ -28,6 +28,15 @@ public enum ShapePreset
 
     /// <summary>Tabela: linhas e colunas pelo tamanho da área arrastada (cria uma <see cref="TableItem"/>).</summary>
     Table,
+
+    /// <summary>Vetor com rótulo (cria um <see cref="VectorItem"/>).</summary>
+    Vector,
+
+    /// <summary>Marca de ângulo: do vértice (onde começa o arraste) até a direção do arraste, a partir da horizontal.</summary>
+    Angle,
+
+    /// <summary>Plano inclinado com bloco e ângulo marcado.</summary>
+    InclinedPlane,
 }
 
 /// <summary>Monta a forma pronta a partir do arraste (de <c>start</c> a <c>end</c>, nas coordenadas da lousa).</summary>

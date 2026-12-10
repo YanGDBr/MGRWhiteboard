@@ -41,17 +41,49 @@ public sealed partial class BoardCanvas
     private void FinishShape(CommandHistory history)
     {
         _placingShape = false;
+        if (ShapePreset == ShapePreset.InclinedPlane)
+        {
+            history.Execute(DocumentCommands.AddItems(PlacedGroup(), "Adicionar plano inclinado", group: true));
+            return;
+        }
+
         if (PlacedItem() is { } item)
         {
             history.Execute(DocumentCommands.AddItem(item));
+            if (item is VectorItem vector)
+            {
+                VectorPlaced?.Invoke(this, vector);
+            }
         }
     }
 
-    /// <summary>A forma (ou a tabela) sendo arrastada.</summary>
-    private BoardItem? PlacedItem() =>
-        ShapePreset == ShapePreset.Table
-            ? ShapePresets.BuildTable((_shapeStart.X, _shapeStart.Y), (_shapeEnd.X, _shapeEnd.Y), PenStyle with { Width = Math.Min(PenStyle.Width, 1.5) })
-            : PlacedShape();
+    /// <summary>A forma (ou a tabela, o vetor, o ângulo) sendo arrastada.</summary>
+    private BoardItem? PlacedItem()
+    {
+        (double X, double Y) start = (_shapeStart.X, _shapeStart.Y), end = (_shapeEnd.X, _shapeEnd.Y);
+        double dx = end.X - start.X, dy = end.Y - start.Y;
+        double distance = Math.Sqrt((dx * dx) + (dy * dy));
+        return ShapePreset switch
+        {
+            ShapePreset.Table => ShapePresets.BuildTable(start, end, PenStyle with { Width = Math.Min(PenStyle.Width, 1.5) }),
+            ShapePreset.Vector => new VectorItem(ItemId.New(), start, distance < 12 / _viewport.Scale ? (start.X + (120 / _viewport.Scale), start.Y) : end, "", PenStyle),
+            ShapePreset.Angle => new AngleItem(ItemId.New(), start, 0, distance < 12 / _viewport.Scale ? 30 : Math.Atan2(-dy, dx) * 180 / Math.PI,
+                Math.Clamp(distance, 24 / _viewport.Scale, 70 / _viewport.Scale), "θ", PenStyle with { Width = Math.Min(PenStyle.Width, 1.8) }),
+            _ => PlacedShape(),
+        };
+    }
+
+    /// <summary>Montagem com várias partes (o plano inclinado).</summary>
+    private List<BoardItem> PlacedGroup()
+    {
+        (double X, double Y) start = (_shapeStart.X, _shapeStart.Y), end = (_shapeEnd.X, _shapeEnd.Y);
+        if (Math.Abs(end.X - start.X) < 12 / _viewport.Scale && Math.Abs(end.Y - start.Y) < 12 / _viewport.Scale)
+        {
+            end = (start.X + (220 / _viewport.Scale), start.Y + (120 / _viewport.Scale));
+        }
+
+        return PhysicsPresets.InclinedPlane(start, end, PenStyle);
+    }
 
     /// <summary>A forma sendo arrastada; um clique sem arrastar põe uma de tamanho padrão (a reta, para a direita).</summary>
     private ShapeItem? PlacedShape()
@@ -73,15 +105,28 @@ public sealed partial class BoardCanvas
 
     private void DrawShapePreview(DrawingContext context)
     {
-        if (_placingShape && PlacedItem() is { } item)
+        if (!_placingShape)
         {
-            if (item is TableItem table)
+            return;
+        }
+
+        IEnumerable<BoardItem> preview = ShapePreset == ShapePreset.InclinedPlane ? PlacedGroup() : PlacedItem() is { } one ? [one] : [];
+        foreach (BoardItem item in preview)
+        {
+            switch (item)
             {
-                DrawTable(context, table, AccentBrush);
-            }
-            else if (item is ShapeItem shape)
-            {
-                DrawShape(context, shape, AccentBrush);
+                case TableItem table:
+                    DrawTable(context, table, AccentBrush);
+                    break;
+                case VectorItem vector:
+                    DrawVector(context, vector, AccentBrush);
+                    break;
+                case AngleItem angle:
+                    DrawAngle(context, angle, AccentBrush);
+                    break;
+                case ShapeItem shape:
+                    DrawShape(context, shape, AccentBrush);
+                    break;
             }
         }
     }

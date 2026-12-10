@@ -76,6 +76,11 @@ public sealed partial class BoardCanvas
     /// </summary>
     private static bool Hits(BoardItem item, Point p, double tolerance)
     {
+        if (item is VectorItem vector)
+        {
+            return SegmentDistance(vector.Start, vector.End, p) <= (tolerance * 1.5) + (vector.Style.Width / 2);
+        }
+
         if (item is not ShapeItem shape)
         {
             return item.Bounds.Inflate(tolerance).Contains(p.X, p.Y);
