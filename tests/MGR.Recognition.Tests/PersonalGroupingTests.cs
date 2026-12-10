@@ -1,0 +1,98 @@
+using System.Collections.Immutable;
+
+using MGR.Core.Commands;
+using MGR.Core.Documents;
+using MGR.Core.Expressions;
+using MGR.Core.Geometry;
+using MGR.Core.Ink;
+using MGR.Recognition.Layout;
+using MGR.Recognition.Neural;
+using MGR.Recognition.Profile;
+using MGR.Recognition.Shapes;
+
+namespace MGR.Recognition.Tests;
+
+/// <summary>
+/// Símbolo ensinado em Minha caligrafia com partes soltas (o π com as pernas sem encostar na barra):
+/// reconhecido na lousa como na área de teste, sem juntar coisas que só se parecem com ele.
+/// </summary>
+public sealed class PersonalGroupingTests
+{
+    private static readonly Bounds Everything = new(-10_000, -10_000, 10_000, 10_000);
+
+    [Fact]
+    public void TaughtPiWithLooseLegsIsReadOnTheBoard()
+    {
+        HandwritingProfile profile = ProfileWithPi();
+        ExpressionRecognizer withProfile = Recognizer(profile);
+        ExpressionRecognizer withoutProfile = Recognizer(HandwritingProfile.Empty);
+
+        // O mesmo π, um pouco diferente e em outro lugar, escrito na lousa.
+        List<Stroke> board = Pi(x: 300, y: 200, wobble: 1.5);
+
+        RecognizedExpression read = Assert.Single(withProfile.Recognize(Snapshot(board)).Expressions);
+        Assert.Equal("π", MathText.Format(read.Root));
+
+        // Sem o exemplo pessoal, as partes soltas continuam separadas (nada muda para quem não ensinou).
+        Assert.NotEqual("π", string.Concat(withoutProfile.Recognize(Snapshot(board)).Expressions.Select(e => MathText.Format(e.Root))));
+    }
+
+    [Fact]
+    public void AWideBarWithStrokesBelowIsNotTakenForTheTaughtPi()
+    {
+        // Uma barra de fração larga com dois traços embaixo (sem encostar) lembra um π, mas tem o tamanho de
+        // várias letras: o limite de tamanho não deixa o grupo se formar só pelo exemplo pessoal.
+        List<Stroke> fraction =
+        [
+            Line(0, 0, 150, 0, 0),
+            Line(64, 24, 63, 60, 200),
+            Line(80, 24, 82, 60, 400),
+        ];
+
+        Assert.DoesNotContain(
+            Recognizer(ProfileWithPi()).Recognize(Snapshot(fraction)).Expressions.SelectMany(e => e.Symbols),
+            s => s.Strokes.Length == 3);
+        Assert.Contains(
+            Recognizer(ProfileWithPi(), RecognitionOptions.Default with { PersonalGroupMaxSize = 100 }).Recognize(Snapshot(fraction)).Expressions.SelectMany(e => e.Symbols),
+            s => s.Strokes.Length == 3);
+    }
+
+    // O mesmo classificador do app: o modelo neural com os exemplos de Minha caligrafia.
+    private static ExpressionRecognizer Recognizer(HandwritingProfile profile, RecognitionOptions? options = null) =>
+        new(NeuralShapeClassifier.CreateDefault()!.WithProfile(profile), options ?? RecognitionOptions.Default);
+
+    private static HandwritingProfile ProfileWithPi()
+    {
+        HandwritingProfile profile = HandwritingProfile.Empty;
+        foreach ((double wobble, int n) in new[] { (0.0, 0), (1.0, 1), (2.0, 2) })
+        {
+            ImmutableArray<ImmutableArray<InkPoint>> strokes = [.. Pi(0, 0, wobble + n).Select(s => s.Points)];
+            profile = profile.Add(new PersonalSample(Guid.NewGuid(), "π", strokes, DateTimeOffset.Now));
+        }
+
+        return profile;
+    }
+
+    /// <summary>π de três traços: a barra e duas pernas que começam um pouco abaixo dela (sem encostar).</summary>
+    private static List<Stroke> Pi(double x, double y, double wobble) =>
+    [
+        Line(x, y, x + 40, y - wobble, 0),
+        Line(x + 12, y + 9, x + 11 - wobble, y + 40, 300),
+        Line(x + 26, y + 9, x + 29 + wobble, y + 40, 600),
+    ];
+
+    private static Stroke Line(double x1, double y1, double x2, double y2, long start) =>
+        Stroke.Create([.. Enumerable.Range(0, 16).Select(i => new InkPoint(x1 + ((x2 - x1) * i / 15), y1 + ((y2 - y1) * i / 15), start + (i * 10)))], StrokeKind.Formula);
+
+    private static RegionSnapshot Snapshot(IEnumerable<Stroke> strokes)
+    {
+        var document = new BoardDocument();
+        var history = new CommandHistory(document);
+        foreach (Stroke stroke in strokes)
+        {
+            history.Execute(DocumentCommands.AddStroke(stroke));
+        }
+
+        return RegionSnapshot.Capture(document, Everything);
+    }
+}

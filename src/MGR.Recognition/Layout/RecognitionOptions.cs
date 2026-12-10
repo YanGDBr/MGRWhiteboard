@@ -18,6 +18,28 @@ public sealed record RecognitionOptions
     public double GroupingTolerance { get; init; } = 0.1;
 
     /// <summary>
+    /// Traços feitos um logo depois do outro também podem ser um símbolo só, mesmo sem se encostar, se a
+    /// distância entre eles for até esta fração do maior dos dois (vale para qualquer leitura). Zero (o
+    /// padrão) desliga: nas gravações, ligar mudava o agrupamento de expressões que não tinham nada a ver.
+    /// </summary>
+    public double SequentialGroupingGap { get; init; }
+
+    /// <summary>
+    /// Traços seguidos e próximos (até esta fração do maior dos dois) formam um símbolo só quando o grupo
+    /// é lido como um símbolo ensinado em "Minha caligrafia": quem escreve o π com as pernas soltas da
+    /// barra ensina o seu π e ele passa a ser reconhecido na lousa, como na área de teste. Sem exemplo
+    /// pessoal parecido, nada muda. Zero desliga.
+    /// </summary>
+    public double PersonalGroupingGap { get; init; } = 0.6;
+
+    /// <summary>
+    /// Tamanho máximo do grupo formado pela folga de <see cref="PersonalGroupingGap"/>, em múltiplos do traço
+    /// típico da região: o π ensinado tem o tamanho de uma letra; uma barra de fração com o "t" embaixo,
+    /// que lembra um π, é bem mais larga e fica de fora.
+    /// </summary>
+    public double PersonalGroupMaxSize { get; init; } = 2.0;
+
+    /// <summary>
     /// Custo fixo de cada símbolo na escolha do agrupamento. Favorece unir traços quando
     /// a forma unida se parece com um símbolo conhecido (os dois riscos do "x" viram um símbolo,
     /// não dois "1"). Leituras boas do $Q ficam entre 0,0001 e 0,02.

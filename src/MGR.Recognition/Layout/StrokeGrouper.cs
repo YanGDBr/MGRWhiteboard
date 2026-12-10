@@ -75,12 +75,12 @@ public sealed class StrokeGrouper
         }
 
         Stroke[] free = [.. candidates.Where(s => !IsDot(s))];
-        HashSet<int>[] neighbors = BuildProximityGraph(free);
+        (HashSet<int>[] neighbors, HashSet<int>[] strong) = BuildProximityGraph(free);
         var automatic = new List<SymbolHypothesis>();
         foreach (int[] component in ConnectedComponents(neighbors))
         {
             List<SymbolHypothesis>? partition = component.Length <= MaxStrokesPerSearch
-                ? BestPartition(free, component, neighbors)
+                ? BestPartition(free, component, neighbors, strong, typical)
                 : null;
             if (partition is null)
             {
@@ -132,7 +132,7 @@ public sealed class StrokeGrouper
     private static string CacheKey(ImmutableArray<Stroke> strokes) =>
         string.Join('|', strokes.Select(s => $"{s.Id.Value:N}:{s.Version}").Order(StringComparer.Ordinal));
 
-    private List<SymbolHypothesis>? BestPartition(Stroke[] strokes, int[] component, HashSet<int>[] neighbors)
+    private List<SymbolHypothesis>? BestPartition(Stroke[] strokes, int[] component, HashSet<int>[] neighbors, HashSet<int>[] strong, double typical)
     {
         if (component.Length == 1)
         {
@@ -175,7 +175,14 @@ public sealed class StrokeGrouper
 
                 ImmutableArray<Stroke> ink = members.MoveToImmutable();
                 var hypothesis = new SymbolHypothesis(ink, Classify(ink));
-                entry = (hypothesis, GroupCost(hypothesis));
+
+                // Grupo que só se forma pela folga maior: vale só se for lido como um símbolo ensinado pela pessoa
+                // e tiver o tamanho de um símbolo (não o de uma barra de fração com o que está embaixo).
+                bool personalOnly = ink.Length >= 2 && !Connected(group, component, strong);
+                bool accepted = !personalOnly || (
+                    hypothesis.Candidates.FirstOrDefault(c => !c.IsJunk) is { FromPersonalTemplate: true }
+                    && Math.Max(hypothesis.Bounds.Width, hypothesis.Bounds.Height) <= _options.PersonalGroupMaxSize * typical);
+                entry = (hypothesis, accepted ? GroupCost(hypothesis) : double.PositiveInfinity);
                 hypotheses.Add(group, entry);
             }
 
@@ -432,12 +439,51 @@ public sealed class StrokeGrouper
         return allCross ? cost - _options.CrossingBonus : cost;
     }
 
-    private HashSet<int>[] BuildProximityGraph(Stroke[] strokes)
+    /// <summary>Os traços do grupo se ligam só pelas ligações fortes (encostam ou estão bem perto e seguidos).</summary>
+    private static bool Connected(ulong group, int[] component, HashSet<int>[] strong)
+    {
+        int first = BitOperations.TrailingZeroCount(group);
+        ulong reached = 1UL << first;
+        var pending = new Stack<int>([first]);
+        while (pending.Count > 0)
+        {
+            int local = pending.Pop();
+            for (ulong rest = group & ~reached; rest != 0; rest &= rest - 1)
+            {
+                int other = BitOperations.TrailingZeroCount(rest);
+                if (strong[component[local]].Contains(component[other]))
+                {
+                    reached |= 1UL << other;
+                    pending.Push(other);
+                }
+            }
+        }
+
+        return reached == group;
+    }
+
+    /// <summary>
+    /// Vizinhos de cada traço para formar símbolos: todos (inclusive a folga maior, que depende do perfil) e
+    /// só os fortes (traços que se encostam ou que vêm um logo depois do outro bem perto).
+    /// </summary>
+    private (HashSet<int>[] All, HashSet<int>[] Strong) BuildProximityGraph(Stroke[] strokes)
     {
         HashSet<int>[] neighbors = [.. strokes.Select(_ => new HashSet<int>())];
+        HashSet<int>[] strong = [.. strokes.Select(_ => new HashSet<int>())];
         if (_options.MaxStrokesPerSymbol < 2)
         {
-            return neighbors;
+            return (neighbors, strong);
+        }
+
+        void Link(int a, int b, bool isStrong)
+        {
+            neighbors[a].Add(b);
+            neighbors[b].Add(a);
+            if (isStrong)
+            {
+                strong[a].Add(b);
+                strong[b].Add(a);
+            }
         }
 
         for (int a = 0; a < strokes.Length; a++)
@@ -452,13 +498,33 @@ public sealed class StrokeGrouper
                 double tolerance = _options.GroupingTolerance * size;
                 if (ba.DistanceTo(bb) <= tolerance && PolylineDistance(strokes[a], strokes[b], tolerance) <= tolerance)
                 {
-                    neighbors[a].Add(b);
-                    neighbors[b].Add(a);
+                    Link(a, b, isStrong: true);
                 }
             }
         }
 
-        return neighbors;
+        // Traços seguidos no tempo e perto um do outro: as partes soltas de um símbolo (π de três traços)
+        // passam a ser tentadas juntas. Bem perto vale para todos; com a folga maior, só se o grupo for lido
+        // como um símbolo ensinado em Minha caligrafia (decidido na escolha da partição).
+        int[] order = [.. Enumerable.Range(0, strokes.Length).OrderBy(i => strokes[i].StartTimeMs)];
+        for (int n = 1; n < order.Length; n++)
+        {
+            int a = order[n - 1], b = order[n];
+            Bounds ba = strokes[a].Bounds;
+            Bounds bb = strokes[b].Bounds;
+            double size = Math.Max(Math.Max(ba.Width, ba.Height), Math.Max(bb.Width, bb.Height));
+            double gap = ba.DistanceTo(bb);
+            if (_options.SequentialGroupingGap > 0 && gap <= _options.SequentialGroupingGap * size)
+            {
+                Link(a, b, isStrong: true);
+            }
+            else if (_options.PersonalGroupingGap > 0 && gap <= _options.PersonalGroupingGap * size)
+            {
+                Link(a, b, isStrong: false);
+            }
+        }
+
+        return (neighbors, strong);
     }
 
     private static IEnumerable<int[]> ConnectedComponents(HashSet<int>[] neighbors)
