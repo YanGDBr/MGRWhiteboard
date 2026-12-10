@@ -35,6 +35,11 @@ internal static class InkGeometry
         // Curvas quadráticas com os pontos do contorno como controle e os pontos médios como passagem:
         // o contorno fica liso, sem quinas, e fecha onde começou.
         using StreamGeometryContext g = geometry.Open();
+
+        // O contorno se cruza quando o traço passa de novo por onde já passou (ir e voltar sem soltar,
+        // fechar um laço). Com a regra par-ímpar, padrão do StreamGeometry, a parte sobreposta vira
+        // buraco e parece apagada; com a regra não nula ela continua pintada (como no SVG do Excalidraw).
+        g.SetFillRule(FillRule.NonZero);
         g.BeginFigure(Mid(0), true);
         for (int i = 1; i <= outline.Count; i++)
         {
