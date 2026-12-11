@@ -1179,6 +1179,21 @@ public sealed partial class BoardCanvas : Control
                 FillInterior(context, shape.Fill, brush, ellipse);
                 context.DrawGeometry(null, pen, ellipse);
                 break;
+            case ShapeKind.Curve:
+                var curve = new StreamGeometry();
+                using (StreamGeometryContext g = curve.Open())
+                {
+                    g.BeginFigure(points[0], false);
+                    foreach (Point p in points.Skip(1))
+                    {
+                        g.LineTo(p);
+                    }
+
+                    g.EndFigure(false);
+                }
+
+                context.DrawGeometry(null, pen, curve);
+                break;
             default:
                 var geometry = new StreamGeometry();
                 using (StreamGeometryContext g = geometry.Open())

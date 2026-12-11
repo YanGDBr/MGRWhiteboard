@@ -31,7 +31,7 @@ public static class BoardFile
     /// retângulo e triângulo, 3 com cartões que escondem a resposta, 4 com tabelas, vetores, ângulos,
     /// circuitos e moléculas.
     /// </summary>
-    public const int FormatVersion = 4;
+    public const int FormatVersion = 5;
 
     private const string ManifestEntry = "manifest.json";
     private const string BoardEntry = "board.json";
@@ -311,7 +311,8 @@ public static class BoardFile
 
     /// <summary>A menor versão do formato que guarda tudo o que a lousa tem.</summary>
     private static int RequiredVersion(BoardDocument document) =>
-        document.Items.Any(i => i is TableItem or VectorItem or AngleItem or CircuitItem or MoleculeItem) ? 4
+        document.Items.Any(i => i is ShapeItem { Kind: ShapeKind.Curve }) ? 5
+        : document.Items.Any(i => i is TableItem or VectorItem or AngleItem or CircuitItem or MoleculeItem) ? 4
         : document.Items.Any(i => i is CoverItem) ? 3
         : document.Items.Any(i => i is SolidItem or ShapeItem { Kind: ShapeKind.Polygon }) ? 2 : 1;
 

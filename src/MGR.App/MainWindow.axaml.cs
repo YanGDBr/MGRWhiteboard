@@ -57,6 +57,7 @@ public partial class MainWindow : Window
         SetUpPen();
         SetUpCommands();
         SetUpTemplates();
+        SetUpDiagrams();
         SetUpReplay();
         SetUpPlaces();
         SetUpCircuits();

@@ -91,6 +91,10 @@ public partial class MainWindow
         gestures = commands.FindIndex(c => c.Run is null);
         commands.InsertRange(gestures < 0 ? commands.Count : gestures, Enum.GetValues<PageTemplate>()
             .Select(t => new AppCommand(Format("Command.Template", Text($"Template.{t}")), string.Empty, () => InsertTemplate(t))));
+        gestures = commands.FindIndex(c => c.Run is null);
+        commands.InsertRange(gestures < 0 ? commands.Count : gestures, DiagramCommands());
+        gestures = commands.FindIndex(c => c.Run is null);
+        commands.Insert(gestures < 0 ? commands.Count : gestures, new AppCommand(Text("Graph.Draw"), string.Empty, () => DrawGraph()));
 
         commands.AddRange(Enum.GetValues<PhysicsChoice>().Select(choice =>
             new AppCommand(Format("Command.PhysicsChoice", Text($"Physics.{choice}")), string.Empty, () => SetPhysicsChoice(choice))));

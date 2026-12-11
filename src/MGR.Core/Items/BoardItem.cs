@@ -241,6 +241,9 @@ public enum ShapeKind
 
     /// <summary>Polígono de 3 ou mais vértices (losango, paralelogramo, trapézio, pentágono, hexágono).</summary>
     Polygon,
+
+    /// <summary>Linha aberta de 2 ou mais pontos (onda, parábola, gráfico, curva de energia), sem interior.</summary>
+    Curve,
 }
 
 /// <summary>
@@ -258,6 +261,7 @@ public sealed class ShapeItem : BoardItem
             ShapeKind.Rectangle => 4,
             ShapeKind.Triangle or ShapeKind.Ellipse => 3,
             ShapeKind.Polygon => Math.Max(3, points.IsDefault ? 0 : points.Length),
+            ShapeKind.Curve => Math.Max(2, points.IsDefault ? 0 : points.Length),
             _ => 2,
         };
         if (points.IsDefault || points.Length != expected)
@@ -269,7 +273,7 @@ public sealed class ShapeItem : BoardItem
         Points = points;
         Style = style;
         // Reta e seta não têm interior para preencher.
-        Fill = kind is ShapeKind.Line or ShapeKind.Arrow ? FillStyle.None : fill;
+        Fill = kind is ShapeKind.Line or ShapeKind.Arrow or ShapeKind.Curve ? FillStyle.None : fill;
         Bounds = (kind == ShapeKind.Ellipse ? EllipseBounds(points) : points.Aggregate(Bounds.Empty, (b, p) => b.Include(p.X, p.Y)))
             .Inflate(style.Width / 2);
     }

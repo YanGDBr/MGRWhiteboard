@@ -175,6 +175,20 @@
   <sys:String x:Key="Presentation.Off">Painéis de volta.</sys:String>
   <sys:String x:Key="Menu.Template">Inserir modelo de página</sys:String>
   <sys:String x:Key="Command.Template">Modelo: {0}</sys:String>
+  <sys:String x:Key="Menu.Diagram">Inserir desenho pronto</sys:String>
+  <sys:String x:Key="Graph.Draw">Desenhar o gráfico da fórmula</sys:String>
+  <sys:String x:Key="Graph.NotAFunction">Selecione uma fórmula com x (como y = x² − 2 ou f(x) = 2x + 1) para desenhar o gráfico.</sys:String>
+  <sys:String x:Key="Command.Diagram">Desenho: {0}</sys:String>
+  <sys:String x:Key="Diagram.Subject.Mathematics">Matemática</sys:String>
+  <sys:String x:Key="Diagram.Subject.Physics">Física</sys:String>
+  <sys:String x:Key="Diagram.Subject.Chemistry">Química</sys:String>
+  <sys:String x:Key="Diagram.CartesianPlane">Plano cartesiano</sys:String>
+  <sys:String x:Key="Diagram.NumberLine">Reta numérica</sys:String>
+  <sys:String x:Key="Diagram.Interval">Intervalo na reta numérica</sys:String>
+  <sys:String x:Key="Diagram.TrigCircle">Ciclo trigonométrico</sys:String>
+  <sys:String x:Key="Diagram.Venn2">Diagrama de Venn com dois conjuntos</sys:String>
+  <sys:String x:Key="Diagram.Venn3">Diagrama de Venn com três conjuntos</sys:String>
+  <sys:String x:Key="Diagram.ProbabilityTree">Árvore de probabilidades</sys:String>
   <sys:String x:Key="Template.Exercise">Folha de exercício</sys:String>
   <sys:String x:Key="Template.Cornell">Anotações (método Cornell)</sys:String>
   <sys:String x:Key="Template.FormulaSheet">Resumo de fórmulas</sys:String>

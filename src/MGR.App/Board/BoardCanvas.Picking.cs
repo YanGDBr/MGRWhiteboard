@@ -122,6 +122,16 @@ public sealed partial class BoardCanvas
         {
             case ShapeKind.Line or ShapeKind.Arrow:
                 return SegmentDistance(points[0], points[1], p) <= reach;
+            case ShapeKind.Curve:
+                for (int i = 1; i < points.Length; i++)
+                {
+                    if (SegmentDistance(points[i - 1], points[i], p) <= reach)
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
             case ShapeKind.Ellipse:
                 // Coordenadas do ponto nos eixos da elipse: dentro quando u² + v² ≤ 1.
                 double ax = points[1].X - points[0].X, ay = points[1].Y - points[0].Y;
