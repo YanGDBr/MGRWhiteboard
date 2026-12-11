@@ -15,6 +15,32 @@ public enum Diagram
     Venn2,
     Venn3,
     ProbabilityTree,
+
+    // Física
+    ConvergingLens,
+    DivergingLens,
+    ConcaveMirror,
+    ConvexMirror,
+    Reflection,
+    Refraction,
+    Prism,
+    Wave,
+    Pendulum,
+    MassSpring,
+    AtwoodPulley,
+    TablePulley,
+    Lever,
+    LiquidContainer,
+    HydraulicPress,
+    PositiveCharge,
+    NegativeCharge,
+    Dipole,
+    BarMagnet,
+    WireField,
+    Solenoid,
+    PressureVolume,
+    HeatingCurve,
+    KinematicsGraphs,
 }
 
 /// <summary>Matéria do desenho pronto, para o menu.</summary>
@@ -73,6 +99,7 @@ public static partial class Diagrams
 
     public static DiagramSubject SubjectOf(Diagram diagram) => diagram switch
     {
+        >= Diagram.ConvergingLens and <= Diagram.KinematicsGraphs => DiagramSubject.Physics,
         _ => DiagramSubject.Mathematics,
     };
 
@@ -104,7 +131,12 @@ public static partial class Diagrams
                 ProbabilityTree(sketch);
                 break;
             default:
-                throw new ArgumentOutOfRangeException(nameof(diagram), diagram, "Desenho desconhecido.");
+                if (!BuildPhysics(diagram, sketch))
+                {
+                    throw new ArgumentOutOfRangeException(nameof(diagram), diagram, "Desenho desconhecido.");
+                }
+
+                break;
         }
 
         return sketch.Build();
