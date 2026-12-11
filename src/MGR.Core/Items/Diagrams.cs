@@ -56,6 +56,17 @@ public enum Diagram
     CisTrans,
     BohrAtom,
     PaulingDiagram,
+
+    // Consulta
+    TrigValues,
+    Constants,
+    SiPrefixes,
+    KinematicsFormulas,
+    DynamicsFormulas,
+    ElectricityFormulas,
+    AreaFormulas,
+    ChemistryFormulas,
+    ReductionPotentials,
 }
 
 /// <summary>Matéria do desenho pronto, para o menu.</summary>
@@ -64,6 +75,7 @@ public enum DiagramSubject
     Mathematics,
     Physics,
     Chemistry,
+    Reference,
 }
 
 /// <summary>Como o rótulo se apoia no ponto: centrado, à direita do ponto, à esquerda, acima ou abaixo.</summary>
@@ -115,6 +127,7 @@ public static partial class Diagrams
     public static DiagramSubject SubjectOf(Diagram diagram) => diagram switch
     {
         >= Diagram.ConvergingLens and <= Diagram.KinematicsGraphs => DiagramSubject.Physics,
+        >= Diagram.TrigValues => DiagramSubject.Reference,
         >= Diagram.LewisWater => DiagramSubject.Chemistry,
         _ => DiagramSubject.Mathematics,
     };
@@ -147,7 +160,7 @@ public static partial class Diagrams
                 ProbabilityTree(sketch);
                 break;
             default:
-                if (!BuildPhysics(diagram, sketch) && !BuildChemistry(diagram, sketch))
+                if (!BuildPhysics(diagram, sketch) && !BuildChemistry(diagram, sketch) && !BuildReference(diagram, sketch))
                 {
                     throw new ArgumentOutOfRangeException(nameof(diagram), diagram, "Desenho desconhecido.");
                 }
@@ -381,6 +394,12 @@ public static partial class Diagrams
         {
             (double ax, double ay) = At(x, y);
             _labels.Add(new DiagramLabel($"Diagram.Label.{key}", LabelKind.Key, ax, ay, size, anchor));
+        }
+
+        public void Label(string text, LabelKind kind, double x, double y, LabelAnchor anchor, double size)
+        {
+            (double ax, double ay) = At(x, y);
+            _labels.Add(new DiagramLabel(text, kind, ax, ay, size, anchor));
         }
 
         /// <summary>Texto como a pessoa escreveu (o nome de uma categoria da tabela).</summary>

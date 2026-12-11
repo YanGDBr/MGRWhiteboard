@@ -46,6 +46,7 @@
               <MenuItem x:Name="TemplateMenuItem" Header="{DynamicResource Menu.Template}" />
               <MenuItem x:Name="DiagramMenuItem" Header="{DynamicResource Menu.Diagram}" />
               <MenuItem x:Name="PlacesMenuItem" Header="{DynamicResource Menu.Places}" />
+              <MenuItem x:Name="SubjectMenuItem" Header="{DynamicResource Menu.Subject}" />
               <MenuItem x:Name="FullScreenMenuItem" Header="{DynamicResource Menu.FullScreen}" InputGesture="F11" ToggleType="CheckBox" />
               <MenuItem x:Name="CommandsMenuItem" Header="{DynamicResource Menu.Commands}" InputGesture="Ctrl+K">
                 <MenuItem.Icon>

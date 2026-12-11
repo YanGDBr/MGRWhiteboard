@@ -69,13 +69,30 @@ public sealed partial class DiagramTests
         Assert.Equal(FillStyle.None, loaded.Fill);
     }
 
-    /// <summary>Chaves dos textos da interface, lidas do arquivo de recursos do app.</summary>
-    private static HashSet<string> InterfaceKeys([CallerFilePath] string here = "")
+    [Fact]
+    public void EverySubjectToMarkHasItsText()
     {
-        string root = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", ".."));
-        string strings = File.ReadAllText(Path.Combine(root, "src", "MGR.App", "Assets", "Strings.axaml"));
+        string catalog = File.ReadAllText(Path.Combine(RepositoryRoot(), "src", "MGR.App", "MainWindow.Subjects.cs"));
+        string[] subjects = [.. SubjectPattern().Matches(catalog[catalog.IndexOf("SubjectCatalog", StringComparison.Ordinal)..]).Select(m => m.Groups[1].Value)];
+
+        Assert.True(subjects.Length >= 30, "o catálogo tem os assuntos das três matérias");
+        HashSet<string> keys = InterfaceKeys();
+        Assert.All(subjects.Where(s => s is not ("Mathematics" or "Physics" or "Chemistry")), s => Assert.Contains($"Subject.{s}", keys));
+    }
+
+    [GeneratedRegex("\"([A-Za-z]+)\"")]
+    private static partial Regex SubjectPattern();
+
+    /// <summary>Chaves dos textos da interface, lidas do arquivo de recursos do app.</summary>
+    private static HashSet<string> InterfaceKeys()
+    {
+        string strings = File.ReadAllText(Path.Combine(RepositoryRoot(), "src", "MGR.App", "Assets", "Strings.axaml"));
         return [.. KeyPattern().Matches(strings).Select(m => m.Groups[1].Value)];
     }
+
+    /// <summary>Raiz do repositório, a partir do caminho deste arquivo de teste (os testes rodam fora dele).</summary>
+    private static string RepositoryRoot([CallerFilePath] string here = "") =>
+        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", ".."));
 
     [GeneratedRegex("x:Key=\"([^\"]+)\"")]
     private static partial Regex KeyPattern();

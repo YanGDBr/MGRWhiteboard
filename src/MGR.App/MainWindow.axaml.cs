@@ -58,6 +58,7 @@ public partial class MainWindow : Window
         SetUpCommands();
         SetUpTemplates();
         SetUpDiagrams();
+        SetUpSubjects();
         SetUpReplay();
         SetUpPlaces();
         SetUpCircuits();
