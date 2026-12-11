@@ -26,7 +26,7 @@ public sealed partial class DiagramTests
         Assert.All(sketch.Items.Select(i => i.Bounds), b => Assert.True(b.Left >= 100 - 80 && b.Top >= 200 - 80, "o desenho começa perto do canto pedido"));
         Assert.All(sketch.Labels.Where(l => l.IsFormula), l => Assert.True(MathTextParser.TryParse(l.Text, out _, out string? error), $"{l.Text}: {error}"));
         HashSet<string> keys = InterfaceKeys();
-        Assert.All(sketch.Labels.Where(l => !l.IsFormula), l => Assert.Contains(l.Text, keys));
+        Assert.All(sketch.Labels.Where(l => l.Kind == LabelKind.Key), l => Assert.Contains(l.Text, keys));
         Assert.Contains($"Diagram.{diagram}", keys);
     }
 

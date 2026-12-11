@@ -35,11 +35,22 @@ public enum LabelAnchor
     Below,
 }
 
+/// <summary>Tipo de rótulo: fórmula digitada, chave de um texto da interface ou texto da própria pessoa (dados de tabela).</summary>
+public enum LabelKind
+{
+    Formula,
+    Key,
+    Text,
+}
+
 /// <summary>
 /// Rótulo de um desenho pronto, no ponto (<see cref="X"/>, <see cref="Y"/>) da lousa. Fórmula é escrita como a
 /// fórmula digitada (x, π/2, λ, F_1); palavra é a chave do texto da interface (os textos ficam nos recursos).
 /// </summary>
-public sealed record DiagramLabel(string Text, bool IsFormula, double X, double Y, double FontSize, LabelAnchor Anchor);
+public sealed record DiagramLabel(string Text, LabelKind Kind, double X, double Y, double FontSize, LabelAnchor Anchor)
+{
+    public bool IsFormula => Kind == LabelKind.Formula;
+}
 
 /// <summary>Formas e rótulos de um desenho pronto, já na posição da lousa.</summary>
 public sealed record DiagramSketch(ImmutableArray<BoardItem> Items, ImmutableArray<DiagramLabel> Labels);
@@ -314,14 +325,21 @@ public static partial class Diagrams
         public void Formula(string text, double x, double y, LabelAnchor anchor, double size = 16)
         {
             (double ax, double ay) = At(x, y);
-            _labels.Add(new DiagramLabel(text, true, ax, ay, size, anchor));
+            _labels.Add(new DiagramLabel(text, LabelKind.Formula, ax, ay, size, anchor));
         }
 
         /// <summary>Palavra: <paramref name="key"/> é a chave do texto, sem o prefixo "Diagram.Label.".</summary>
         public void Word(string key, double x, double y, LabelAnchor anchor, double size = 14)
         {
             (double ax, double ay) = At(x, y);
-            _labels.Add(new DiagramLabel($"Diagram.Label.{key}", false, ax, ay, size, anchor));
+            _labels.Add(new DiagramLabel($"Diagram.Label.{key}", LabelKind.Key, ax, ay, size, anchor));
+        }
+
+        /// <summary>Texto como a pessoa escreveu (o nome de uma categoria da tabela).</summary>
+        public void Text(string text, double x, double y, LabelAnchor anchor, double size = 13)
+        {
+            (double ax, double ay) = At(x, y);
+            _labels.Add(new DiagramLabel(text, LabelKind.Text, ax, ay, size, anchor));
         }
 
         public DiagramSketch Build() => new([.. _items], [.. _labels]);

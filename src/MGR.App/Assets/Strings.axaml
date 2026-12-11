@@ -177,6 +177,10 @@
   <sys:String x:Key="Command.Template">Modelo: {0}</sys:String>
   <sys:String x:Key="Menu.Diagram">Inserir desenho pronto</sys:String>
   <sys:String x:Key="Graph.Draw">Desenhar o gráfico da fórmula</sys:String>
+  <sys:String x:Key="Chart.Bars">Gráfico de barras com os dados</sys:String>
+  <sys:String x:Key="Chart.Histogram">Histograma com os dados</sys:String>
+  <sys:String x:Key="Chart.Lines">Gráfico de linhas com os dados</sys:String>
+  <sys:String x:Key="Chart.Pie">Gráfico de setores com os dados</sys:String>
   <sys:String x:Key="Graph.NotAFunction">Selecione uma fórmula com x (como y = x² − 2 ou f(x) = 2x + 1) para desenhar o gráfico.</sys:String>
   <sys:String x:Key="Command.Diagram">Desenho: {0}</sys:String>
   <sys:String x:Key="Diagram.Subject.Mathematics">Matemática</sys:String>

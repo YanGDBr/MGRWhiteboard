@@ -68,13 +68,21 @@ public partial class MainWindow
             _history.Execute(DocumentCommands.ReplaceItem(_history.Document, table.Id, current.Resize(rows, columns), "Mudar a tabela"));
         }
 
-        return
+        List<MenuItem> items =
         [
             Item(Text("Table.AddRow"), () => Resize(1, 0)),
             Item(Text("Table.AddColumn"), () => Resize(0, 1)),
             Item(Text("Table.RemoveRow"), () => Resize(-1, 0)),
             Item(Text("Table.RemoveColumn"), () => Resize(0, -1)),
         ];
+
+        // Gráficos de estatística, quando a segunda coluna tem números.
+        if (MGR.Core.Items.Charts.Data(_history.Document, table).Count > 0)
+        {
+            items.AddRange(Enum.GetValues<MGR.Core.Items.ChartKind>().Select(kind => Item(Text($"Chart.{kind}"), () => DrawChart(table.Id, kind))));
+        }
+
+        return items;
     }
 
     private List<MenuItem> CommonSelectionMenu() =>

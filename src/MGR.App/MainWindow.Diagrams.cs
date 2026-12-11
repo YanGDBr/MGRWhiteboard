@@ -48,6 +48,17 @@ public partial class MainWindow
         return items;
     }
 
+    /// <summary>Gráfico de estatística dos dados da tabela, à direita dela.</summary>
+    internal List<BoardItem> DrawChart(ItemId tableId, ChartKind kind)
+    {
+        if (_history.Document.FindItem(tableId) is not TableItem table || Charts.Data(_history.Document, table) is not { Count: > 0 } data)
+        {
+            return [];
+        }
+
+        return InsertSketch(Charts.Build(kind, data, (table.Bounds.Right + 50, table.Bounds.Top), DiagramStyle), "Desenhar gráfico");
+    }
+
     /// <summary>A fórmula selecionada (digitada ou convertida da escrita) e onde ela está, ou nulo.</summary>
     private (MathNode Root, GeoBounds Where)? SelectedFormula()
     {
@@ -91,7 +102,7 @@ public partial class MainWindow
     /// <summary>Rótulo do desenho como texto (palavra) ou fórmula digitada, apoiado no ponto como o desenho pede.</summary>
     private TextItem LabelItem(DiagramLabel label, uint color)
     {
-        string text = label.IsFormula ? label.Text : Text(label.Text);
+        string text = label.Kind == LabelKind.Key ? Text(label.Text) : label.Text;
         MathNode? formula = label.IsFormula ? MathTextParser.Parse(text) : null;
         GeoBounds Measure(double left, double top) => formula is not null
             ? Board.MeasureFormula(formula, label.FontSize, new Point(left, top))
