@@ -51,6 +51,24 @@ public sealed class DiagramAndPeriodicTests(ITestOutputHelper output)
         });
 
     [Fact]
+    public Task ReferenceCardIsATableAndItsAreaCanBeMarkedWithASubject() =>
+        BoardDriver.RunAsync(board =>
+        {
+            // A ficha de valores notáveis entra como uma tabela com as fórmulas nas células.
+            List<BoardItem> card = board.Window.InsertDiagram(Diagram.TrigValues);
+            Assert.Single(card.OfType<TableItem>());
+            Assert.Contains(card.OfType<TextItem>(), t => t.IsFormula && t.Text == @"\frac{\sqrt{3}}{2}");
+
+            // O menu tem os assuntos das três matérias; marcar um cria o lugar com o nome dele.
+            var areas = Assert.IsAssignableFrom<IEnumerable<MenuItem>>(board.Window.SubjectMenuItem.ItemsSource).ToList();
+            Assert.Equal(["Matemática", "Física", "Química"], areas.Select(a => a.Header));
+            board.Window.MarkSubject("Trigonometry");
+            Assert.Equal("Assunto: Trigonometria", Assert.Single(board.Window.History.Document.Places).Name);
+            output.WriteLine(board.Snapshot("reference-card.png"));
+            return Task.CompletedTask;
+        });
+
+    [Fact]
     public Task DraggingFromOneAtomToAnotherBondsThemDirectly() =>
         BoardDriver.RunAsync(board =>
         {
