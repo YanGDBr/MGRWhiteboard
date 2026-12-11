@@ -41,6 +41,13 @@ public static class MathText
             case SymbolNode { Role: SymbolRole.Function } function:
                 builder.Append('\\').Append(function.Value).Append(FunctionEnd);
                 break;
+            case SymbolNode { Role: SymbolRole.NumberSet } set:
+                builder.Append(@"\mathbb{").Append(set.Value).Append('}');
+                break;
+            case SymbolNode { Value: "{" or "}" } brace:
+                // Chave de conjunto: sem a barra, seria um grupo.
+                builder.Append('\\').Append(brace.Value);
+                break;
             case SymbolNode symbol:
                 builder.Append(symbol.Value);
                 break;

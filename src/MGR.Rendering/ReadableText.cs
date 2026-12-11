@@ -26,6 +26,9 @@ public static class ReadableText
     {
         switch (node)
         {
+            case SymbolNode { Role: SymbolRole.NumberSet } set:
+                text.Append(SymbolRoles.NumberSetSymbol(set.Value));
+                break;
             case SymbolNode { Role: SymbolRole.Function } function:
                 text.Append(MathFunctions.DisplayName(function.Value)).Append(' ');
                 break;

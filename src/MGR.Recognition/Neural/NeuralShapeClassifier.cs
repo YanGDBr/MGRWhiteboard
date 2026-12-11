@@ -74,6 +74,12 @@ public sealed class NeuralShapeClassifier : ISymbolClassifier
         // Gás e precipitado (C5, 10/12/2026): no HWRT, 24 de 24 e 22 de 22 certos, sem roubar nenhum símbolo. São
         // raros nas anotações: entram só depois de ensinados (RareSymbols).
         "↑", "↓",
+        // Conjuntos (C7, 10/12/2026): no HWRT (validação e teste), cada um lido certo em 98% ou mais das vezes e
+        // roubando no máximo 4 de 5.731 símbolos (∪ e ⊂ roubam "u" e "c", 10 e 8). Todos só entram depois de
+        // ensinados (RareSymbols): têm parecidos entre o que a pessoa escreve (R e ℝ, e e ∈, ≤ e ⊆, m e ∩, 0 e ∅,
+        // 3 e }) e, ligados para todos, dividiam a certeza da leitura dela (no treino, as chaves com um "3"; no
+        // teste, a cobertura caiu de 55,2% para 51,0% sem mudar nenhuma leitura).
+        "∈", "∉", "⊆", "ℕ", "ℤ", "ℚ", "ℝ", "∪", "⊂", "⊇", "∀", "∃", "{", "}", "∩", "∅", "⊃",
     ]);
 
     /// <summary>
@@ -83,7 +89,8 @@ public sealed class NeuralShapeClassifier : ISymbolClassifier
     /// "↑" e "↓" ligadas, nenhuma leitura mudava, mas a certeza dos outros símbolos caía (menos conversões).
     /// </summary>
     public static FrozenSet<string> RareSymbols { get; } = FrozenSet.Create(StringComparer.Ordinal,
-        ["γ", "ε", "ζ", "η", "ι", "ν", "ξ", "τ", "φ", "ψ", "Γ", "Λ", "Ξ", "Φ", "Ψ", "Ω", "↑", "↓"]);
+        ["γ", "ε", "ζ", "η", "ι", "ν", "ξ", "τ", "φ", "ψ", "Γ", "Λ", "Ξ", "Φ", "Ψ", "Ω", "↑", "↓",
+            "∈", "∉", "⊆", "ℕ", "ℤ", "ℚ", "ℝ", "∪", "⊂", "⊇", "∀", "∃", "{", "}", "∩", "∅", "⊃"]);
 
     /// <summary>
     /// Leituras que são o mesmo símbolo para o app: o "×" desenhado (a multiplicação é o ponto), os traços

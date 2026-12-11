@@ -16,6 +16,12 @@ public enum SymbolRole
 
     /// <summary>Função com nome (sen, cos, log...): o valor é o significado, ver <see cref="MathFunctions"/>.</summary>
     Function,
+
+    /// <summary>
+    /// Conjunto numérico: o valor é a letra (R) e o papel diz que é o conjunto (ℝ), desenhado com duas hastes.
+    /// Assim o conteúdo nunca guarda os caracteres de duas hastes (regra 5).
+    /// </summary>
+    NumberSet,
 }
 
 /// <summary>

@@ -398,7 +398,7 @@
   },
   {
    "latex": "\\cap",
-   "label": "\\cap"
+   "label": "∩"
   },
   {
    "latex": "\\cdot",
@@ -462,7 +462,7 @@
   },
   {
    "latex": "\\cup",
-   "label": "\\cup"
+   "label": "∪"
   },
   {
    "latex": "\\curvearrowright",
@@ -526,7 +526,7 @@
   },
   {
    "latex": "\\emptyset",
-   "label": "\\emptyset"
+   "label": "∅"
   },
   {
    "latex": "\\epsilon",
@@ -542,7 +542,7 @@
   },
   {
    "latex": "\\exists",
-   "label": "\\exists"
+   "label": "∃"
   },
   {
    "latex": "\\female",
@@ -558,7 +558,7 @@
   },
   {
    "latex": "\\forall",
-   "label": "\\forall"
+   "label": "∀"
   },
   {
    "latex": "\\frown",
@@ -610,7 +610,7 @@
   },
   {
    "latex": "\\in",
-   "label": "\\in"
+   "label": "∈"
   },
   {
    "latex": "\\infty",
@@ -730,19 +730,19 @@
   },
   {
    "latex": "\\mathbb{N}",
-   "label": "\\mathbb{N}"
+   "label": "ℕ"
   },
   {
    "latex": "\\mathbb{Q}",
-   "label": "\\mathbb{Q}"
+   "label": "ℚ"
   },
   {
    "latex": "\\mathbb{R}",
-   "label": "\\mathbb{R}"
+   "label": "ℝ"
   },
   {
    "latex": "\\mathbb{Z}",
-   "label": "\\mathbb{Z}"
+   "label": "ℤ"
   },
   {
    "latex": "\\mathcal{A}",
@@ -966,7 +966,7 @@
   },
   {
    "latex": "\\notin",
-   "label": "\\notin"
+   "label": "∉"
   },
   {
    "latex": "\\nrightarrow",
@@ -1194,11 +1194,11 @@
   },
   {
    "latex": "\\subset",
-   "label": "\\subset"
+   "label": "⊂"
   },
   {
    "latex": "\\subseteq",
-   "label": "\\subseteq"
+   "label": "⊆"
   },
   {
    "latex": "\\subsetneq",
@@ -1222,11 +1222,11 @@
   },
   {
    "latex": "\\supset",
-   "label": "\\supset"
+   "label": "⊃"
   },
   {
    "latex": "\\supseteq",
-   "label": "\\supseteq"
+   "label": "⊇"
   },
   {
    "latex": "\\tau",
@@ -1302,7 +1302,7 @@
   },
   {
    "latex": "\\varnothing",
-   "label": "\\varnothing"
+   "label": "∅"
   },
   {
    "latex": "\\varoiint",
@@ -1378,7 +1378,7 @@
   },
   {
    "latex": "\\{",
-   "label": "\\{"
+   "label": "{"
   },
   {
    "latex": "\\|",
@@ -1386,7 +1386,7 @@
   },
   {
    "latex": "\\}",
-   "label": "\\}"
+   "label": "}"
   },
   {
    "latex": "]",

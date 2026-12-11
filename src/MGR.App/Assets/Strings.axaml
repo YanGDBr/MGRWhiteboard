@@ -518,7 +518,7 @@
   <!-- Minha caligrafia -->
   <sys:String x:Key="Profile.Title">Minha caligrafia</sys:String>
   <sys:String x:Key="Profile.Symbols">Símbolos</sys:String>
-  <sys:String x:Key="Profile.SymbolsHint">Escolha um símbolo e ensine como você o escreve. O número mostra quantos exemplos ele já tem. As letras gregas γ, ε, ζ, η, ι, ν, ξ, τ, φ, ψ, Γ, Λ, Ξ, Φ, Ψ e Ω e as setas ↑ e ↓ (gás e precipitado) só são reconhecidas na lousa depois que você as ensina.</sys:String>
+  <sys:String x:Key="Profile.SymbolsHint">Escolha um símbolo e ensine como você o escreve. O número mostra quantos exemplos ele já tem. As letras gregas γ, ε, ζ, η, ι, ν, ξ, τ, φ, ψ, Γ, Λ, Ξ, Φ, Ψ e Ω, as setas ↑ e ↓ (gás e precipitado) e os símbolos de conjunto (∈, ∉, ⊂, ⊃, ⊆, ⊇, ∪, ∩, ∅, ∀, ∃, chaves { } e ℕ, ℤ, ℚ, ℝ) só são reconhecidos na lousa depois que você os ensina.</sys:String>
   <sys:String x:Key="Profile.Group.Digits">Algarismos</sys:String>
   <sys:String x:Key="Profile.Group.Lowercase">Letras minúsculas</sys:String>
   <sys:String x:Key="Profile.Group.Operators">Operadores, relações e setas</sys:String>

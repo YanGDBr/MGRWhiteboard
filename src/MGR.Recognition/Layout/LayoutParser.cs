@@ -50,6 +50,7 @@ public static partial class LayoutParser
         units = ExtractAccents(units);
         units = MarkDecimalCommasAndDegrees(units);
         units = MarkAbsoluteBars(units);
+        units = MarkSetBuilderBars(units);
         // Índices à esquerda (isótopos) também dizem que a linha é química.
         Dictionary<Unit, (Unit Base, bool Superscript)> prescripts = FindPrescripts(units);
         bool chemistry = prescripts.Count > 0 || IsChemistry(units);
@@ -425,7 +426,9 @@ public static partial class LayoutParser
         Unit unit = item.Unit;
         if (unit.ForcedLabel is { } label)
         {
-            return new SymbolNode(label, RoleOf(label), unit.Strokes);
+            return SymbolRoles.NumberSetLetter(label) is { } forcedSet
+                ? new SymbolNode(forcedSet, SymbolRole.NumberSet, unit.Strokes)
+                : new SymbolNode(label, RoleOf(label), unit.Strokes);
         }
 
         if (item.Value is { } cased)
@@ -446,6 +449,8 @@ public static partial class LayoutParser
             ShapeClasses.Dot => ("·", SymbolRole.Operator),
             Equilibrium => (Equilibrium, SymbolRole.Arrow),
             { } digit when ShapeClasses.IsDigit(digit) => (digit, SymbolRole.Digit),
+            // Conjunto numérico (ℝ): a letra, com o papel de conjunto.
+            { } set when SymbolRoles.NumberSetLetter(set) is { } letter => (letter, SymbolRole.NumberSet),
             // Modelo neural: o rótulo já é o significado (letras, Δ, ≤...).
             { } meaning => (meaning, RoleOf(meaning)),
             _ => ("?", SymbolRole.Other),
@@ -778,6 +783,34 @@ public static partial class LayoutParser
         }
 
         return [.. units.Select(u => bars.GetValueOrDefault(u, u))];
+    }
+
+    /// <summary>
+    /// Barra de "tal que" entre chaves de conjunto ({x ∈ ℝ | x > 2}): o traço vertical fino (lido como "1")
+    /// com uma letra ou um conjunto numérico antes e uma letra depois. O "1" de "{1, 2, 3}" continua número.
+    /// </summary>
+    private static List<Unit> MarkSetBuilderBars(List<Unit> units)
+    {
+        List<Unit> ordered = [.. units.OrderBy(u => u.Bounds.Left)];
+        int open = ordered.FindIndex(u => ValueOf(u) == "{");
+        int close = ordered.FindLastIndex(u => ValueOf(u) == "}");
+        if (open < 0 || close <= open + 2)
+        {
+            return units;
+        }
+
+        static bool Letter(Unit u) => u.Node is null && ValueOf(u) is [char c] && char.IsLetter(c);
+        var bars = new Dictionary<Unit, Unit>();
+        for (int i = open + 2; i < close - 1; i++)
+        {
+            if (IsThinStem(ordered[i]) && Letter(ordered[i - 1]) && Letter(ordered[i + 1])
+                && ordered[i].Bounds.Height >= ordered[i + 1].Bounds.Height)
+            {
+                bars[ordered[i]] = ordered[i].WithShape("|");
+            }
+        }
+
+        return bars.Count == 0 ? units : [.. units.Select(u => bars.GetValueOrDefault(u, u))];
     }
 
     private static bool IsDigitUnit(Unit unit) => unit.Node is AccentNode { Base: SymbolNode { Role: SymbolRole.Digit } }

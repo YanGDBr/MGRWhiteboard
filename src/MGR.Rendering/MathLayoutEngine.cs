@@ -86,6 +86,15 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? lette
             return LayoutFunction(symbol, size, spaceAfter: true);
         }
 
+        if (symbol.Role == SymbolRole.NumberSet)
+        {
+            string set = SymbolRoles.NumberSetSymbol(symbol.Value);
+            GlyphExtent extent = _measurer.Measure(set, size, GlyphStyle.Upright);
+            var setBox = new Box(extent.Width, extent.Ascent, extent.Descent);
+            setBox.Glyphs.Add(new PlacedGlyph(set, 0, 0, size, GlyphStyle.Upright, extent, symbol.Strokes));
+            return setBox;
+        }
+
         GlyphStyle style = symbol.Role == SymbolRole.Identifier ? _letters.For(symbol.Value) : GlyphStyle.Upright;
         GlyphExtent metrics = _measurer.Measure(symbol.Value, size, style);
         double space = symbol.Role switch

@@ -85,7 +85,9 @@ public static class MathTextParser
     private static MathTextFormatException Error(int position, string message) =>
         new(position + 1, $"{message} (posição {position + 1}).");
 
-    private static SymbolNode Symbol(string value) => new(value, SymbolRoles.Of(value), []);
+    private static SymbolNode Symbol(string value) => SymbolRoles.NumberSetLetter(value) is { } letter
+        ? new SymbolNode(letter, SymbolRole.NumberSet, [])
+        : new(value, SymbolRoles.Of(value), []);
 
     private static MathNode MakeRow(List<MathNode> children)
     {
@@ -206,6 +208,18 @@ public static class MathTextParser
         @"\infty" => "∞",
         @"\degree" => "°",
         @"\uparrow" => "↑",
+        @"\in" => "∈",
+        @"\notin" => "∉",
+        @"\subset" => "⊂",
+        @"\nsubset" => "⊄",
+        @"\supset" => "⊃",
+        @"\subseteq" => "⊆",
+        @"\supseteq" => "⊇",
+        @"\cup" => "∪",
+        @"\cap" => "∩",
+        @"\emptyset" or @"\varnothing" => "∅",
+        @"\forall" => "∀",
+        @"\exists" => "∃",
         @"\downarrow" => "↓",
         @"\cdot" => "·",
         @"\times" => "×",
@@ -279,12 +293,30 @@ public static class MathTextParser
                 return RowBreak;
             }
 
+            // Chave de conjunto ({x ∈ ℝ | x > 2}), diferente da chave que agrupa.
+            if (position < text.Length && text[position] is '{' or '}')
+            {
+                position++;
+                return text[start..position];
+            }
+
             while (position < text.Length && char.IsAsciiLetter(text[position]))
             {
                 position++;
             }
 
             string command = text[start..position];
+
+            // \mathbb{R}: conjunto numérico.
+            if (command == @"\mathbb")
+            {
+                int close = text.IndexOf('}', position);
+                string letter = position < text.Length && text[position] == '{' && close > position ? text[(position + 1)..close] : string.Empty;
+                position = close + 1;
+                return SymbolRoles.NumberSetSymbol(letter) is { Length: 1 } set && set != letter
+                    ? set
+                    : throw Error(start, $"Conjunto numérico desconhecido '{letter}' (use N, Z, Q, R ou C)");
+            }
 
             // \begin{nome} e \end{nome}: um ambiente (cases, matrix, pmatrix, bmatrix, vmatrix) vira um token só.
             if (command is @"\begin" or @"\end")
@@ -360,8 +392,8 @@ public static class MathTextParser
     /// <summary>Letra de um alfabeto matemático (inclusive as legadas do bloco de símbolos semelhantes a letras).</summary>
     private static bool IsStyledLetter(Rune rune) => rune.Value is >= 0x1D400 and <= 0x1D7FF or >= 0x1EE00 and <= 0x1EEBB
         or 'ℼ' or 'ℽ' or 'ℾ' or 'ℿ' or 'ⅅ' or 'ⅆ' or 'ⅇ' or 'ⅈ' or 'ⅉ'
-        or 'ℂ' or 'ℊ' or 'ℋ' or 'ℌ' or 'ℍ' or 'ℎ' or 'ℐ' or 'ℑ'
-        or 'ℒ' or 'ℓ' or 'ℕ' or 'ℙ' or 'ℚ' or 'ℛ' or 'ℜ' or 'ℝ' or 'ℤ' or 'ℨ' or 'ℬ' or 'ℭ'
+        or 'ℊ' or 'ℋ' or 'ℌ' or 'ℍ' or 'ℎ' or 'ℐ' or 'ℑ'
+        or 'ℒ' or 'ℓ' or 'ℙ' or 'ℛ' or 'ℜ' or 'ℨ' or 'ℬ' or 'ℭ'
         or 'ℯ' or 'ℰ' or 'ℱ' or 'ℳ' or 'ℴ';
 
     private static string Unstyle(Rune rune, int position)
@@ -467,7 +499,8 @@ public static class MathTextParser
 
         private bool StartsOperand() => Current.Value switch
         {
-            "{" or @"\frac" or @"\sqrt" or "√" or "∛" or "∜" or @"\overset" or @"\underset" => true,
+            "{" or @"\frac" or @"\sqrt" or "√" or "∛" or "∜" or @"\overset" or @"\underset" or @"\{" => true,
+            @"\}" => false,
             string environment when environment.StartsWith(@"\begin{", StringComparison.Ordinal) => true,
             CellBreak or RowBreak => false,
             string environment when environment.StartsWith(@"\end{", StringComparison.Ordinal) => false,
@@ -569,6 +602,9 @@ public static class MathTextParser
                     return ReadRoot();
                 case @"\xrightarrow" or @"\xleftarrow" or @"\xrightleftharpoons":
                     return ReadConditionArrow();
+                case @"\{" or @"\}":
+                    _index++;
+                    return Symbol(token.Value[1..]);
                 case string environment when environment.StartsWith(@"\begin{", StringComparison.Ordinal):
                     return ReadEnvironment();
                 case CellBreak or RowBreak:

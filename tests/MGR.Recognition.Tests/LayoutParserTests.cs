@@ -579,6 +579,26 @@ public sealed class LayoutParserTests
         Assert.Equal(@"(\frac{1}{2})", Parse(
             Neural("(", 0, 0, 8, 90), Neural("1", 20, 4, 24, 40), Neural("−", 12, 44, 36, 46), Neural("2", 16, 50, 32, 86), Neural(")", 44, 0, 52, 90)));
 
+    [Fact]
+    public void SetNotationIsReadWithNumberSetsAndBraces()
+    {
+        // {x ∈ ℝ | x > 2}
+        Assert.Equal(@"\{x∈\mathbb{R}|x>2\}", Parse(
+            Neural("{", 0, 0, 12, 44), Neural("x", 18, 18, 34, 40), Neural("∈", 42, 14, 58, 38), Neural("ℝ", 66, 2, 86, 40),
+            Neural("1", 94, 0, 97, 44), Neural("x", 104, 18, 120, 40), Neural(">", 128, 14, 144, 36),
+            Neural("2", 152, 2, 170, 40), Neural("}", 178, 0, 190, 44)));
+
+        // {1, 2, 3}: o "1" continua número.
+        Assert.Equal(@"\{1,2,3\}", Parse(
+            Neural("{", 0, 0, 12, 44), Neural("1", 18, 2, 21, 40), Neural("·", 25, 36, 28, 42), Neural("2", 32, 2, 50, 40),
+            Neural("·", 54, 36, 57, 42), Neural("3", 61, 2, 79, 40), Neural("}", 86, 0, 98, 44)));
+
+        // A ∩ B = ∅
+        Assert.Equal("A∩B=∅", Parse(
+            Neural("A", 0, 0, 20, 40), Neural("∩", 28, 12, 46, 40), Neural("B", 54, 0, 74, 40),
+            Neural("=", 82, 16, 96, 28), Neural("∅", 104, 0, 124, 40)));
+    }
+
     private static SymbolHypothesis Neural(string label, double left, double top, double right, double bottom) =>
         new([Stroke(left, top, right, bottom)], [new ShapeCandidate(label, 0.01, false, 0.99)]);
 

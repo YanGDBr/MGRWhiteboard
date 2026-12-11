@@ -53,7 +53,7 @@ public sealed class MathTextParserTests
     [InlineData("a{<}{=}{>}b", "a⇌b")]
     [InlineData("a < {=}^2", "a{≤}^{2}")]
     [InlineData("\tx \r\n + \u00A0 y", "x+y")]
-    [InlineData("𝑥 + 𝓍 + 𝟚 + ℝ", "x+x+2+R")]
+    [InlineData("𝑥 + 𝓍 + 𝟚 + ℝ", @"x+x+2+\mathbb{R}")]
     [InlineData("ℼ + ⅈ + \U0001EE00", "π+i+ا")]
     [InlineData("Δ ⇌ · − ≤", "Δ⇌·−≤")]
     [InlineData(@"\alpha \beta \delta \Delta \theta \lambda \mu \pi \rho \sigma \Sigma \omega", "αβδΔθλμπρσΣω")]
@@ -73,6 +73,11 @@ public sealed class MathTextParserTests
     [InlineData("3,14 + 25% + 30° + 45º + |x - 2| + P(2, 3)", "3,14+25%+30°+45°+|x−2|+P(2,3)")]
     [InlineData(@"\degree C", "°C")]
     [InlineData(@"\vec{F}", @"\vec{F}")]
+    [InlineData(@"\{x \in \mathbb{R} | x > 2\}", @"\{x∈\mathbb{R}|x>2\}")]
+    [InlineData("A ∪ B ⊂ ℕ, ∅ ∉ ℤ, ℚ ⊆ ℂ", @"A∪B⊂\mathbb{N},∅∉\mathbb{Z},\mathbb{Q}⊆\mathbb{C}")]
+    [InlineData(@"\forall x \in A \cap B \exists y \notin \emptyset", "∀x∈A∩B∃y∉∅")]
+    [InlineData("x ∈ [2, 5[", "x∈[2,5[")]
+    [InlineData("x ∈ ]-∞, 3]", "x∈]−∞,3]")]
     [InlineData(@"A = \begin{bmatrix} 1 & 2 \\ 3 & 4 \end{bmatrix}", @"A=\begin{bmatrix}1&2\\3&4\end{bmatrix}")]
     [InlineData(@"\det \begin{vmatrix}a&b\\c&d\end{vmatrix} = ad - bc", @"\det\begin{vmatrix}a&b\\c&d\end{vmatrix}=ad−bc")]
     [InlineData(@"\begin{pmatrix}x\\y\\\end{pmatrix}", @"\begin{pmatrix}x\\y\end{pmatrix}")]
@@ -106,6 +111,17 @@ public sealed class MathTextParserTests
         Assert.Equal(expected, canonical);
         Assert.Equal(canonical, MathText.Format(MathTextParser.Parse(canonical)));
         Assert.Empty(node.SourceStrokes());
+    }
+
+    [Fact]
+    public void NumberSetsAreTheLetterWithTheSetRole()
+    {
+        var row = Assert.IsType<RowNode>(MathTextParser.Parse(@"ℝ+\mathbb{N}+R"));
+        Assert.Equal(
+            [("R", SymbolRole.NumberSet), ("+", SymbolRole.Operator), ("N", SymbolRole.NumberSet), ("+", SymbolRole.Operator), ("R", SymbolRole.Identifier)],
+            row.Children.Select(c => (((SymbolNode)c).Value, ((SymbolNode)c).Role)));
+        Assert.False(MathTextParser.TryParse(@"\mathbb{X}", out _, out string? _));
+        Assert.Equal("ℝ", MathTextParser.NormalizeSource("ℝ"));
     }
 
     [Fact]
