@@ -41,6 +41,21 @@ public enum Diagram
     PressureVolume,
     HeatingCurve,
     KinematicsGraphs,
+
+    // Química
+    LewisWater,
+    MolecularGeometries,
+    Exothermic,
+    Endothermic,
+    ActivationEnergy,
+    Glassware,
+    Titration,
+    DaniellCell,
+    Electrolysis,
+    ChiralCarbon,
+    CisTrans,
+    BohrAtom,
+    PaulingDiagram,
 }
 
 /// <summary>Matéria do desenho pronto, para o menu.</summary>
@@ -100,6 +115,7 @@ public static partial class Diagrams
     public static DiagramSubject SubjectOf(Diagram diagram) => diagram switch
     {
         >= Diagram.ConvergingLens and <= Diagram.KinematicsGraphs => DiagramSubject.Physics,
+        >= Diagram.LewisWater => DiagramSubject.Chemistry,
         _ => DiagramSubject.Mathematics,
     };
 
@@ -131,7 +147,7 @@ public static partial class Diagrams
                 ProbabilityTree(sketch);
                 break;
             default:
-                if (!BuildPhysics(diagram, sketch))
+                if (!BuildPhysics(diagram, sketch) && !BuildChemistry(diagram, sketch))
                 {
                     throw new ArgumentOutOfRangeException(nameof(diagram), diagram, "Desenho desconhecido.");
                 }
