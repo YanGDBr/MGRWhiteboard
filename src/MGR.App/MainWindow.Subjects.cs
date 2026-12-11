@@ -16,8 +16,10 @@ public partial class MainWindow
         ("Chemistry", ["Matter", "Atoms", "PeriodicTable", "Bonds", "Inorganic", "Stoichiometry", "Solutions", "Thermochemistry", "Kinetics", "Equilibrium", "Electrochemistry", "Radioactivity", "Organic"]),
     ];
 
-    private void SetUpSubjects() =>
-        SubjectMenuItem.ItemsSource = SubjectCatalog
+    private void SetUpSubjects() => SubjectMenuItem.ItemsSource = SubjectMenus();
+
+    private List<MenuItem> SubjectMenus() =>
+        SubjectCatalog
             .Select(area => new MenuItem
             {
                 Header = Text($"Diagram.Subject.{area.Area}"),

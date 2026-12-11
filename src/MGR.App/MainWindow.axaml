@@ -227,6 +227,12 @@
               <Path Classes="groupMark" Data="M 0 4 L 4 4 L 4 0 Z" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-4,-4" />
             </Panel>
           </ToggleButton>
+          <Button x:Name="DiagramsButton" Classes="tool" ToolTip.Tip="{DynamicResource Action.Diagrams}">
+            <Panel>
+              <Path Classes="icon" Data="{StaticResource Icon.Diagrams}" />
+              <Path Classes="groupMark" Data="M 0 4 L 4 4 L 4 0 Z" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-4,-4" />
+            </Panel>
+          </Button>
           <Border Classes="separator" />
           <Button x:Name="UndoButton" Classes="tool" ToolTip.Tip="{DynamicResource Action.Undo}">
             <Path Classes="icon" Data="{StaticResource Icon.Undo}" />

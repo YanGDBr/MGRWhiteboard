@@ -69,6 +69,24 @@ public sealed class DiagramAndPeriodicTests(ITestOutputHelper output)
         });
 
     [Fact]
+    public Task ToolbarButtonOffersTheDrawingsAndTheSubjects() =>
+        BoardDriver.RunAsync(board =>
+        {
+            // O botão da barra de baixo abre as matérias, a consulta e "Marcar assunto".
+            var flyout = Assert.IsType<MenuFlyout>(board.Window.DiagramsButton.Flyout);
+            var menus = Assert.IsAssignableFrom<IEnumerable<Control>>(flyout.ItemsSource).OfType<MenuItem>().ToList();
+            Assert.Equal(["Matemática", "Física", "Química", "Consulta (formulários e tabelas)", "Marcar assunto"], menus.Select(m => m.Header));
+
+            // Escolher um desenho o insere como os do menu ☰ (um grupo que um desfazer tira).
+            MenuItem lens = Assert.IsAssignableFrom<IEnumerable<MenuItem>>(menus[1].ItemsSource).First();
+            lens.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Assert.NotEmpty(board.Window.History.Document.Items);
+            board.Window.History.Undo();
+            Assert.Empty(board.Window.History.Document.Items);
+            return Task.CompletedTask;
+        });
+
+    [Fact]
     public Task DraggingFromOneAtomToAnotherBondsThemDirectly() =>
         BoardDriver.RunAsync(board =>
         {

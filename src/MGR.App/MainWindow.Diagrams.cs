@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 
 using MGR.App.Board;
 using MGR.Core.Commands;
@@ -14,8 +15,20 @@ namespace MGR.App;
 /// <summary>Menu "Desenhos prontos": desenhos de matemática, física e química inseridos como formas editáveis.</summary>
 public partial class MainWindow
 {
-    private void SetUpDiagrams() =>
-        DiagramMenuItem.ItemsSource = Enum.GetValues<DiagramSubject>()
+    /// <summary>Os desenhos ficam no menu ☰ e no botão da barra de baixo, com "Marcar assunto" no fim.</summary>
+    private void SetUpDiagrams()
+    {
+        DiagramMenuItem.ItemsSource = DiagramSubjectMenus();
+        DiagramsButton.Flyout = new MenuFlyout
+        {
+            Placement = PlacementMode.TopEdgeAlignedLeft,
+            ItemsSource = new List<Control>([.. DiagramSubjectMenus(), new Separator(), new MenuItem { Header = Text("Menu.Subject"), ItemsSource = SubjectMenus() }]),
+        };
+    }
+
+    /// <summary>Um submenu por matéria (um controle só pode estar num menu, então cada menu ganha os seus).</summary>
+    private List<MenuItem> DiagramSubjectMenus() =>
+        Enum.GetValues<DiagramSubject>()
             .Select(subject => (subject, diagrams: Enum.GetValues<Diagram>().Where(d => Diagrams.SubjectOf(d) == subject).ToList()))
             .Where(group => group.diagrams.Count > 0)
             .Select(group => new MenuItem
