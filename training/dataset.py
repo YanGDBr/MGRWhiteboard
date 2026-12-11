@@ -52,8 +52,36 @@ def _to_lists(strokes):
     return [[(float(x), float(y)) for x, y in s] for s in strokes]
 
 
-def augment(strokes, rng: random.Random):
+def mouse_artifacts(strokes, rng: random.Random):
+    """
+    Defeitos típicos do mouse (R15, v4): laço que não fecha (0, o, 6, 9), ponta que passa do fim, coordenadas
+    em grade grossa (símbolo pequeno feito com o mouse fica serrilhado).
+    """
+    pts = np.concatenate(strokes)
+    size = max(float(np.ptp(pts[:, 0])), float(np.ptp(pts[:, 1])), 1.0)
+    out = []
+    for s in strokes:
+        s = np.asarray(s, dtype=np.float64)
+        if len(s) > 6:
+            closed = math.hypot(*(s[0] - s[-1])) < 0.15 * size
+            if closed and rng.random() < 0.35:
+                s = s[: max(4, int(len(s) * rng.uniform(0.8, 0.95)))]
+            elif rng.random() < 0.2:
+                direction = s[-1] - s[-3]
+                norm = math.hypot(*direction)
+                if norm > 0:
+                    s = np.concatenate([s, s[-1:] + direction / norm * rng.uniform(0.03, 0.1) * size])
+        out.append(s)
+    if rng.random() < 0.4:
+        cell = size / rng.uniform(15, 45)
+        out = [np.round(s / cell) * cell for s in out]
+    return out
+
+
+def augment(strokes, rng: random.Random, mouse=False):
     """Variações de escrita com mouse: inclinação, proporção, rotação, tremor, pontos esparsos e ordem."""
+    if mouse:
+        strokes = mouse_artifacts(strokes, rng)
     pts = np.concatenate(strokes)
     center = (pts.min(0) + pts.max(0)) / 2
     size = max(float(np.ptp(pts[:, 0])), float(np.ptp(pts[:, 1])), 1.0)
@@ -156,8 +184,8 @@ def _equals(rng: random.Random, dash_a, dash_b):
 
 
 class SymbolDataset(Dataset):
-    def __init__(self, split: str, classes=None, users=None, train=False, junk_ratio=0.08, seed=0, procedural=600):
-        self.split, self.train, self.seed = split, train, seed
+    def __init__(self, split: str, classes=None, users=None, train=False, junk_ratio=0.08, seed=0, procedural=600, mouse=False):
+        self.split, self.train, self.seed, self.mouse = split, train, seed, mouse
         with open(DATA, "rb") as f:
             raw = pickle.load(f)[split]
         if users is not None:
@@ -203,7 +231,7 @@ class SymbolDataset(Dataset):
         if i < self.count:
             label, strokes = int(self.labels_array[i]), self._strokes(i)
             if self.train:
-                strokes = augment(strokes, rng)
+                strokes = augment(strokes, rng, self.mouse)
         elif i < self.count + len(self.procedural):
             name = self.procedural[i - self.count]
             label = self.index[name]
@@ -214,7 +242,7 @@ class SymbolDataset(Dataset):
             else:
                 strokes = _equals(rng, self._strokes(rng.choice(self.dashes)), self._strokes(rng.choice(self.dashes)))
             # Sempre com aumento: é o que dá variedade às formas geradas (validação e teste com semente fixa).
-            strokes = augment(strokes, rng)
+            strokes = augment(strokes, rng, self.mouse and self.train)
         else:
             label = self.index[JUNK]
             kind = rng.random()
@@ -225,7 +253,7 @@ class SymbolDataset(Dataset):
                 b = self._strokes(rng.randrange(self.count))
                 strokes = _merge(a, b, rng, overlap=kind < 0.7)
             if self.train:
-                strokes = augment(strokes, rng)
+                strokes = augment(strokes, rng, self.mouse)
         # Versões vetorizadas, idênticas à referência (fastfeatures.check_fast_features).
         image = FF.render(strokes)
         trajectory = FF.trajectory(strokes)

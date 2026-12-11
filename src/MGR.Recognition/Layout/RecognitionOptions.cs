@@ -11,7 +11,7 @@ public sealed record RecognitionOptions
     public static RecognitionOptions Default { get; } = new();
 
     /// <summary>Máximo de traços num único símbolo.</summary>
-    public int MaxStrokesPerSymbol { get; init; } = 3;
+    public int MaxStrokesPerSymbol { get; init; } = 4;
 
     /// <summary>
     /// Dois traços só podem formar um símbolo se as caixas se tocam, com folga desta fração
@@ -101,10 +101,60 @@ public sealed record RecognitionOptions
     public double NeuralSymbolPenalty { get; init; } = 0.1;
 
     /// <summary>
-    /// Com o modelo neural: desconto (em −log p) para um grupo em que todo traço cruza outro do grupo
-    /// pelo meio (longe das pontas). Traços que se cruzam assim quase sempre são do mesmo símbolo.
+    /// Com o modelo neural: custo (em −log p) de separar em símbolos diferentes dois traços que se cruzam pelo
+    /// meio (longe das pontas). Traços que se cruzam assim quase sempre são do mesmo símbolo.
     /// </summary>
     public double NeuralCrossingBonus { get; init; } = 1.5;
+
+    /// <summary>
+    /// Com o modelo neural: peso da chance aprendida de dois traços vizinhos serem do mesmo símbolo
+    /// (<see cref="StrokePairs"/>, R10) no custo do agrupamento. Separar um par custa este peso vezes ln(p/(1 − p)):
+    /// pares com p alta (cruzados, em T, seguidos e no lugar certo) custam para separar; pares com p baixa
+    /// (expoente encostado, símbolo vizinho) custam para juntar. Zero desliga e volta aos custos fixos de
+    /// <see cref="NeuralCrossingBonus"/>.
+    /// </summary>
+    public double PairModelWeight { get; init; } = 1.0;
+
+    /// <summary>Maior custo (em −log p), para mais ou para menos, que o modelo de pares pode dar a um par.</summary>
+    public double PairModelLimit { get; init; } = 0.9;
+
+    /// <summary>
+    /// Grupos ligados só pela folga maior (traços que não se encostam) valem apenas quando lidos como símbolo
+    /// ensinado ou de <see cref="MultiPartSymbols"/>. Com o modelo de pares, a chance aprendida já pesa a distância
+    /// e a posição; desligar deixa o H de barra solta e o π de pernas soltas virarem um símbolo sem ensinar.
+    /// </summary>
+    public bool RestrictLooseGroups { get; init; } = true;
+
+    /// <summary>
+    /// Usa o contexto da expressão (<see cref="FormulaContext"/>) para rever a leitura de cada símbolo. Calibrado no
+    /// conjunto sintético (pessoas do HWRT que o modelo não viu) e conferido nas gravações de treino da pessoa.
+    /// </summary>
+    public bool UseFormulaContext { get; init; } = true;
+
+    /// <summary>Peso do modelo de sequência de classes (log da chance da classe depois das duas anteriores).</summary>
+    public double ContextWeight { get; init; } = 1.0;
+
+    /// <summary>
+    /// Peso da troca do viés do treino pela frequência de cada símbolo em fórmulas (1 = troca inteira, pela regra
+    /// de Bayes; 0 = só o modelo de sequência).
+    /// </summary>
+    public double ContextPriorWeight { get; init; } = 1.0;
+
+    /// <summary>Chance mínima de uma leitura do classificador para entrar como alternativa no contexto.</summary>
+    public double ContextMinProbability { get; init; } = 0.01;
+
+    /// <summary>Quantas leituras de cada símbolo o contexto compara.</summary>
+    public int ContextAlternatives { get; init; } = 4;
+
+    /// <summary>A confiança de cada símbolo passa a ser a probabilidade com o contexto.</summary>
+    public bool ContextConfidence { get; init; } = true;
+
+    /// <summary>
+    /// Leitura com menos que esta probabilidade no classificador não ganha confiança do contexto (fica com a sua): o
+    /// contexto pode escolhê-la, mas não convertê-la sozinho (um rabisco que lembra uma fórmula fica manuscrito).
+    /// Escolhido no conjunto sintético entre 0,15, 0,25 e 0,35: converte mais com a mesma precisão.
+    /// </summary>
+    public double ContextMinEvidence { get; init; } = 0.15;
 
     /// <summary>
     /// Com o modelo neural: custo extra (em −log p) para um grupo de vários traços lido como símbolo que

@@ -51,8 +51,8 @@ public sealed class StrokeGrouperTests
     }
 
     [Theory]
-    [InlineData(12, 3)] // Excede o orçamento de grupos candidatos.
-    [InlineData(14, 2)] // Excede o orçamento de transições da busca.
+    [InlineData(30, 3)] // Excede o orçamento de grupos candidatos (4096).
+    [InlineData(30, 2)] // Excede o orçamento de transições da busca.
     [InlineData(61, 3)] // Excede o limite de traços por componente.
     public void LeavesOnlyTheOverBudgetComponentUncertain(int strokeCount, int maxStrokesPerSymbol)
     {

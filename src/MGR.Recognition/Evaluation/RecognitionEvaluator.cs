@@ -143,7 +143,8 @@ public static class RecognitionEvaluator
         _ => string.Empty,
     };
 
-    private static IEnumerable<SymbolNode> Leaves(MathNode node) => node switch
+    /// <summary>Símbolos da árvore com os traços de cada um, inclusive barras, sinais de raiz, acentos e delimitadores.</summary>
+    public static IEnumerable<SymbolNode> Leaves(MathNode node) => node switch
     {
         SymbolNode symbol => [symbol],
         RowNode row => row.Children.SelectMany(Leaves),

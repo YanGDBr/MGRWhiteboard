@@ -73,6 +73,14 @@ public sealed class ExpressionRecognizer
                 (MathNode root, SymbolHypothesis? brace) = TrySystem(cluster, size) is { } system
                     ? ((MathNode)system.Node, system.Brace)
                     : (LayoutParser.Parse(cluster), null);
+
+                // Contexto da expressão: revê a leitura de cada símbolo e monta a árvore de novo se alguma mudou.
+                if (brace is null && Options.UseFormulaContext && FormulaContext.Default is { } context
+                    && context.Rerank(root, cluster, Options) is { } reranked)
+                {
+                    cluster = [.. reranked];
+                    root = LayoutParser.Parse(cluster);
+                }
                 bool confident = cluster.All(s => ReferenceEquals(s, brace) || s.IsConfident(Options));
                 Bounds bounds = cluster.Aggregate(Bounds.Empty, (b, s) => b.Union(s.Bounds));
                 return new RecognizedExpression(
@@ -223,13 +231,16 @@ public sealed class ExpressionRecognizer
             return false;
         }
 
-        // Barra de fração na beira da faixa, cobrindo boa parte do que está do outro lado.
+        // Barras de fração na beira da faixa, com boa parte do que está do outro lado em cima delas (ou embaixo):
+        // numeradores e denominadores, não outra linha. Vale para várias frações lado a lado (3/4 − 1/5).
         bool Bar(SymbolHypothesis s) => s.Bounds.Width >= 2.5 * Math.Max(s.Bounds.Height, 1e-9) && s.Bounds.Width >= 0.4 * size;
-        double Covered(Bounds bar, Bounds other) =>
-            Math.Max(0, Math.Min(bar.Right, other.Right) - Math.Max(bar.Left, other.Left)) / Math.Max(other.Width, 1e-9);
         double near = 0.2 * size;
-        bool barAbove = upper.Any(s => Bar(s) && bandTop - s.Bounds.Bottom <= near && Covered(s.Bounds, down) >= 0.6);
-        bool barBelow = lower.Any(s => Bar(s) && s.Bounds.Top - bandBottom <= near && Covered(s.Bounds, up) >= 0.6);
+        static bool OverBars(List<SymbolHypothesis> side, List<Bounds> bars) =>
+            bars.Count > 0 && side.Count(s => bars.Any(b => s.Bounds.CenterX >= b.Left && s.Bounds.CenterX <= b.Right)) >= 0.6 * side.Count;
+        List<Bounds> barsAbove = [.. upper.Where(s => Bar(s) && bandTop - s.Bounds.Bottom <= near).Select(s => s.Bounds)];
+        List<Bounds> barsBelow = [.. lower.Where(s => Bar(s) && s.Bounds.Top - bandBottom <= near).Select(s => s.Bounds)];
+        bool barAbove = OverBars(lower, barsAbove);
+        bool barBelow = OverBars(upper, barsBelow);
 
         // Só marcas achatadas em cima (setas de vetor, barras de média, a ponta ">" de uma seta em dois traços),
         // baixas e perto: são acentos da linha de baixo (F⃗, x̄ + ȳ), não outra linha.

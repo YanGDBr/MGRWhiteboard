@@ -11,7 +11,7 @@
 | [$Q Super-Quick Recognizer](https://depts.washington.edu/acelab/proj/dollar/qdollar.html) | Algoritmo do reconhecedor de formas, reimplementado em `MGR.Recognition` | BSD (algoritmo publicado; nenhum código copiado) |
 | [perfect-freehand](https://github.com/steveruizok/perfect-freehand) (Steve Ruiz) | Algoritmo do contorno liso do traço à mão, reimplementado em `MGR.Rendering/Ink` | MIT |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) (Microsoft.ML.OnnxRuntime) | Executa o classificador neural de símbolos em CPU (`MGR.Recognition`) | MIT |
-| [HWRT database](https://zenodo.org/records/50022) (Martin Thoma) | Dados de treino do classificador de símbolos embutido (`assets/models`) | ODbL 1.0 (ver abaixo) |
+| [HWRT database](https://zenodo.org/records/50022) (Martin Thoma) | Dados de treino do classificador de símbolos embutido (`assets/models`) e do agrupamento aprendido (`StrokePairs.Weights.cs`) | ODbL 1.0 (ver abaixo) |
 | [xUnit.net v3](https://github.com/xunit/xunit) | Testes (não distribuído) | Apache 2.0 |
 | [Avalonia.Headless](https://github.com/AvaloniaUI/Avalonia) | Testes de interface (não distribuído) | MIT |
 
@@ -21,6 +21,6 @@ O CSharpMath foi avaliado na prova de renderização (`tools/MGR.RenderingSpike`
 
 ## Aviso de origem dos dados do classificador de símbolos
 
-O modelo `assets/models/symbol-classifier.onnx` foi treinado com dados do HWRT database (Martin Thoma), disponibilizado sob a Open Database License (ODbL) v1.0: https://opendatacommons.org/licenses/odbl/1-0/. O modelo é um trabalho produzido a partir dessa base; a base em si não é distribuída com o app. Classes ausentes no HWRT ("(", ")", "t", "=") foram geradas por procedimento no próprio projeto (`training/dataset.py`).
+O modelo `assets/models/symbol-classifier.onnx` foi treinado com dados do HWRT database (Martin Thoma), disponibilizado sob a Open Database License (ODbL) v1.0: https://opendatacommons.org/licenses/odbl/1-0/. O modelo é um trabalho produzido a partir dessa base; a base em si não é distribuída com o app. Classes ausentes no HWRT ("(", ")", "t", "=") foram geradas por procedimento no próprio projeto (`training/dataset.py`). Os pesos do agrupamento aprendido (`src/MGR.Recognition/Layout/StrokePairs.Weights.cs`) foram treinados com expressões montadas a partir de símbolos do HWRT (`training/synth_expressions.py`); as tabelas do contexto da expressão (`assets/models/formula-context.json`) vêm de fórmulas escritas no próprio projeto (`training/formulas.txt`) e da frequência das classes no HWRT. Também são trabalhos produzidos a partir da base, sob a mesma licença.
 
 O PyTorch e as demais bibliotecas de `training/` só são usados para treinar o modelo e não são distribuídos com o app.

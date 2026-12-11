@@ -9,6 +9,7 @@ import json
 import math
 import os
 import random
+import sys
 import time
 from pathlib import Path
 
@@ -162,12 +163,16 @@ def export(model, classes, temperature, out: Path):
 
 
 def main():
+    # O relatório tem letras gregas: sem isto, a saída redirecionada para arquivo no Windows (cp1252) quebra no fim.
+    sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser()
     parser.add_argument("--epochs", type=int, default=30)
     parser.add_argument("--batch", type=int, default=256)
     parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--width", type=float, default=1.0, help="multiplica os canais do modelo (1 = v2)")
     parser.add_argument("--resume", action="store_true", help="continua do último checkpoint.pt da pasta de saída")
+    parser.add_argument("--mouse", action="store_true", help="v4: defeitos de mouse no aumento de dados (R15)")
+    parser.add_argument("--hard", type=float, default=1.0, help="v4: peso extra dos pares difíceis na amostragem (R16)")
     parser.add_argument("--out", default=f"runs/{time.strftime('%Y%m%d-%H%M%S')}")
     args = parser.parse_args()
     out = ROOT / args.out
@@ -176,14 +181,20 @@ def main():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     train_users, val_users = split_users()
-    train_ds = SymbolDataset("train", users=train_users, train=True)
+    train_ds = SymbolDataset("train", users=train_users, train=True, mouse=args.mouse)
     classes = train_ds.classes
     val_ds = SymbolDataset("train", classes=classes, users=val_users, train=False, seed=1, procedural=60)
     test_ds = SymbolDataset("test", classes=classes, train=False, seed=2, procedural=100)
     # Amostragem balanceada: classes raras (algarismos e letras, ~100 amostras) aparecem mais vezes que as
     # frequentes (letras gregas, milhares). Peso ∝ 1/√quantidade; o lixo fica com o peso médio.
     counts = np.bincount(train_ds.labels_array, minlength=len(classes)).astype(np.float64)
-    weights = np.where(counts > 0, 1.0 / np.sqrt(np.maximum(counts, 1)), 0.0)[train_ds.labels_array]
+    per_class = np.where(counts > 0, 1.0 / np.sqrt(np.maximum(counts, 1)), 0.0)
+    # Pares que a escrita de mouse confunde (R16): aparecem mais vezes, para o modelo separar melhor.
+    hard = set("b6g9qs5Sp(C2zZ4yl1oO0tuvVa+") | {"\\rho", "\\alpha", "\\mu", "\\pi", "\\lambda"}
+    for name in hard:
+        if name in train_ds.index:
+            per_class[train_ds.index[name]] *= args.hard
+    weights = per_class[train_ds.labels_array]
     weights = np.concatenate([weights, np.full(train_ds.junk, weights.mean())])
     sampler = torch.utils.data.WeightedRandomSampler(torch.from_numpy(weights), num_samples=len(train_ds), replacement=True)
     train_dl = DataLoader(train_ds, batch_size=args.batch, sampler=sampler, num_workers=args.workers,

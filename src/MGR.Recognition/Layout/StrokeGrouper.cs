@@ -18,8 +18,8 @@ namespace MGR.Recognition.Layout;
 public sealed class StrokeGrouper
 {
     private const int MaxStrokesPerSearch = 60;
-    private const int MaxCandidateGroups = 128;
-    private const int MaxPartitionSteps = 8192;
+    private const int MaxCandidateGroups = 4096;
+    private const int MaxPartitionSteps = 1 << 18;
 
     private readonly ISymbolClassifier _classifier;
     private readonly RecognitionOptions _options;
@@ -53,7 +53,41 @@ public sealed class StrokeGrouper
             result.Add(new SymbolHypothesis(members, Classify(members), decision.Kind == SymbolDecisionKind.Label ? decision.Label : null));
         }
 
-        Stroke[] candidates = [.. strokes.Where(s => !fixedStrokes.Contains(s.Id)).OrderBy(s => s.StartTimeMs)];
+        Prepared prepared = Prepare([.. strokes.Where(s => !fixedStrokes.Contains(s.Id))]);
+        foreach (Stroke dot in prepared.Dots)
+        {
+            result.Add(new SymbolHypothesis([dot], [new ShapeCandidate(ShapeClasses.Dot, 0, false)]));
+        }
+
+        (Stroke[] free, HashSet<int>[] neighbors, HashSet<int>[] strong, double typical) = (prepared.Free, prepared.Neighbors, prepared.Strong, prepared.Typical);
+        double[,] separation = _options.PairModelWeight > 0 ? PairCosts(prepared) : SeparationCosts(free, strong);
+        var automatic = new List<SymbolHypothesis>();
+        foreach (int[] component in ConnectedComponents(neighbors))
+        {
+            List<SymbolHypothesis>? partition = component.Length <= MaxStrokesPerSearch
+                ? BestPartition(free, component, neighbors, strong, separation, typical)
+                : null;
+            if (partition is null)
+            {
+                // Sem uma partição confiável, a hipótese sem candidatos mantém o componente manuscrito.
+                automatic.Add(new SymbolHypothesis([.. component.Select(i => free[i])], []));
+            }
+            else
+            {
+                automatic.AddRange(partition);
+            }
+        }
+
+        result.AddRange(automatic.OrderBy(h => h.Strokes[0].StartTimeMs));
+        return result;
+    }
+
+    /// <summary>Traços prontos para agrupar: em ordem de tempo, sem os pontos soltos, com os vizinhos de cada um.</summary>
+    private sealed record Prepared(Stroke[] Free, Stroke[] Dots, int[] Order, HashSet<int>[] Neighbors, HashSet<int>[] Strong, double Typical);
+
+    private Prepared Prepare(IReadOnlyList<Stroke> strokes)
+    {
+        Stroke[] candidates = [.. strokes.OrderBy(s => s.StartTimeMs)];
         double[] sizes = [.. candidates.Select(s => Math.Max(s.Bounds.Width, s.Bounds.Height)).Order()];
         double typical = sizes.Length == 0 ? 0 : sizes[sizes.Length / 2];
         // Ponto de multiplicação: pequeno e isolado. Pequeno mas encostado em outro traço é parte de
@@ -69,32 +103,79 @@ public sealed class StrokeGrouper
             double clearance = Math.Max(size, 0.1 * typical);
             return candidates.All(o => ReferenceEquals(o, s) || PolylineDistance(s, o, clearance) > clearance);
         }
-        foreach (Stroke dot in candidates.Where(IsDot))
-        {
-            result.Add(new SymbolHypothesis([dot], [new ShapeCandidate(ShapeClasses.Dot, 0, false)]));
-        }
 
-        Stroke[] free = [.. candidates.Where(s => !IsDot(s))];
+        bool[] dot = [.. candidates.Select(IsDot)];
+        Stroke[] free = [.. candidates.Where((_, i) => !dot[i])];
+        // Posição de cada traço livre na ordem de tempo de todos (os pontos também contam como traços no meio).
+        int[] order = [.. Enumerable.Range(0, candidates.Length).Where(i => !dot[i])];
         (HashSet<int>[] neighbors, HashSet<int>[] strong) = BuildProximityGraph(free);
-        var automatic = new List<SymbolHypothesis>();
-        foreach (int[] component in ConnectedComponents(neighbors))
+        return new Prepared(free, [.. candidates.Where((_, i) => dot[i])], order, neighbors, strong, typical);
+    }
+
+    /// <summary>
+    /// Pares de traços vizinhos que o agrupamento considera juntar, com as medidas de <see cref="StrokePairs"/>
+    /// (para gerar os dados de treino do agrupamento aprendido).
+    /// </summary>
+    public IEnumerable<(Stroke A, Stroke B, double[] Features)> NeighborPairs(IReadOnlyList<Stroke> strokes)
+    {
+        ArgumentNullException.ThrowIfNull(strokes);
+        Prepared prepared = Prepare(strokes);
+        for (int a = 0; a < prepared.Free.Length; a++)
         {
-            List<SymbolHypothesis>? partition = component.Length <= MaxStrokesPerSearch
-                ? BestPartition(free, component, neighbors, strong, typical)
-                : null;
-            if (partition is null)
+            foreach (int b in prepared.Neighbors[a].Where(b => b > a).Order())
             {
-                // Sem uma partição confiável, a hipótese sem candidatos mantém o componente manuscrito.
-                automatic.Add(new SymbolHypothesis([.. component.Select(i => free[i])], []));
-            }
-            else
-            {
-                automatic.AddRange(partition);
+                yield return (prepared.Free[a], prepared.Free[b],
+                    StrokePairs.Features(prepared.Free[a], prepared.Free[b], prepared.Order[b] - prepared.Order[a], prepared.Typical));
             }
         }
+    }
 
-        result.AddRange(automatic.OrderBy(h => h.Strokes[0].StartTimeMs));
-        return result;
+    /// <summary>
+    /// Custo de separar cada par de traços que se encostam (positivo) ou de juntá-los (negativo), pela chance
+    /// aprendida de serem do mesmo símbolo: ln(p / (1 − p)) vezes <see cref="RecognitionOptions.PairModelWeight"/>,
+    /// limitado a <see cref="RecognitionOptions.PairModelLimit"/> (desempata, sem passar por cima de uma leitura
+    /// clara). Traços que se cruzam pelo meio custam pelo menos <see cref="RecognitionOptions.NeuralCrossingBonus"/>.
+    /// Traços soltos (ligados só pela folga maior) não entram: para eles valem as regras do símbolo ensinado e das
+    /// partes soltas (π, Δ, %). Um par cuja união é lida como rabisco fica sem custo.
+    /// </summary>
+    private double[,] PairCosts(Prepared prepared)
+    {
+        Stroke[] strokes = prepared.Free;
+        var costs = new double[strokes.Length, strokes.Length];
+        var pairs = new List<(int A, int B)>();
+        for (int a = 0; a < strokes.Length; a++)
+        {
+            pairs.AddRange(prepared.Strong[a].Where(b => b > a).Select(b => (a, b)));
+        }
+
+        // Marcas minúsculas (um clique sem arrastar, a ponta de um retoque) ficam de fora: o modelo de pares não as viu
+        // no treino, e a leitura do classificador decide se são parte do símbolo.
+        double tiny = _options.DotSizeRatio * prepared.Typical;
+        pairs.RemoveAll(p => Size(strokes[p.A]) < tiny || Size(strokes[p.B]) < tiny);
+        ClassifyMany(pairs.Select(p => ImmutableArray.Create(strokes[p.A], strokes[p.B])));
+        foreach ((int a, int b) in pairs)
+        {
+            ImmutableArray<ShapeCandidate> union = Classify([strokes[a], strokes[b]]);
+            if (union is not [{ HasProbability: true }, ..] || union[0].IsJunk)
+            {
+                continue;
+            }
+
+            double p = Math.Clamp(
+                StrokePairs.SameSymbol(StrokePairs.Features(strokes[a], strokes[b], prepared.Order[b] - prepared.Order[a], prepared.Typical)),
+                1e-4, 1 - 1e-4);
+            double cost = Math.Clamp(_options.PairModelWeight * Math.Log(p / (1 - p)), -_options.PairModelLimit, _options.PairModelLimit);
+            if (CrossThroughMiddle(strokes[a], strokes[b]))
+            {
+                cost = Math.Max(cost, _options.NeuralCrossingBonus);
+            }
+
+            costs[a, b] = costs[b, a] = cost;
+        }
+
+        return costs;
+
+        static double Size(Stroke s) => Math.Max(s.Bounds.Width, s.Bounds.Height);
     }
 
     internal ImmutableArray<ShapeCandidate> Classify(ImmutableArray<Stroke> strokes)
@@ -132,7 +213,8 @@ public sealed class StrokeGrouper
     private static string CacheKey(ImmutableArray<Stroke> strokes) =>
         string.Join('|', strokes.Select(s => $"{s.Id.Value:N}:{s.Version}").Order(StringComparer.Ordinal));
 
-    private List<SymbolHypothesis>? BestPartition(Stroke[] strokes, int[] component, HashSet<int>[] neighbors, HashSet<int>[] strong, double typical)
+    private List<SymbolHypothesis>? BestPartition(
+        Stroke[] strokes, int[] component, HashSet<int>[] neighbors, HashSet<int>[] strong, double[,] separation, double typical)
     {
         if (component.Length == 1)
         {
@@ -184,15 +266,40 @@ public sealed class StrokeGrouper
                 bool taught = best.FromPersonalTemplate;
                 bool multiPart = best.ShapeClass is { } label && _options.MultiPartSymbols.Contains(label)
                     && best.HasProbability && best.Probability >= _options.MultiPartProbability;
-                bool accepted = !personalOnly || (
+                bool accepted = !personalOnly || !_options.RestrictLooseGroups || (
                     (taught || multiPart)
                     && Math.Max(hypothesis.Bounds.Width, hypothesis.Bounds.Height) <= _options.PersonalGroupMaxSize * typical
                     && !BarServesAFraction(ink, strokes, typical));
-                entry = (hypothesis, accepted ? GroupCost(hypothesis) : double.PositiveInfinity);
+                double cost = accepted ? GroupCost(hypothesis) : double.PositiveInfinity;
+                if (accepted && hypothesis.Candidates is [{ HasProbability: true }, ..])
+                {
+                    cost += CutCost(group);
+                }
+
+                entry = (hypothesis, cost);
                 hypotheses.Add(group, entry);
             }
 
             return entry.Cost;
+        }
+
+        // Metade do custo de cada par separado por este grupo (a outra metade fica com o grupo do outro traço).
+        double CutCost(ulong group)
+        {
+            double cut = 0;
+            for (ulong inside = group; inside != 0; inside &= inside - 1)
+            {
+                int a = component[BitOperations.TrailingZeroCount(inside)];
+                for (int k = 0; k < component.Length; k++)
+                {
+                    if ((group & (1UL << k)) == 0)
+                    {
+                        cut += separation[a, component[k]] / 2;
+                    }
+                }
+            }
+
+            return cut;
         }
 
         // Programação dinâmica sobre o conjunto de traços já cobertos: sempre cobre o primeiro
@@ -420,12 +527,11 @@ public sealed class StrokeGrouper
         bool allCross = members.Length >= 2 && members.All(a => members.Any(b => !ReferenceEquals(a, b) && Cross(a, b)));
         if (!hypothesis.Candidates.IsEmpty && hypothesis.Candidates[0].HasProbability)
         {
-            // Com o modelo neural, só vale o cruzamento pelo meio dos traços (x, +, 7 cortado, t): dois
-            // traços que só se encostam pela ponta ("1" e "−") não ganham o desconto.
-            allCross = members.Length >= 2 && members.All(a => members.Any(b => !ReferenceEquals(a, b) && CrossThroughMiddle(a, b)));
             // Modelo neural: −log da melhor leitura que não é lixo. Um grupo que junta símbolos diferentes
             // tende a ser lido como lixo e fica caro. Partes soltas de um símbolo cruzado ("+" em "−" e "1",
-            // "7" cortado em "1" e "−") podem ter leituras boas sozinhas; o desconto por cruzamento evita isso.
+            // "7" cortado em "1" e "−") podem ter leituras boas sozinhas: separar traços que se cruzam pelo meio
+            // ou que se encostam em T custa (CutCost), em vez de juntar dar desconto. Assim o "H" com a barra
+            // cruzando uma perna não perde para "1" e "+".
             double best = hypothesis.Candidates.Where(c => !c.IsJunk).Select(c => c.Probability).DefaultIfEmpty(0).Max();
             double neural = -Math.Log(Math.Max(best, 1e-6)) + _options.NeuralSymbolPenalty;
             string? reading = hypothesis.BestShape;
@@ -435,8 +541,7 @@ public sealed class StrokeGrouper
                 neural += _options.NeuralSingleStrokePenalty;
             }
 
-            // Sem desconto quando o grupo é lido como rabisco: duas leituras fortes não viram um grupo de lixo.
-            return allCross && !hypothesis.Candidates[0].IsJunk ? neural - _options.NeuralCrossingBonus : neural;
+            return neural;
         }
 
         // Leituras muito ruins custam o mesmo que o limite, para não decidirem o agrupamento sozinhas.
@@ -604,58 +709,146 @@ public sealed class StrokeGrouper
         }
     }
 
-    /// <summary>Gera grupos conectados de até três traços, em máscaras locais ao componente.</summary>
+    /// <summary>
+    /// Sem o modelo de pares: custo de pôr em símbolos diferentes dois traços que se cruzam pelo meio (+, x, t),
+    /// <see cref="RecognitionOptions.NeuralCrossingBonus"/>. Pares cuja união é lida como rabisco ficam sem custo:
+    /// dois símbolos que se cruzam por acaso não devem ser forçados a virar um só.
+    /// </summary>
+    private double[,] SeparationCosts(Stroke[] strokes, HashSet<int>[] strong)
+    {
+        var costs = new double[strokes.Length, strokes.Length];
+        var pairs = new List<(int A, int B, double Cost)>();
+        for (int a = 0; a < strokes.Length; a++)
+        {
+            foreach (int b in strong[a].Where(b => b > a))
+            {
+                double cost = CrossThroughMiddle(strokes[a], strokes[b]) ? _options.NeuralCrossingBonus : 0;
+                if (cost > 0)
+                {
+                    pairs.Add((a, b, cost));
+                }
+            }
+        }
+
+        if (pairs.Count == 0)
+        {
+            return costs;
+        }
+
+        ClassifyMany(pairs.Select(p => ImmutableArray.Create(strokes[p.A], strokes[p.B])));
+        foreach ((int a, int b, double cost) in pairs)
+        {
+            ImmutableArray<ShapeCandidate> union = Classify([strokes[a], strokes[b]]);
+            bool neural = union is [{ HasProbability: true }, ..];
+            if (neural && !union[0].IsJunk)
+            {
+                costs[a, b] = costs[b, a] = cost;
+            }
+        }
+
+        return costs;
+    }
+
+    /// <summary>A ponta de um traço encosta no meio do outro (entre 12% e 88% do comprimento dele), como no E e no T.</summary>
+    internal static bool TJunction(Stroke a, Stroke b, double tolerance)
+    {
+        return EndTouchesMiddle(a, b) || EndTouchesMiddle(b, a);
+
+        bool EndTouchesMiddle(Stroke from, Stroke to)
+        {
+            if (to.Points.Length < 2)
+            {
+                return false;
+            }
+
+            double[] along = CumulativeLengths(to.Points);
+            double total = along[^1];
+            if (total <= 0)
+            {
+                return false;
+            }
+
+            foreach (InkPoint end in new[] { from.Points[0], from.Points[^1] })
+            {
+                double best = double.PositiveInfinity, position = 0;
+                for (int i = 1; i < to.Points.Length; i++)
+                {
+                    InkPoint p = to.Points[i - 1], q = to.Points[i];
+                    double dx = q.X - p.X, dy = q.Y - p.Y, length = (dx * dx) + (dy * dy);
+                    double t = length <= double.Epsilon ? 0 : Math.Clamp((((end.X - p.X) * dx) + ((end.Y - p.Y) * dy)) / length, 0, 1);
+                    double distance = Math.Sqrt(SquaredDistance(end.X, end.Y, p.X + (t * dx), p.Y + (t * dy)));
+                    if (distance < best)
+                    {
+                        best = distance;
+                        position = along[i - 1] + (t * (along[i] - along[i - 1]));
+                    }
+                }
+
+                if (best <= tolerance && position >= JunctionMargin * total && position <= (1 - JunctionMargin) * total)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    private const double JunctionMargin = 0.12;
+
+    /// <summary>
+    /// Gera os grupos conectados de até <see cref="RecognitionOptions.MaxStrokesPerSymbol"/> traços, em máscaras locais
+    /// ao componente, cada um uma vez, a partir do traço de menor índice.
+    /// </summary>
     private IEnumerable<ulong> CandidateGroups(int[] component, HashSet<int>[] neighbors)
     {
+        var local = new Dictionary<int, int>(component.Length);
         for (int i = 0; i < component.Length; i++)
         {
-            ulong first = 1UL << i;
-            yield return first;
-            HashSet<int> nearFirst = neighbors[component[i]];
-            for (int j = i + 1; j < component.Length; j++)
+            local[component[i]] = i;
+        }
+
+        var adjacent = new ulong[component.Length];
+        for (int i = 0; i < component.Length; i++)
+        {
+            foreach (int other in neighbors[component[i]])
             {
-                if (!nearFirst.Contains(component[j]))
+                if (local.TryGetValue(other, out int j))
                 {
-                    continue;
-                }
-
-                ulong pair = first | (1UL << j);
-                yield return pair;
-                if (_options.MaxStrokesPerSymbol < 3)
-                {
-                    continue;
-                }
-
-                HashSet<int> nearSecond = neighbors[component[j]];
-                for (int k = j + 1; k < component.Length; k++)
-                {
-                    if (nearFirst.Contains(component[k]) || nearSecond.Contains(component[k]))
-                    {
-                        yield return pair | (1UL << k);
-                    }
+                    adjacent[i] |= 1UL << j;
                 }
             }
+        }
 
-            if (_options.MaxStrokesPerSymbol < 3)
+        var seen = new HashSet<ulong>();
+        int limit = Math.Max(1, _options.MaxStrokesPerSymbol);
+        for (int i = 0; i < component.Length; i++)
+        {
+            ulong allowed = ~((1UL << i) - 1);
+            var pending = new Stack<ulong>([1UL << i]);
+            while (pending.Count > 0)
             {
-                continue;
-            }
-
-            // Trios em que i só é vizinho do terceiro traço (ex.: i–k–j ligados por k).
-            for (int j = i + 1; j < component.Length; j++)
-            {
-                if (nearFirst.Contains(component[j]))
+                ulong group = pending.Pop();
+                if (!seen.Add(group))
                 {
                     continue;
                 }
 
-                HashSet<int> nearSecond = neighbors[component[j]];
-                for (int k = j + 1; k < component.Length; k++)
+                yield return group;
+                if (BitOperations.PopCount(group) >= limit)
                 {
-                    if (nearFirst.Contains(component[k]) && nearSecond.Contains(component[k]))
-                    {
-                        yield return first | (1UL << j) | (1UL << k);
-                    }
+                    continue;
+                }
+
+                ulong frontier = 0;
+                for (ulong rest = group; rest != 0; rest &= rest - 1)
+                {
+                    frontier |= adjacent[BitOperations.TrailingZeroCount(rest)];
+                }
+
+                for (ulong next = frontier & allowed & ~group; next != 0; next &= next - 1)
+                {
+                    pending.Push(group | (1UL << BitOperations.TrailingZeroCount(next)));
                 }
             }
         }

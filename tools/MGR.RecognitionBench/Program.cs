@@ -7,11 +7,14 @@ using MGR.Core.Geometry;
 using MGR.Core.Ink;
 using MGR.Recognition;
 using MGR.Recognition.Evaluation;
+using MGR.Recognition.Layout;
 using MGR.Recognition.Neural;
 using MGR.Recognition.Profile;
 using MGR.Recognition.Shapes;
 
-// Uso: dotnet run --project tools/MGR.RecognitionBench [pasta de amostras] [--detalhes] [--analise]
+// Uso: dotnet run --project tools/MGR.RecognitionBench [pasta de amostras] [--detalhes] [--analise] [--rapido] [--sem-perfil]
+// --rapido: só os classificadores neurais (o $Q leva meio segundo por amostra).
+// --sem-perfil: a análise usa só o modelo neural (para escrita de outras pessoas, como o conjunto sintético).
 // --analise: compara cada símbolo anotado com o que o app (neural + perfil) fez e separa os erros em
 // leitura, caixa (maiúscula/minúscula), agrupamento e estrutura. Com --grupos, mostra também, para cada
 // símbolo de vários traços partido, como os traços se tocam e as leituras do símbolo inteiro e das partes.
@@ -38,7 +41,21 @@ if (args.Contains("--roteiro"))
 }
 
 bool details = args.Contains("--detalhes");
-string[] paths = [.. args.Where(a => !a.StartsWith("--", StringComparison.Ordinal))];
+// --opcao Nome=valor (pode repetir): muda um limiar de RecognitionOptions só nesta medição, para calibrar.
+RecognitionOptions options = RecognitionOptions.Default with { };
+for (int i = 0; i + 1 < args.Length; i++)
+{
+    if (args[i] == "--opcao")
+    {
+        string[] pair = args[i + 1].Split('=', 2);
+        System.Reflection.PropertyInfo property = typeof(RecognitionOptions).GetProperty(pair[0])
+            ?? throw new ArgumentException($"Opção desconhecida: {pair[0]}");
+        property.SetValue(options, Convert.ChangeType(pair[1], property.PropertyType, System.Globalization.CultureInfo.InvariantCulture));
+        Console.WriteLine($"opção {pair[0]} = {pair[1]}");
+    }
+}
+
+string[] paths = [.. args.Where((a, i) => !a.StartsWith("--", StringComparison.Ordinal) && (i == 0 || args[i - 1] is not ("--opcao" or "--modelo")))];
 string directory = paths.Length > 0 ? paths[0] : Path.Combine(root, "data", "samples", "train");
 var detailLines = new List<string>();
 List<InkSample> samples = [.. InkSampleStore.LoadAll(directory).Where(s => s.Expected.Length > 0)];
@@ -47,18 +64,98 @@ HandwritingProfile profile = File.Exists(HandwritingProfileStore.DefaultPath)
     : HandwritingProfile.Empty;
 Console.WriteLine($"{samples.Count} amostras em {directory}; perfil com {profile.Samples.Length} exemplos");
 
-NeuralShapeClassifier neural = NeuralShapeClassifier.CreateDefault()
-    ?? throw new InvalidOperationException("Modelo neural não encontrado nos recursos de MGR.Recognition.");
+// --modelo pasta: mede com outro modelo (symbol-classifier.onnx e .json da pasta), sem trocar o do app.
+int modelAt = Array.IndexOf(args, "--modelo");
+NeuralShapeClassifier neural = modelAt >= 0
+    ? new NeuralShapeClassifier(new MGR.Recognition.Neural.NeuralSymbolClassifier(
+        Path.Combine(args[modelAt + 1], "symbol-classifier.onnx"), Path.Combine(args[modelAt + 1], "symbol-classifier.json")))
+    : NeuralShapeClassifier.CreateDefault()
+        ?? throw new InvalidOperationException("Modelo neural não encontrado nos recursos de MGR.Recognition.");
 (string Name, ISymbolClassifier Classifier)[] configurations =
 [
-    ("$Q + perfil", profile.CreateRecognizer(DefaultTemplates.Create())),
+    .. args.Contains("--rapido") ? [] : new (string, ISymbolClassifier)[] { ("$Q + perfil", profile.CreateRecognizer(DefaultTemplates.Create())) },
     ("neural", neural),
     ("neural + perfil", neural.WithProfile(profile)),
 ];
 
+// --tokenizar entrada.txt saida.txt: cada linha de texto do app (MathText) vira a sequência de símbolos e estrutura
+// que o contexto da expressão usa (FormulaContext.Tokens), para treinar o modelo de linguagem em Python.
+int tokenizeAt = Array.IndexOf(args, "--tokenizar");
+if (tokenizeAt >= 0)
+{
+    int bad = 0, good = 0;
+    using var output = new StreamWriter(args[tokenizeAt + 2]);
+    foreach (string line in File.ReadLines(args[tokenizeAt + 1]))
+    {
+        if (MathTextParser.TryParse(line.Trim(), out MathNode? node, out int _) && node is not null)
+        {
+            output.WriteLine(string.Join(" ", MGR.Recognition.Layout.FormulaContext.Tokens(node)
+                .Select(t => t.Token + "\u001f" + MGR.Recognition.Layout.FormulaContext.ClassOf(t.Token))));
+            good++;
+        }
+        else
+        {
+            bad++;
+        }
+    }
+
+    Console.WriteLine($"{good} linhas; {bad} não entendidas");
+    return;
+}
+
+// --rabiscos: o que o app faz com as amostras anotadas como rabisco (devem ficar manuscritas).
+if (args.Contains("--rabiscos"))
+{
+    var recognizer = new ExpressionRecognizer(neural.WithProfile(profile), options);
+    foreach (InkSample sample in InkSampleStore.LoadAll(directory).Where(s => s.Symbols.Any(x => x.IsScribble)))
+    {
+        RegionRecognition result = recognizer.Recognize(Snapshot(sample));
+        foreach (RecognizedExpression e in result.Expressions)
+        {
+            string readings = string.Join(" ", e.Symbols.Select(x => $"{x.BestShape}:{(x.Candidates.IsEmpty ? 0 : x.Candidates[0].Probability):F2}"));
+            Console.WriteLine($"{(e.Status == ExpressionStatus.Confident ? "CONVERTIDO" : "manuscrito")} {MathText.Format(e.Root)}  [{readings}]");
+        }
+    }
+
+    return;
+}
+
+// --pares saida.csv: medidas de cada par de traços vizinhos e se são do mesmo símbolo (treino do agrupamento, R10).
+int pairsAt = Array.IndexOf(args, "--pares");
+if (pairsAt >= 0)
+{
+    var grouper = new MGR.Recognition.Layout.StrokeGrouper(neural, options);
+    using var writer = new StreamWriter(args[pairsAt + 1]);
+    writer.WriteLine(string.Join(",", ["amostra", "mesmo", .. MGR.Recognition.Layout.StrokePairs.FeatureNames]));
+    int rows = 0;
+    for (int i = 0; i < samples.Count; i++)
+    {
+        var strokes = samples[i].Strokes.ToDictionary(s => s.Id, s => new Stroke(StrokeId.New(), s.Points, StrokeStyle.Default, StrokeKind.Formula));
+        var symbolOf = new Dictionary<StrokeId, int>();
+        for (int k = 0; k < samples[i].Symbols.Length; k++)
+        {
+            foreach (string id in samples[i].Symbols[k].StrokeIds)
+            {
+                symbolOf[strokes[id].Id] = k;
+            }
+        }
+
+        foreach ((Stroke a, Stroke b, double[] features) in grouper.NeighborPairs([.. strokes.Values]))
+        {
+            bool same = symbolOf.TryGetValue(a.Id, out int sa) && symbolOf.TryGetValue(b.Id, out int sb) && sa == sb;
+            writer.WriteLine(string.Join(",", [i.ToString(System.Globalization.CultureInfo.InvariantCulture), same ? "1" : "0",
+                .. features.Select(f => f.ToString("R", System.Globalization.CultureInfo.InvariantCulture))]));
+            rows++;
+        }
+    }
+
+    Console.WriteLine($"{rows} pares em {args[pairsAt + 1]}");
+    return;
+}
+
 if (args.Contains("--analise"))
 {
-    Analyze(samples, neural.WithProfile(profile), args.Contains("--grupos"));
+    Analyze(samples, args.Contains("--sem-perfil") ? neural : neural.WithProfile(profile), args.Contains("--grupos"), options);
     return;
 }
 
@@ -66,7 +163,7 @@ var lines = samples.Select(s => new List<string> { s.Expected }).ToList();
 var summary = new List<string>();
 foreach ((string name, ISymbolClassifier classifier) in configurations)
 {
-    var recognizer = new ExpressionRecognizer(classifier);
+    var recognizer = new ExpressionRecognizer(classifier, options);
     int correct = 0, convertedRight = 0, convertedWrong = 0;
     var clock = Stopwatch.StartNew();
     for (int i = 0; i < samples.Count; i++)
@@ -153,10 +250,10 @@ static RegionSnapshot Snapshot(InkSample sample, Dictionary<string, StrokeId>? i
     return RegionSnapshot.Capture(document, new Bounds(-1e7, -1e7, 1e7, 1e7));
 }
 
-static void Analyze(IReadOnlyList<InkSample> samples, ISymbolClassifier classifier, bool groupDetails)
+static void Analyze(IReadOnlyList<InkSample> samples, ISymbolClassifier classifier, bool groupDetails, RecognitionOptions options)
 {
     var groupLines = new List<string>();
-    var recognizer = new ExpressionRecognizer(classifier);
+    var recognizer = new ExpressionRecognizer(classifier, options);
     var reading = new Dictionary<string, int>(StringComparer.Ordinal);
     var letterCase = new Dictionary<string, int>(StringComparer.Ordinal);
     var grouping = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -170,7 +267,7 @@ static void Analyze(IReadOnlyList<InkSample> samples, ISymbolClassifier classifi
         var leaves = new List<(string Value, HashSet<StrokeId> Strokes)>();
         foreach (RecognizedExpression expression in result.Expressions)
         {
-            Collect(expression.Root, leaves);
+            leaves.AddRange(RecognitionEvaluator.Leaves(expression.Root).Select(l => (l.Value, new HashSet<StrokeId>(l.Strokes))));
         }
 
         bool symbolsRight = true;
@@ -243,48 +340,17 @@ static void Analyze(IReadOnlyList<InkSample> samples, ISymbolClassifier classifi
     // Rótulos digitados na anotação: "-" é o menos; "×" é a multiplicação do app (ponto).
     static string Label(string label) => label switch { "-" => "−", "×" => "·", "—" => "−", _ => label };
 
-    static void Collect(MathNode node, List<(string Value, HashSet<StrokeId> Strokes)> leaves)
-    {
-        switch (node)
-        {
-            case SymbolNode symbol:
-                leaves.Add((symbol.Value, [.. symbol.Strokes]));
-                break;
-            case RowNode row:
-                foreach (MathNode child in row.Children)
-                {
-                    Collect(child, leaves);
-                }
-
-                break;
-            case ScriptNode script:
-                Collect(script.Base, leaves);
-                if (script.Superscript is not null)
-                {
-                    Collect(script.Superscript, leaves);
-                }
-
-                if (script.Subscript is not null)
-                {
-                    Collect(script.Subscript, leaves);
-                }
-
-                break;
-            case FractionNode fraction:
-                Collect(fraction.Numerator, leaves);
-                Collect(fraction.Denominator, leaves);
-                if (!fraction.BarStrokes.IsEmpty)
-                {
-                    leaves.Add(("−", [.. fraction.BarStrokes]));
-                }
-
-                break;
-        }
-    }
 }
 
-// No texto esperado, "×" é a multiplicação, que no app é o ponto.
-static string Normalize(string text) => text.Replace(" ", "", StringComparison.Ordinal).Replace("×", "·", StringComparison.Ordinal);
+// No texto esperado, "×" é a multiplicação, que no app é o ponto. O esperado passa pela forma canônica do app
+// (as amostras sintéticas escrevem o texto como sai da gramática, sem chaves redundantes nem espaços).
+static string Normalize(string text)
+{
+    string plain = text.Replace(" ", "", StringComparison.Ordinal).Replace("×", "·", StringComparison.Ordinal);
+    return MathTextParser.TryParse(plain, out MathNode? node, out int _) && node is not null
+        ? MathText.Format(node).Replace(" ", "", StringComparison.Ordinal)
+        : plain;
+}
 
 static string FindRoot()
 {
