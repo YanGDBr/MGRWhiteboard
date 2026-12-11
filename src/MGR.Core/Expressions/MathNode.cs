@@ -109,11 +109,12 @@ public sealed record StackNode(MathNode Base, MathNode? Over, MathNode? Under) :
         Base.SourceStrokes().Concat(Over?.SourceStrokes() ?? []).Concat(Under?.SourceStrokes() ?? []);
 }
 
-/// <summary>Marca sobre a base: barra (média x̄, segmento AB̄, conjugado z̄, dízima) ou seta (vetor F⃗).</summary>
+/// <summary>Marca sobre a base: barra (média x̄, segmento AB̄, conjugado z̄, dízima), seta (vetor F⃗) ou arco (arco AB).</summary>
 public enum AccentKind
 {
     Bar,
     Arrow,
+    Arc,
 }
 
 /// <summary>Base com uma marca em cima. <see cref="AccentStrokes"/> são os traços da marca.</summary>

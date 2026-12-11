@@ -548,7 +548,12 @@ public static class BoardFile
         AccentNode a => new JsonObject
         {
             ["type"] = "accent",
-            ["kind"] = a.Kind == AccentKind.Arrow ? "arrow" : "bar",
+            ["kind"] = a.Kind switch
+            {
+                AccentKind.Arrow => "arrow",
+                AccentKind.Arc => "arc",
+                _ => "bar",
+            },
             ["base"] = NodeToJson(a.Base),
             ["mark"] = Ids(a.AccentStrokes),
         },
@@ -618,6 +623,7 @@ public static class BoardFile
             {
                 "arrow" => AccentKind.Arrow,
                 "bar" => AccentKind.Bar,
+                "arc" => AccentKind.Arc,
                 var other => throw new InvalidDataException($"Acento desconhecido no arquivo: {other}"),
             },
             StrokeIds(json, "mark")),

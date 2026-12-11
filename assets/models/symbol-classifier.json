@@ -242,7 +242,7 @@
   },
   {
    "latex": "\\Leftrightarrow",
-   "label": "\\Leftrightarrow"
+   "label": "⇔"
   },
   {
    "latex": "\\Longleftrightarrow",
@@ -322,11 +322,11 @@
   },
   {
    "latex": "\\angle",
-   "label": "\\angle"
+   "label": "∠"
   },
   {
    "latex": "\\approx",
-   "label": "\\approx"
+   "label": "≈"
   },
   {
    "latex": "\\ast",
@@ -450,7 +450,7 @@
   },
   {
    "latex": "\\cong",
-   "label": "\\cong"
+   "label": "≅"
   },
   {
    "latex": "\\coprod",
@@ -534,7 +534,7 @@
   },
   {
    "latex": "\\equiv",
-   "label": "\\equiv"
+   "label": "≡"
   },
   {
    "latex": "\\eta",
@@ -562,7 +562,7 @@
   },
   {
    "latex": "\\frown",
-   "label": "\\frown"
+   "label": "⌒"
   },
   {
    "latex": "\\fullmoon",
@@ -1022,7 +1022,7 @@
   },
   {
    "latex": "\\parallel",
-   "label": "\\parallel"
+   "label": "∥"
   },
   {
    "latex": "\\parr",
@@ -1034,7 +1034,7 @@
   },
   {
    "latex": "\\perp",
-   "label": "\\perp"
+   "label": "⊥"
   },
   {
    "latex": "\\phi",
@@ -1078,7 +1078,7 @@
   },
   {
    "latex": "\\propto",
-   "label": "\\propto"
+   "label": "∝"
   },
   {
    "latex": "\\psi",
@@ -1154,7 +1154,7 @@
   },
   {
    "latex": "\\sim",
-   "label": "\\sim"
+   "label": "∼"
   },
   {
    "latex": "\\simeq",
@@ -1382,7 +1382,7 @@
   },
   {
    "latex": "\\|",
-   "label": "\\|"
+   "label": "∥"
   },
   {
    "latex": "\\}",

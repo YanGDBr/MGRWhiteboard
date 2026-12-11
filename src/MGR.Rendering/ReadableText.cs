@@ -92,7 +92,7 @@ public static class ReadableText
                 break;
             case AccentNode accent:
                 // Cada caractere da base com a marca combinante: F⃗, x̄, A̅B̅.
-                string mark = accent.Kind == AccentKind.Arrow ? "\u20D7" : "\u0305";
+                string mark = accent.Kind switch { AccentKind.Arrow => "\u20D7", AccentKind.Arc => "\u0311", _ => "\u0305" };
                 string inner = Format(accent.Base).Replace(" ", string.Empty, StringComparison.Ordinal);
                 foreach (string character in Elements(StringInfo.GetTextElementEnumerator(inner)))
                 {

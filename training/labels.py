@@ -46,6 +46,18 @@ APP_LABELS = {
     # Gás e precipitado (C5, 10/12/2026).
     "\\uparrow": "↑",
     "\\downarrow": "↓",
+    # Geometria e relações (C9, 10/12/2026).
+    "\\angle": "∠",
+    "\\cong": "≅",
+    "\\sim": "∼",
+    "\\parallel": "∥",
+    "\\|": "∥",
+    "\\perp": "⊥",
+    "\\approx": "≈",
+    "\\propto": "∝",
+    "\\equiv": "≡",
+    "\\Leftrightarrow": "⇔",
+    "\\frown": "⌒",
     # Conjuntos (C7, 10/12/2026).
     "\\in": "∈",
     "\\notin": "∉",

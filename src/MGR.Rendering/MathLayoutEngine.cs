@@ -288,6 +288,19 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? lette
             result.Paths.Add(new PlacedPath(
                 [(right - (0.16 * size), y - head), (right, y), (right - (0.16 * size), y + head)], thickness, accent.AccentStrokes, "→"));
         }
+        else if (accent.Kind == AccentKind.Arc)
+        {
+            // Arco raso sobre a base, com as pontas um pouco abaixo do meio.
+            head = 0.06 * size;
+            const int Steps = 16;
+            result.Paths.Add(new PlacedPath(
+                [.. Enumerable.Range(0, Steps + 1).Select(i =>
+                {
+                    double t = (double)i / Steps;
+                    return (left + ((right - left) * t), y + head - (2 * head * Math.Sin(Math.PI * t)));
+                })],
+                thickness, accent.AccentStrokes, "⌒"));
+        }
         else
         {
             result.Rules.Add(new PlacedRule(left, y - (thickness / 2), right - left, thickness, accent.AccentStrokes));

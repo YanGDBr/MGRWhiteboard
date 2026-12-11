@@ -297,6 +297,16 @@ public sealed class MathLayoutEngineTests
         Assert.True(binomial.Glyphs.Single(g => g.Text == "p").BaselineY > binomial.Glyphs.Single(g => g.Text == "n").BaselineY);
     }
 
+    [Fact]
+    public void ArcSitsAboveItsBase()
+    {
+        MathLayout layout = _engine.Layout(MathTextParser.Parse(@"\overarc{AB}"), 20);
+        PlacedPath arc = Assert.Single(layout.Paths);
+        Assert.Equal("⌒", arc.Label);
+        Assert.True(arc.Bottom < layout.Glyphs.Min(g => g.Top), "o arco fica acima das letras");
+        Assert.True(arc.Points[arc.Points.Length / 2].Y < arc.Points[0].Y, "o meio do arco é mais alto que as pontas");
+    }
+
     private sealed class FixedMeasurer : IGlyphMeasurer
     {
         public GlyphExtent Measure(string text, double fontSize, GlyphStyle style) =>

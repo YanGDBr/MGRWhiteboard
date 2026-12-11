@@ -34,6 +34,11 @@ public static class SymbolRoles
         // as chaves de conjunto ficam sem espaço de operador.
         "∈" or "∉" or "⊂" or "⊄" or "⊃" or "⊆" or "⊇" => SymbolRole.Relation,
         "∅" or "∀" or "∃" or "{" or "}" => SymbolRole.Other,
+        // Geometria: congruência, semelhança, paralelismo, perpendicularismo, aproximação, proporção e equivalência
+        // são relações; o "⇔" é seta; o ângulo fica colado às letras (∠ABC).
+        "≅" or "∼" or "∥" or "⊥" or "≈" or "∝" or "≡" => SymbolRole.Relation,
+        "⇔" => SymbolRole.Arrow,
+        "∠" => SymbolRole.Other,
         // Fatorial e reticências ficam colados.
         "!" or "…" => SymbolRole.Other,
         // Delimitadores do módulo, vírgula decimal, ponto, ponto e vírgula, porcentagem e grau: sem espaço de operador.

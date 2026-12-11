@@ -721,7 +721,7 @@ public static partial class LayoutParser
     {
         var remaining = new List<Unit>(units);
         foreach (Unit mark in units.Where(u => u.Node is null && u.ForcedLabel is null
-            && (u.IsDash || u.Shape is ShapeClasses.ArrowRight or ShapeClasses.HarpoonRight)))
+            && (u.IsDash || u.Shape is ShapeClasses.ArrowRight or ShapeClasses.HarpoonRight or "⌒")))
         {
             if (!remaining.Contains(mark))
             {
@@ -747,7 +747,7 @@ public static partial class LayoutParser
                 continue;
             }
 
-            AccentKind kind = mark.IsDash ? AccentKind.Bar : AccentKind.Arrow;
+            AccentKind kind = mark.IsDash ? AccentKind.Bar : mark.Shape == "⌒" ? AccentKind.Arc : AccentKind.Arrow;
             var node = new AccentNode(ParseRow(below), kind, mark.Strokes);
             remaining.RemoveAll(u => u == mark || below.Contains(u));
             remaining.Add(Unit.FromNode(node, span));

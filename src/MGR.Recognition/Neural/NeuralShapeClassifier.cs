@@ -80,6 +80,9 @@ public sealed class NeuralShapeClassifier : ISymbolClassifier
         // 3 e }) e, ligados para todos, dividiam a certeza da leitura dela (no treino, as chaves com um "3"; no
         // teste, a cobertura caiu de 55,2% para 51,0% sem mudar nenhuma leitura).
         "∈", "∉", "⊆", "ℕ", "ℤ", "ℚ", "ℝ", "∪", "⊂", "⊇", "∀", "∃", "{", "}", "∩", "∅", "⊃",
+        // Geometria e relações (C9, 10/12/2026): todos têm parecidos na escrita da pessoa (∠ e <, ∼ e −, ∥ e 11,
+        // ⊥ e T, ≈ e =, ∝ e α, ≡ e =, ⇔ e ⇒), então, pelo que se viu nos conjuntos, só entram depois de ensinados.
+        "∠", "≅", "∼", "∥", "⊥", "≈", "∝", "≡", "⇔", "⌒",
     ]);
 
     /// <summary>
@@ -90,7 +93,8 @@ public sealed class NeuralShapeClassifier : ISymbolClassifier
     /// </summary>
     public static FrozenSet<string> RareSymbols { get; } = FrozenSet.Create(StringComparer.Ordinal,
         ["γ", "ε", "ζ", "η", "ι", "ν", "ξ", "τ", "φ", "ψ", "Γ", "Λ", "Ξ", "Φ", "Ψ", "Ω", "↑", "↓",
-            "∈", "∉", "⊆", "ℕ", "ℤ", "ℚ", "ℝ", "∪", "⊂", "⊇", "∀", "∃", "{", "}", "∩", "∅", "⊃"]);
+            "∈", "∉", "⊆", "ℕ", "ℤ", "ℚ", "ℝ", "∪", "⊂", "⊇", "∀", "∃", "{", "}", "∩", "∅", "⊃",
+            "∠", "≅", "∼", "∥", "⊥", "≈", "∝", "≡", "⇔", "⌒"]);
 
     /// <summary>
     /// Leituras que são o mesmo símbolo para o app: o "×" desenhado (a multiplicação é o ponto), os traços

@@ -169,6 +169,7 @@ public static class MathTextParser
     {
         @"\vec" or @"\overrightarrow" => AccentKind.Arrow,
         @"\bar" or @"\overline" => AccentKind.Bar,
+        @"\overarc" or @"\wideparen" => AccentKind.Arc,
         _ => null,
     };
 
@@ -210,6 +211,15 @@ public static class MathTextParser
         @"\degree" => "°",
         @"\uparrow" => "↑",
         @"\sum" => "Σ",
+        @"\angle" => "∠",
+        @"\cong" => "≅",
+        @"\sim" => "∼",
+        @"\parallel" => "∥",
+        @"\perp" => "⊥",
+        @"\approx" => "≈",
+        @"\propto" => "∝",
+        @"\equiv" => "≡",
+        @"\Leftrightarrow" or @"\iff" => "⇔",
         @"\ldots" or @"\dots" or @"\cdots" => "…",
         @"\in" => "∈",
         @"\notin" => "∉",
@@ -391,6 +401,7 @@ public static class MathTextParser
         {
             '-' => "−",
             '*' => "·",
+            '~' => "∼",
             // O indicador ordinal (º, AltGr no teclado brasileiro) é digitado no lugar do grau.
             'º' => "°",
             _ when IsStyledLetter(rune) => Unstyle(rune, start),

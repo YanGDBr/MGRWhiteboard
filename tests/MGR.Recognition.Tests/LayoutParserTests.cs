@@ -622,6 +622,18 @@ public sealed class LayoutParserTests
             Neural("(", 0, 0, 8, 90), Neural("n", 16, 18, 32, 40), Neural("p", 16, 60, 32, 90), Neural(")", 40, 0, 48, 90)));
     }
 
+    [Fact]
+    public void GeometryNotation()
+    {
+        Assert.Equal("∠ABC≅∠DEF", Parse(
+            Neural("∠", 0, 10, 20, 40), Neural("A", 24, 0, 44, 40), Neural("B", 48, 0, 66, 40), Neural("C", 70, 0, 88, 40),
+            Neural("≅", 96, 12, 114, 32), Neural("∠", 122, 10, 142, 40), Neural("D", 146, 0, 166, 40), Neural("E", 170, 0, 188, 40),
+            Neural("F", 192, 0, 210, 40)));
+
+        // Arco raso logo acima de AB.
+        Assert.Equal(@"\overarc{AB}", Parse(Neural("⌒", 0, -2, 44, 8), Neural("A", 0, 12, 20, 52), Neural("B", 24, 12, 44, 52)));
+    }
+
     private static SymbolHypothesis Neural(string label, double left, double top, double right, double bottom) =>
         new([Stroke(left, top, right, bottom)], [new ShapeCandidate(label, 0.01, false, 0.99)]);
 
