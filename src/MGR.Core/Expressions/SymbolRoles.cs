@@ -34,6 +34,8 @@ public static class SymbolRoles
         // as chaves de conjunto ficam sem espaço de operador.
         "∈" or "∉" or "⊂" or "⊄" or "⊃" or "⊆" or "⊇" => SymbolRole.Relation,
         "∅" or "∀" or "∃" or "{" or "}" => SymbolRole.Other,
+        // Fatorial e reticências ficam colados.
+        "!" or "…" => SymbolRole.Other,
         // Delimitadores do módulo, vírgula decimal, ponto, ponto e vírgula, porcentagem e grau: sem espaço de operador.
         "|" or "," or "." or ";" or "%" or "°" or "↑" or "↓" => SymbolRole.Other,
         { Length: > 0 } when value.All(char.IsAsciiDigit) => SymbolRole.Digit,

@@ -12,7 +12,7 @@ public sealed class HandwritingTests
     // Tudo o que o reconhecimento e a fórmula digitada podem produzir (vocabulário do modelo, letras que a
     // caixa por tamanho e a química tornam maiúsculas, e os comandos da entrada digitada).
     private const string Vocabulary =
-        "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZαβδΔθλμπρσΣωγεζηινξτφψΓΛΞΦΨΩκχΘΠ√%°,|↑↓∈∉⊂⊄⊃⊆⊇∪∩∅∀∃{}ℕℤℚℝℂ+−=·±/<>≤≥≠∞→←⇀↽⇌⇒()[]×÷";
+        "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZαβδΔθλμπρσΣωγεζηινξτφψΓΛΞΦΨΩκχΘΠ√%°,|↑↓∈∉⊂⊄⊃⊆⊇∪∩∅∀∃{}ℕℤℚℝℂ!…+−=·±/<>≤≥≠∞→←⇀↽⇌⇒()[]×÷";
 
     [Fact]
     public void EverySymbolTheAppProducesHasAHandwrittenGlyph()

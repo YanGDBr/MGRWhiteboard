@@ -46,6 +46,7 @@ public static partial class LayoutParser
         units = ExtractMatrices(units);
         units = ExtractFractions(units);
         units = CombinePairs(units);
+        units = CombineEllipsis(units);
         units = ExtractArrowConditions(units);
         units = ExtractAccents(units);
         units = MarkDecimalCommasAndDegrees(units);
@@ -91,9 +92,28 @@ public static partial class LayoutParser
     private static List<RowItem> AssignScripts(List<Unit> units, Dictionary<Unit, (Unit Base, bool Superscript)> prescripts, bool chemistry = false)
     {
         var scriptOf = new Dictionary<Unit, (Unit Base, bool Superscript)>();
+
+        // Limites do somatório: o que está pequeno logo embaixo ou logo em cima do Σ, centrado nele (i = 1 e n).
+        foreach (Unit sign in units.Where(u => u.Node is null && ValueOf(u) is "Σ" or "∏"))
+        {
+            Bounds s = sign.Bounds;
+            foreach (Unit unit in units.Where(u => u != sign && !prescripts.ContainsKey(u) && !scriptOf.ContainsKey(u)))
+            {
+                Bounds u = unit.Bounds;
+                bool within = u.CenterX >= s.Left - (0.2 * s.Width) && u.CenterX <= s.Right + (0.2 * s.Width);
+                bool small = u.Height <= 0.8 * s.Height;
+                bool below = u.Top >= s.Bottom - (0.15 * s.Height) && u.Top - s.Bottom <= 0.6 * s.Height;
+                bool above = u.Bottom <= s.Top + (0.15 * s.Height) && s.Top - u.Bottom <= 0.6 * s.Height;
+                if (within && small && (below || above))
+                {
+                    scriptOf[unit] = (sign, above);
+                }
+            }
+        }
+
         foreach (Unit unit in units)
         {
-            if (prescripts.ContainsKey(unit))
+            if (prescripts.ContainsKey(unit) || scriptOf.ContainsKey(unit))
             {
                 continue;
             }
@@ -463,6 +483,57 @@ public static partial class LayoutParser
     internal static SymbolRole RoleOf(string label) => SymbolRoles.Of(label);
 
     /// <summary>
+    /// Reticências: três ou mais pontos pequenos em fila, perto uns dos outros e sem nada entre eles (os pontos
+    /// de "1·2·3" têm algarismos no meio e continuam multiplicação).
+    /// </summary>
+    private static List<Unit> CombineEllipsis(List<Unit> units)
+    {
+        double typical = TypicalHeight(units);
+        List<Unit> dots = [.. units.Where(u => u.Node is null && u.ForcedLabel is null && u.Shape == ShapeClasses.Dot
+            && Math.Max(u.Bounds.Width, u.Bounds.Height) <= 0.35 * typical).OrderBy(u => u.Bounds.Left)];
+        bool Neighbors(Unit a, Unit b) => b.Bounds.Left - a.Bounds.Right <= 0.6 * typical
+            && Math.Abs(b.Bounds.CenterY - a.Bounds.CenterY) <= 0.2 * typical
+            && !units.Any(u => u != a && u != b && u.Bounds.CenterX > a.Bounds.Right && u.Bounds.CenterX < b.Bounds.Left);
+        static double Gap(Unit a, Unit b) => b.Bounds.CenterX - a.Bounds.CenterX;
+        var result = new List<Unit>(units);
+        for (int i = 0; i + 2 < dots.Count;)
+        {
+            // Pontos com espaçamento regular: a vírgula antes das reticências ("2, …") fica mais longe e fica de fora.
+            int j = i;
+            while (j + 1 < dots.Count && Neighbors(dots[j], dots[j + 1])
+                && (j == i || (Gap(dots[j], dots[j + 1]) <= 1.6 * Gap(dots[j - 1], dots[j]) && Gap(dots[j - 1], dots[j]) <= 1.6 * Gap(dots[j], dots[j + 1]))))
+            {
+                j++;
+            }
+
+            if (j - i < 2)
+            {
+                i++;
+                continue;
+            }
+
+            if (j - i >= 2)
+            {
+                Unit ellipsis = dots[i];
+                for (int k = i + 1; k <= j; k++)
+                {
+                    ellipsis = Unit.Combine(ellipsis, dots[k], "…");
+                }
+
+                result.RemoveAll(u => dots[i..(j + 1)].Contains(u));
+                result.Add(ellipsis);
+                i = j + 1;
+            }
+            else
+            {
+                i++;
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
     /// Matriz: dois delimitadores altos (1,6 símbolo ou mais) e estreitos, um de cada lado, com a escrita entre
     /// eles arrumada em duas ou mais linhas e em colunas. O da esquerda lido como "[", "(" ou traço vertical
     /// ("1", que o modelo não separa de "|"); o da direita como "]", ")" ou traço vertical; dois traços são o
@@ -472,7 +543,10 @@ public static partial class LayoutParser
     private static List<Unit> ExtractMatrices(List<Unit> units)
     {
         var remaining = new List<Unit>(units);
-        double typical = TypicalHeight(units);
+
+        // Mediana de baixo: com poucas células ((n p)), os dois delimitadores altos são metade das unidades.
+        double[] heights = [.. units.Where(u => !u.IsOperatorShape).Select(u => u.Bounds.Height).Order()];
+        double typical = heights.Length == 0 ? TypicalHeight(units) : heights[(heights.Length - 1) / 2];
         foreach (Unit left in units.Where(u => DelimiterOf(u, typical, opening: true) is not null).OrderBy(u => u.Bounds.Left))
         {
             if (!remaining.Contains(left))
@@ -503,11 +577,15 @@ public static partial class LayoutParser
             MatrixDelimiter closing = DelimiterOf(right, typical, opening: false)!.Value;
             MatrixDelimiter kind = opening == closing || closing == MatrixDelimiter.Bars ? opening
                 : opening == MatrixDelimiter.Bars ? closing : opening;
-            var node = new MatrixNode(
-                [.. grid.Select(row => (ImmutableArray<MathNode>)[.. row.Select(cell => ParseRow(cell))])],
-                kind,
-                left.Strokes,
-                right.Strokes);
+
+            // Dois em cima um do outro entre parênteses é o número binomial (n p); entre colchetes, matriz coluna.
+            MathNode node = kind == MatrixDelimiter.Parentheses && grid is [[var upper], [var lower]]
+                ? new BinomialNode(ParseRow(upper), ParseRow(lower), left.Strokes, right.Strokes)
+                : new MatrixNode(
+                    [.. grid.Select(row => (ImmutableArray<MathNode>)[.. row.Select(cell => ParseRow(cell))])],
+                    kind,
+                    left.Strokes,
+                    right.Strokes);
             remaining.RemoveAll(u => u == left || u == right || content.Contains(u));
             remaining.Add(Unit.FromNode(node, Span([left, right, .. content])));
         }
@@ -689,16 +767,22 @@ public static partial class LayoutParser
     {
         List<Unit> ordered = [.. units.OrderBy(u => u.Bounds.Left)];
         var marked = new Dictionary<Unit, Unit>();
+
+        // Linha de base da linha: o pé mediano dos símbolos de tamanho cheio, sem as letras com perna.
+        double typical = TypicalHeight(units);
+        double[] feet = [.. units.Where(u => u.Node is null && !u.IsOperatorShape && !u.HasDescender && u.Bounds.Height >= 0.6 * typical)
+            .Select(u => u.Bounds.Bottom).Order()];
+        double? baseline = feet.Length == 0 ? null : feet[feet.Length / 2];
         for (int i = 1; i < ordered.Count; i++)
         {
             Unit unit = ordered[i], left = ordered[i - 1];
-            if (unit.Node is not null || unit.ForcedLabel is not null || !IsDigitUnit(left))
+            if (unit.Node is not null || unit.ForcedLabel is not null)
             {
                 continue;
             }
 
             Bounds u = unit.Bounds, l = left.Bounds;
-            if (i + 1 < ordered.Count && IsDigitUnit(ordered[i + 1]))
+            if (IsDigitUnit(left) && i + 1 < ordered.Count && IsDigitUnit(ordered[i + 1]))
             {
                 Bounds r = ordered[i + 1].Bounds;
                 double h = Math.Max(l.Height, r.Height);
@@ -714,6 +798,22 @@ public static partial class LayoutParser
                     marked[unit] = unit.WithShape(",");
                     continue;
                 }
+            }
+
+            // Vírgula que separa ("a₁, a₂", "1, 2, …"): ponto pequeno na altura da linha de base, logo depois de
+            // um operando. O ponto da multiplicação fica no meio da altura.
+            bool separator = unit.Shape == ShapeClasses.Dot && baseline is { } foot
+                && Math.Max(u.Width, u.Height) <= 0.35 * typical && u.CenterY >= foot - (0.25 * typical)
+                && !left.IsOperatorShape && !left.IsNeverScript && u.Left - l.Right <= 0.6 * typical;
+            if (separator)
+            {
+                marked[unit] = unit.WithShape(",");
+                continue;
+            }
+
+            if (!IsDigitUnit(left))
+            {
+                continue;
             }
 
             bool circle = unit.Shape == "0" && u.Height <= 0.45 * l.Height && u.Width >= 0.75 * u.Height;
@@ -1030,7 +1130,8 @@ public static partial class LayoutParser
             return null;
         }
 
-        return StackedCombination(first, second, all) ?? ArrowCombination(first, second, all) ?? DottedStem(first, second);
+        return StackedCombination(first, second, all) ?? ArrowCombination(first, second, all) ?? DottedStem(first, second)
+            ?? Exclamation(first, second) ?? Exclamation(second, first);
     }
 
     private static string? StackedCombination(Unit top, Unit bottom, List<Unit> all)
@@ -1106,6 +1207,23 @@ public static partial class LayoutParser
     }
 
     /// <summary>Ponto logo acima de uma haste ("1", que o modelo junta com l, I e |): é o "i".</summary>
+    /// <summary>Ponto logo abaixo de uma haste fina: o "!" do fatorial (o "i" é o ponto em cima).</summary>
+    private static string? Exclamation(Unit stem, Unit dot)
+    {
+        if (dot.Shape != ShapeClasses.Dot || stem.Shape != "1")
+        {
+            return null;
+        }
+
+        // Embaixo da haste, não ao lado: a vírgula de "1, 2" fica na altura do pé do "1", à direita.
+        Bounds d = dot.Bounds;
+        Bounds t = stem.Bounds;
+        bool below = d.CenterY > t.Bottom && d.Top - t.Bottom <= 0.5 * t.Height;
+        bool aligned = Math.Abs(d.CenterX - t.CenterX) <= (t.Width / 2) + (0.15 * t.Height);
+        bool small = Math.Max(d.Width, d.Height) <= 0.35 * t.Height;
+        return below && aligned && small ? "!" : null;
+    }
+
     private static string? DottedStem(Unit dot, Unit stem)
     {
         if (dot.Shape != ShapeClasses.Dot || stem.Shape != "1")

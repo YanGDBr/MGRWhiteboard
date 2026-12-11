@@ -18,11 +18,17 @@ public static class MathText
         Append(builder, node);
 
         // Depois do nome de uma função vai um espaço só quando vem uma letra (\sin x, mas \sin(x) e \log_{2}).
+        // Entre dois caracteres que juntos seriam um atalho da digitação ("!=" é ≠), também: "3! = 6".
         var text = new StringBuilder(builder.Length);
         for (int i = 0; i < builder.Length; i++)
         {
             if (builder[i] != FunctionEnd)
             {
+                if (text.Length > 0 && IsShortcut(text[^1], builder[i]))
+                {
+                    text.Append(' ');
+                }
+
                 text.Append(builder[i]);
             }
             else if (i + 1 < builder.Length && char.IsAsciiLetter(builder[i + 1]))
@@ -72,6 +78,11 @@ public static class MathText
                     AppendGrouped(builder, script.Superscript, alwaysBrace: true);
                 }
 
+                break;
+            case BinomialNode binomial:
+                builder.Append(@"\binom");
+                AppendGrouped(builder, binomial.Top, alwaysBrace: true);
+                AppendGrouped(builder, binomial.Bottom, alwaysBrace: true);
                 break;
             case MatrixNode matrix:
                 string environment = EnvironmentOf(matrix.Delimiter);
@@ -197,6 +208,10 @@ public static class MathText
                 throw new NotSupportedException($"Nó desconhecido: {node.GetType().Name}");
         }
     }
+
+    /// <summary>Par de caracteres que a digitação junta num símbolo só (ver o leitor de fórmulas).</summary>
+    private static bool IsShortcut(char first, char second) => (first, second) is
+        ('!', '=') or ('<', '=') or ('>', '=') or ('-', '>') or ('<', '-') or ('=', '>') or ('+', '-');
 
     /// <summary>Ambiente do LaTeX de cada delimitador de matriz.</summary>
     public static string EnvironmentOf(MatrixDelimiter delimiter) => delimiter switch

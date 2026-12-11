@@ -279,6 +279,24 @@ public sealed class MathLayoutEngineTests
         Assert.Equal(-0.27 * 20, middle, 1);
     }
 
+    [Fact]
+    public void SumLimitsSitAboveAndBelowAndBinomialHasNoBar()
+    {
+        MathLayout sum = _engine.Layout(MathTextParser.Parse(@"\sum_{i=1}^{n}a_{i}"), 20);
+        PlacedGlyph sigma = sum.Glyphs.Single(g => g.Text == "Σ");
+        PlacedGlyph n = sum.Glyphs.Single(g => g.Text == "n");
+        PlacedGlyph i = sum.Glyphs.First(g => g.Text == "i");
+        Assert.True(sigma.FontSize > 20, "o sinal fica maior");
+        Assert.True(n.Bottom <= sigma.Top + 1e-6 && i.Top >= sigma.Bottom - 1e-6, "limites em cima e embaixo");
+        double center = sigma.X + (sigma.Metrics.Width / 2);
+        Assert.Equal(center, n.X + (n.Metrics.Width / 2), 1);
+
+        MathLayout binomial = _engine.Layout(MathTextParser.Parse(@"\binom{n}{p}"), 20);
+        Assert.Empty(binomial.Rules);
+        Assert.Equal(["(", ")"], binomial.Paths.Select(p => p.Label));
+        Assert.True(binomial.Glyphs.Single(g => g.Text == "p").BaselineY > binomial.Glyphs.Single(g => g.Text == "n").BaselineY);
+    }
+
     private sealed class FixedMeasurer : IGlyphMeasurer
     {
         public GlyphExtent Measure(string text, double fontSize, GlyphStyle style) =>

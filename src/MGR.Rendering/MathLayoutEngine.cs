@@ -43,6 +43,8 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? lette
         StackNode stack => LayoutStack(stack, size),
         PrescriptNode prescript => LayoutPrescript(prescript, size),
         MatrixNode matrix => LayoutMatrix(matrix, size),
+        // O binomial se desenha como uma coluna de dois entre parênteses (sem barra de fração).
+        BinomialNode binomial => LayoutMatrix(new MatrixNode([[binomial.Top], [binomial.Bottom]], MatrixDelimiter.Parentheses, binomial.LeftStrokes, binomial.RightStrokes), size),
         _ => throw new NotSupportedException($"Nó desconhecido: {node.GetType().Name}"),
     };
 
@@ -137,8 +139,47 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? lette
         return result;
     }
 
+    /// <summary>Somatório e produtório: limites centrados embaixo e em cima, e o sinal um pouco maior.</summary>
+    private const double BigOperatorScale = 1.3;
+
+    private Box LayoutBigOperator(ScriptNode script, SymbolNode sign, double size)
+    {
+        double signSize = size * BigOperatorScale;
+        GlyphExtent extent = _measurer.Measure(sign.Value, signSize, GlyphStyle.Upright);
+        var signBox = new Box(extent.Width, extent.Ascent, extent.Descent);
+        double axis = -AxisHeight * size;
+
+        // O sinal fica centrado no eixo da expressão.
+        double baseline = axis + ((extent.Ascent - extent.Descent) / 2);
+        signBox.Glyphs.Add(new PlacedGlyph(sign.Value, 0, 0, signSize, GlyphStyle.Upright, extent, sign.Strokes));
+        Box? over = script.Superscript is null ? null : LayoutNode(script.Superscript, size * ScriptScale);
+        Box? under = script.Subscript is null ? null : LayoutNode(script.Subscript, size * ScriptScale);
+        double width = Math.Max(extent.Width, Math.Max(over?.Width ?? 0, under?.Width ?? 0));
+        double gap = 0.1 * size;
+
+        var result = new Box(0, 0, 0);
+        result.Append(signBox, (width - extent.Width) / 2, baseline);
+        if (over is not null)
+        {
+            result.Append(over, (width - over.Width) / 2, baseline - extent.Ascent - gap - over.Descent);
+        }
+
+        if (under is not null)
+        {
+            result.Append(under, (width - under.Width) / 2, baseline + extent.Descent + gap + under.Ascent);
+        }
+
+        result.Width = width + (0.15 * size);
+        return result;
+    }
+
     private Box LayoutScript(ScriptNode script, double size)
     {
+        if (script.Base is SymbolNode { Value: "Σ" or "∏" } sign)
+        {
+            return LayoutBigOperator(script, sign, size);
+        }
+
         bool function = script.Base is SymbolNode { Role: SymbolRole.Function };
         Box result = function
             ? LayoutFunction((SymbolNode)script.Base, size, spaceAfter: false)

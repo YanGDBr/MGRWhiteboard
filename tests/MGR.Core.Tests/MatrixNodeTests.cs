@@ -33,6 +33,33 @@ public sealed class MatrixNodeTests
     }
 
     [Fact]
+    public void ConvertedBinomialSurvivesTheFile()
+    {
+        var document = new BoardDocument();
+        var history = new CommandHistory(document);
+        Stroke[] strokes = [.. Enumerable.Range(0, 4).Select(i =>
+            Stroke.Create([new InkPoint(i * 20, 0, i * 20), new InkPoint((i * 20) + 10, 30, (i * 20) + 8)], StrokeKind.Formula))];
+        foreach (Stroke stroke in strokes)
+        {
+            history.Execute(DocumentCommands.AddStroke(stroke));
+        }
+
+        var root = new BinomialNode(
+            new SymbolNode("n", SymbolRole.Identifier, [strokes[1].Id]),
+            new SymbolNode("p", SymbolRole.Identifier, [strokes[2].Id]),
+            [strokes[0].Id],
+            [strokes[3].Id]);
+        history.Execute(DocumentCommands.ApplyRecognition(document, [new ConvertedExpression(root, new Bounds(0, 0, 70, 30))]));
+
+        using var stream = new MemoryStream();
+        BoardFile.Write(document, stream);
+        stream.Position = 0;
+        ConvertedExpression restored = Assert.Single(BoardFile.Read(stream).Expressions);
+        Assert.Equal(@"\binom{n}{p}", MathText.Format(restored.Root));
+        Assert.Equal(strokes.Select(s => s.Id), restored.Root.SourceStrokes());
+    }
+
+    [Fact]
     public void ConvertedMatrixSurvivesTheFileWithItsDelimiters()
     {
         var document = new BoardDocument();

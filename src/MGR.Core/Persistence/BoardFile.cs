@@ -515,6 +515,14 @@ public static class BoardFile
             ["superscript"] = s.Superscript is null ? null : NodeToJson(s.Superscript),
             ["subscript"] = s.Subscript is null ? null : NodeToJson(s.Subscript),
         },
+        BinomialNode n => new JsonObject
+        {
+            ["type"] = "binomial",
+            ["top"] = NodeToJson(n.Top),
+            ["bottom"] = NodeToJson(n.Bottom),
+            ["left"] = Ids(n.LeftStrokes),
+            ["right"] = Ids(n.RightStrokes),
+        },
         MatrixNode m => new JsonObject
         {
             ["type"] = "matrix",
@@ -578,6 +586,11 @@ public static class BoardFile
             NodeFromJson(Required(json["base"])),
             json["superscript"] is JsonObject sup ? NodeFromJson(sup) : null,
             json["subscript"] is JsonObject sub ? NodeFromJson(sub) : null),
+        "binomial" => new BinomialNode(
+            NodeFromJson(Required(json["top"])),
+            NodeFromJson(Required(json["bottom"])),
+            StrokeIds(json, "left"),
+            StrokeIds(json, "right")),
         "matrix" => new MatrixNode(
             [.. Array(json, "rows").Select(r => (ImmutableArray<MathNode>)[.. (r as JsonArray ?? throw new InvalidDataException("Linha de matriz inválida no arquivo"))
                 .Select(c => NodeFromJson(Required(c)))])],

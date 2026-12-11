@@ -11,6 +11,7 @@ public sealed class ReadableTextTests
     [InlineData(@"\tan x + \csc y", "tg x + cossec y")]
     [InlineData("√2 + ∛8 + sqrt[5](x+1)", "√2 + ∛8 + ⁵√(x + 1)")]
     [InlineData(@"{}^{14}_{6}C + SO_4^{2-}", "¹⁴₆C + SO₄^(2−)")]
+    [InlineData(@"\binom{n}{2} + 5!", "C(n, 2) + 5!")]
     public void ReadsLikeHandwrittenNotation(string formula, string expected) =>
         Assert.Equal(expected, ReadableText.Format(MathTextParser.Parse(formula)));
 }

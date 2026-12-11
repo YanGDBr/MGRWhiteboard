@@ -93,11 +93,12 @@ public static class MathTextParser
     {
         // Grupos sem vínculo estrutural perdem as chaves na formatação. Reconhece uma relação
         // que ficaria contígua no texto formatado, inclusive se o último símbolo tiver índice ou expoente.
+        // O "!" fica de fora: "3! = 6" é fatorial ("!=" junto continua sendo ≠, pela leitura dos caracteres).
         int count = 0;
         for (int i = 0; i < children.Count; i++)
         {
             MathNode child = children[i];
-            if (child is SymbolNode first && first.Value is ("<" or ">" or "!" or "=") && i + 1 < children.Count)
+            if (child is SymbolNode first && first.Value is ("<" or ">" or "=") && i + 1 < children.Count)
             {
                 MathNode last = children[i + 1];
                 string? value = BaseValue(last);
@@ -208,6 +209,8 @@ public static class MathTextParser
         @"\infty" => "∞",
         @"\degree" => "°",
         @"\uparrow" => "↑",
+        @"\sum" => "Σ",
+        @"\ldots" or @"\dots" or @"\cdots" => "…",
         @"\in" => "∈",
         @"\notin" => "∉",
         @"\subset" => "⊂",
@@ -332,7 +335,7 @@ public static class MathTextParser
                 return $"{command}{{{name}}}";
             }
 
-            return command is @"\frac" or @"\sqrt" or @"\overset" or @"\underset" or @"\xrightarrow" or @"\xleftarrow" or @"\xrightleftharpoons" ? command
+            return command is @"\frac" or @"\binom" or @"\sqrt" or @"\overset" or @"\underset" or @"\xrightarrow" or @"\xleftarrow" or @"\xrightleftharpoons" ? command
                 : AccentOf(command) is not null ? command
                 : CommandSymbol(command) ?? MathFunctions.MeaningOf(command[1..])
                 ?? throw Error(start, $"Comando desconhecido '{command}'");
@@ -358,6 +361,12 @@ public static class MathTextParser
         {
             position += 4;
             return @"\sqrt";
+        }
+
+        if (text.AsSpan(position).StartsWith("...", StringComparison.Ordinal))
+        {
+            position += 3;
+            return "…";
         }
 
         if (text.AsSpan(position).StartsWith("<=>", StringComparison.Ordinal))
@@ -499,7 +508,7 @@ public static class MathTextParser
 
         private bool StartsOperand() => Current.Value switch
         {
-            "{" or @"\frac" or @"\sqrt" or "√" or "∛" or "∜" or @"\overset" or @"\underset" or @"\{" => true,
+            "{" or @"\frac" or @"\binom" or @"\sqrt" or "√" or "∛" or "∜" or @"\overset" or @"\underset" or @"\{" => true,
             @"\}" => false,
             string environment when environment.StartsWith(@"\begin{", StringComparison.Ordinal) => true,
             CellBreak or RowBreak => false,
@@ -598,6 +607,9 @@ public static class MathTextParser
                 case @"\frac":
                     _index++;
                     return new FractionNode(ReadGroup(), ReadGroup(), []);
+                case @"\binom":
+                    _index++;
+                    return new BinomialNode(ReadGroup(), ReadGroup(), [], []);
                 case @"\sqrt" or "√" or "∛" or "∜":
                     return ReadRoot();
                 case @"\xrightarrow" or @"\xleftarrow" or @"\xrightleftharpoons":

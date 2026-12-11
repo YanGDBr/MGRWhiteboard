@@ -56,6 +56,9 @@ public static class ReadableText
                 AppendScript(text, script.Subscript, Subscripts, "_");
                 AppendScript(text, script.Superscript, Superscripts, "^");
                 break;
+            case BinomialNode binomial:
+                text.Append("C(").Append(Format(binomial.Top)).Append(", ").Append(Format(binomial.Bottom)).Append(')');
+                break;
             case MatrixNode matrix:
                 // [1 2; 3 4], com o delimitador da matriz (barras no determinante).
                 (string open, string close) = matrix.Delimiter switch

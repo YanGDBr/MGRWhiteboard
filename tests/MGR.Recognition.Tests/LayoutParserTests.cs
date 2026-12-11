@@ -568,10 +568,10 @@ public sealed class LayoutParserTests
             Neural("1", 0, 0, 3, 90), Neural("a", 12, 18, 28, 40), Neural("b", 48, 4, 62, 40),
             Neural("c", 12, 64, 26, 86), Neural("d", 48, 50, 62, 86), Neural("1", 72, 0, 75, 90)));
 
-        // Vetor coluna depois de "A =".
-        Assert.Equal(@"A=\begin{pmatrix}x\\y\end{pmatrix}", Parse(
-            Neural("A", 0, 25, 20, 65), Neural("=", 26, 40, 40, 50), Neural("(", 48, 0, 56, 90),
-            Neural("x", 64, 18, 80, 40), Neural("y", 64, 60, 80, 90), Neural(")", 88, 0, 96, 90)));
+        // Matriz coluna depois de "A =" (entre colchetes; entre parênteses, dois empilhados são o binomial).
+        Assert.Equal(@"A=\begin{bmatrix}x\\y\end{bmatrix}", Parse(
+            Neural("A", 0, 25, 20, 65), Neural("=", 26, 40, 40, 50), Neural("[", 48, 0, 56, 90),
+            Neural("x", 64, 18, 80, 40), Neural("y", 64, 60, 80, 90), Neural("]", 88, 0, 96, 90)));
     }
 
     [Fact]
@@ -597,6 +597,29 @@ public sealed class LayoutParserTests
         Assert.Equal("A∩B=∅", Parse(
             Neural("A", 0, 0, 20, 40), Neural("∩", 28, 12, 46, 40), Neural("B", 54, 0, 74, 40),
             Neural("=", 82, 16, 96, 28), Neural("∅", 104, 0, 124, 40)));
+    }
+
+    [Fact]
+    public void CountingNotation()
+    {
+        // 5!: haste fina com um ponto logo embaixo.
+        Assert.Equal("5! =120", Parse(
+            Neural("5", 0, 0, 20, 40), Neural("1", 26, 0, 29, 30), Neural("·", 26, 35, 29, 40), Neural("=", 36, 16, 50, 26),
+            Neural("1", 58, 0, 61, 40), Neural("2", 66, 0, 86, 40), Neural("0", 90, 0, 110, 40)));
+
+        // 1, 2, …: três pontos em fila.
+        Assert.Equal("1,2,…", Parse(
+            Neural("1", 0, 0, 3, 40), Neural("·", 8, 36, 11, 42), Neural("2", 16, 0, 36, 40), Neural("·", 40, 36, 43, 42),
+            Neural("·", 56, 36, 59, 40), Neural("·", 64, 36, 67, 40), Neural("·", 72, 36, 75, 40)));
+
+        // Σ com i = 1 embaixo e n em cima.
+        Assert.Equal("Σ_{i=1}^{n}i", Parse(
+            Neural("Σ", 0, 0, 40, 50), Neural("n", 14, -22, 26, -8), Neural("i", 2, 56, 8, 70), Neural("=", 12, 60, 24, 66),
+            Neural("1", 28, 56, 31, 70), Neural("i", 50, 20, 56, 45)));
+
+        // (n p) entre parênteses altos: número binomial.
+        Assert.Equal(@"\binom{n}{p}", Parse(
+            Neural("(", 0, 0, 8, 90), Neural("n", 16, 18, 32, 40), Neural("p", 16, 60, 32, 90), Neural(")", 40, 0, 48, 90)));
     }
 
     private static SymbolHypothesis Neural(string label, double left, double top, double right, double bottom) =>

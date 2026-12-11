@@ -57,6 +57,16 @@ public sealed record ScriptNode(MathNode Base, MathNode? Superscript, MathNode? 
 }
 
 /// <summary>Fração empilhada, com os traços da barra desenhada.</summary>
+/// <summary>
+/// Número binomial (n p): o de cima sobre o de baixo, sem barra, entre parênteses. <see cref="LeftStrokes"/> e
+/// <see cref="RightStrokes"/> são os traços dos parênteses.
+/// </summary>
+public sealed record BinomialNode(MathNode Top, MathNode Bottom, ImmutableArray<StrokeId> LeftStrokes, ImmutableArray<StrokeId> RightStrokes) : MathNode
+{
+    public override IEnumerable<StrokeId> SourceStrokes() =>
+        LeftStrokes.Concat(Top.SourceStrokes()).Concat(Bottom.SourceStrokes()).Concat(RightStrokes);
+}
+
 /// <summary>Delimitador de uma matriz: nenhum, parênteses, colchetes ou barras (determinante).</summary>
 public enum MatrixDelimiter
 {

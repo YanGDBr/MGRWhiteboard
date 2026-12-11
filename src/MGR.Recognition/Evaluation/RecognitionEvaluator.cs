@@ -151,6 +151,9 @@ public static class RecognitionEvaluator
             .Concat(script.Superscript is null ? [] : Leaves(script.Superscript))
             .Concat(script.Subscript is null ? [] : Leaves(script.Subscript)),
         SystemNode system => system.Lines.SelectMany(Leaves),
+        BinomialNode binomial => new[] { new SymbolNode("(", SymbolRole.Other, binomial.LeftStrokes) }
+            .Concat(Leaves(binomial.Top)).Concat(Leaves(binomial.Bottom))
+            .Append(new SymbolNode(")", SymbolRole.Other, binomial.RightStrokes)),
         // Os delimitadores contam como os símbolos que eles são: "[" e "]", "(" e ")" ou duas barras.
         MatrixNode matrix => new[] { new SymbolNode(Opening(matrix.Delimiter), SymbolRole.Other, matrix.LeftStrokes) }
             .Concat(matrix.Rows.SelectMany(r => r.SelectMany(Leaves)))
