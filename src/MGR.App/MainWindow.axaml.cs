@@ -109,7 +109,7 @@ public partial class MainWindow : Window
     {
         _recognition?.Stop();
         _history = new CommandHistory(document);
-        _recognition = new RecognitionCoordinator(_history, new ExpressionRecognizer(_shapes, _settings.RecognitionOptions))
+        _recognition = new RecognitionCoordinator(_history, CreateRecognizer())
         {
             IdleDelay = TimeSpan.FromSeconds(_settings.ConvertAfterSeconds),
             AutoConvert = _settings.AutoConvert,
@@ -320,6 +320,11 @@ public partial class MainWindow : Window
         return (ISymbolClassifier?)NeuralShapeClassifier.CreateDefault()?.WithProfile(used) ?? used.CreateRecognizer(_defaultTemplates);
     }
 
+    /// <summary>Reconhecedor com o que a pessoa ensinou além do desenho: tamanho de maiúscula e agrupamento.</summary>
+    private ExpressionRecognizer CreateRecognizer() => new(_shapes, _settings.UsePersonalProfile
+        ? _settings.RecognitionOptions with { UppercaseThresholds = CaseSizes.Thresholds(_profile.Cases), PersonalPairs = _profile.Pairs }
+        : _settings.RecognitionOptions);
+
     /// <summary>Abre "Minha caligrafia"; opcionalmente já com um símbolo e um desenho para ensinar.</summary>
     internal void OpenHandwritingProfile(string? shapeClass = null, IReadOnlyList<IReadOnlyList<MGR.Core.Geometry.InkPoint>>? strokes = null)
     {
@@ -364,7 +369,6 @@ public partial class MainWindow : Window
         }
         else if (e.Symbol is { } symbol)
         {
-            MGR.Core.Geometry.Bounds area = symbol.Expression.InkBounds;
             IReadOnlyList<IReadOnlyList<MGR.Core.Geometry.InkPoint>> ink =
                 [.. symbol.Strokes.Select(document.FindStroke).OfType<MGR.Core.Ink.Stroke>().Select(s => (IReadOnlyList<MGR.Core.Geometry.InkPoint>)s.Points)];
 
@@ -377,32 +381,32 @@ public partial class MainWindow : Window
                 .Take(5);
             foreach (string reading in readings)
             {
-                items.Add(Item(Format("Menu.ReadAs", reading), () =>
+                items.Add(Item(Format("Menu.ReadAs", reading), () => ChooseReading([symbol], reading)));
+                if (SimilarTo(symbol, reading) is { Count: > 0 } similar)
                 {
-                    Correct(DocumentCommands.ChooseReading(document, symbol.Strokes, reading), area);
-                    LearnFromCorrection(reading, ink);
-                }));
+                    items.Add(Item(Format("Menu.ReadAllAs", reading, similar.Count + 1), () => ChooseReading([symbol, .. similar], reading)));
+                }
             }
 
             if (symbol.Strokes.Count >= 2)
             {
-                items.Add(Item(Text("Menu.SplitStrokes"), () => Correct(DocumentCommands.Regroup(document, symbol.Strokes.Select(id => new[] { id })), area)));
+                items.Add(Item(Text("Menu.SplitStrokes"), () => CorrectGrouping(DocumentCommands.Regroup(document, symbol.Strokes.Select(id => new[] { id })), symbol.Expression, symbol.Strokes)));
             }
 
             if (symbol.NextStrokes is { } next)
             {
-                items.Add(Item(Text("Menu.MergeNext"), () => Correct(DocumentCommands.MergeStrokes(document, [.. symbol.Strokes, .. next]), area)));
+                items.Add(Item(Text("Menu.MergeNext"), () => CorrectGrouping(DocumentCommands.MergeStrokes(document, [.. symbol.Strokes, .. next]), symbol.Expression, [.. symbol.Strokes, .. next])));
             }
 
             // Um traço que foi parar no símbolo errado volta para o vizinho mais próximo dele.
             if (symbol.Strokes.Count >= 2 && symbol.NextStrokes is { Count: > 0 } following)
             {
-                items.Add(Item(Text("Menu.MoveStrokeToNext"), () => Correct(DocumentCommands.MoveStrokeToNeighbor(document, symbol.Strokes, following), area)));
+                items.Add(Item(Text("Menu.MoveStrokeToNext"), () => CorrectGrouping(DocumentCommands.MoveStrokeToNeighbor(document, symbol.Strokes, following), symbol.Expression, [.. symbol.Strokes, .. following])));
             }
 
             if (symbol.Strokes.Count >= 2 && symbol.PreviousStrokes is { Count: > 0 } preceding)
             {
-                items.Add(Item(Text("Menu.MoveStrokeToPrevious"), () => Correct(DocumentCommands.MoveStrokeToNeighbor(document, symbol.Strokes, preceding), area)));
+                items.Add(Item(Text("Menu.MoveStrokeToPrevious"), () => CorrectGrouping(DocumentCommands.MoveStrokeToNeighbor(document, symbol.Strokes, preceding), symbol.Expression, [.. symbol.Strokes, .. preceding])));
             }
 
             items.Add(Item(Text("Menu.FrameExpression"), () => FrameExpression(symbol.Expression)));
@@ -417,40 +421,12 @@ public partial class MainWindow : Window
         return items;
     }
 
-    /// <summary>
-    /// A correção de leitura vira um exemplo pessoal do símbolo escolhido: o reconhecimento aprende na
-    /// hora, e o desenho fica guardado no computador como dado anotado. Só para símbolos que existem em
-    /// "Minha caligrafia" e cuja leitura é a do próprio exemplo (o "×" é desenhado como "x" e não entra).
-    /// </summary>
-    private void LearnFromCorrection(string reading, IReadOnlyList<IReadOnlyList<MGR.Core.Geometry.InkPoint>> ink)
-    {
-        if (!_settings.LearnFromCorrections || !_settings.UsePersonalProfile
-            || ink.Count == 0 || HandwritingWindow.RepertoireEntryFor(reading) is not { } entry
-            || NeuralShapeClassifier.LabelOf(entry) != reading)
-        {
-            return;
-        }
-
-        HandwritingProfile profile = _profile.AddCorrection(entry, ink);
-        try
-        {
-            HandwritingProfileStore.Save(profile, _profilePath);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Sem conseguir gravar, o exemplo vale só nesta sessão; a correção na lousa já foi feita.
-        }
-
-        UseProfile(profile);
-        _profileWindow?.UseProfile(profile);
-    }
-
     /// <summary>Passa a reconhecer com este perfil (exemplos ensinados ou vindos de correções).</summary>
     private void UseProfile(HandwritingProfile profile)
     {
         _profile = profile;
         _shapes = CreateClassifier(profile);
-        _recognition.UseRecognizer(new ExpressionRecognizer(_shapes, _settings.RecognitionOptions));
+        _recognition.UseRecognizer(CreateRecognizer());
     }
 
     private readonly Avalonia.Threading.DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(4.5) };
@@ -559,13 +535,6 @@ public partial class MainWindow : Window
 
     /// <summary>Perfil em uso (exposto para os testes de interface).</summary>
     internal HandwritingProfile Profile => _profile;
-
-    private void Correct(DocumentCommand command, MGR.Core.Geometry.Bounds area)
-    {
-        _history.Execute(command);
-        Board.PruneLayouts();
-        _recognition.Reanalyze(area);
-    }
 
     private static MenuItem Item(string header, Action action)
     {

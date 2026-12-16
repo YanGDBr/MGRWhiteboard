@@ -19,6 +19,7 @@ import torch.nn.functional as F
 from torch.utils.data import DataLoader
 
 import preprocess as P
+import uji
 from dataset import SymbolDataset
 from labels import JUNK, app_label
 from model import SymbolNet
@@ -172,6 +173,8 @@ def main():
     parser.add_argument("--width", type=float, default=1.0, help="multiplica os canais do modelo (1 = v2)")
     parser.add_argument("--resume", action="store_true", help="continua do último checkpoint.pt da pasta de saída")
     parser.add_argument("--mouse", action="store_true", help="v4: defeitos de mouse no aumento de dados (R15)")
+    parser.add_argument("--uji", type=int, default=0, help="v5: soma letras e algarismos de tantas pessoas da UJI (trn)")
+    parser.add_argument("--latin", type=float, default=1.0, help="v5: peso extra das classes que a UJI tem")
     parser.add_argument("--hard", type=float, default=1.0, help="v4: peso extra dos pares difíceis na amostragem (R16)")
     parser.add_argument("--out", default=f"runs/{time.strftime('%Y%m%d-%H%M%S')}")
     args = parser.parse_args()
@@ -181,7 +184,8 @@ def main():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     train_users, val_users = split_users()
-    train_ds = SymbolDataset("train", users=train_users, train=True, mouse=args.mouse)
+    train_ds = SymbolDataset("train", users=train_users, train=True, mouse=args.mouse, extra=uji.training_samples(args.uji) if args.uji else (),
+                             procedural=100 if args.uji else 600)
     classes = train_ds.classes
     val_ds = SymbolDataset("train", classes=classes, users=val_users, train=False, seed=1, procedural=60)
     test_ds = SymbolDataset("test", classes=classes, train=False, seed=2, procedural=100)
@@ -194,6 +198,9 @@ def main():
     for name in hard:
         if name in train_ds.index:
             per_class[train_ds.index[name]] *= args.hard
+    for name in set(uji.CLASSES.values()) if args.uji else ():
+        if name in train_ds.index:
+            per_class[train_ds.index[name]] *= args.latin
     weights = per_class[train_ds.labels_array]
     weights = np.concatenate([weights, np.full(train_ds.junk, weights.mean())])
     sampler = torch.utils.data.WeightedRandomSampler(torch.from_numpy(weights), num_samples=len(train_ds), replacement=True)

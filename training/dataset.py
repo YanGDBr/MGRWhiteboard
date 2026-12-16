@@ -184,13 +184,14 @@ def _equals(rng: random.Random, dash_a, dash_b):
 
 
 class SymbolDataset(Dataset):
-    def __init__(self, split: str, classes=None, users=None, train=False, junk_ratio=0.08, seed=0, procedural=600, mouse=False):
+    def __init__(self, split: str, classes=None, users=None, train=False, junk_ratio=0.08, seed=0, procedural=600, mouse=False, extra=()):
         self.split, self.train, self.seed, self.mouse = split, train, seed, mouse
         with open(DATA, "rb") as f:
             raw = pickle.load(f)[split]
         if users is not None:
             raw = [s for s in raw if s[1] in users]
-        samples = [(latex, strokes) for latex, _, strokes in raw]
+        # extra: amostras de outra base já com a classe do HWRT (UJI, uji.py).
+        samples = [(latex, strokes) for latex, _, strokes in raw] + list(extra)
         by_label = {}
         for latex, strokes in samples:
             by_label.setdefault(latex, []).append(strokes)

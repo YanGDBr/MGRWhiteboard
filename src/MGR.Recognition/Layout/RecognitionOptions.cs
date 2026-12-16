@@ -10,6 +10,12 @@ public sealed record RecognitionOptions
 {
     public static RecognitionOptions Default { get; } = new();
 
+    /// <summary>Altura de maiúscula aprendida das correções da pessoa, por letra (<see cref="Profile.CaseSizes"/>).</summary>
+    public ImmutableDictionary<char, double> UppercaseThresholds { get; init; } = ImmutableDictionary<char, double>.Empty;
+
+    /// <summary>Correções de agrupamento da pessoa (P9): pares de traços parecidos seguem o que ela corrigiu.</summary>
+    public ImmutableArray<Profile.PairExample> PersonalPairs { get; init; } = [];
+
     /// <summary>Máximo de traços num único símbolo.</summary>
     public int MaxStrokesPerSymbol { get; init; } = 4;
 

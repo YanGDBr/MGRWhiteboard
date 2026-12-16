@@ -26,6 +26,14 @@ public sealed record PersonalizationOptions
     public double? Scale { get; init; }
 
     /// <summary>
+    /// Perfil incompleto (P22): quando a melhor leitura do modelo é um símbolo que a pessoa não ensinou, os exemplos
+    /// dos outros precisam ser mais parecidos para vencer. Sem isso, quem ensina só os algarismos puxa as letras para
+    /// eles. Zero desliga (o padrão): com o modelo v2, 0,05 subia o total de 85,1% para 85,4% nas 40 pessoas "trn" da
+    /// UJI com metade dos símbolos ensinados, mas tirava certeza de leituras certas.
+    /// </summary>
+    public double UntaughtPenalty { get; init; }
+
+    /// <summary>
     /// Peso, entre 0 e 1, que o modelo dá às letras de <see cref="NeuralShapeClassifier.RareSymbols"/>: elas
     /// aparecem bem menos nas anotações que algarismos e letras latinas, então precisam de mais evidência
     /// para vencer. O exemplo pessoal não leva esse peso: quem ensina a letra a usa. Escolhido em 10/12/2026
@@ -242,7 +250,9 @@ public sealed class NeuralShapeClassifier : ISymbolClassifier
             }
         }
 
-        Dictionary<string, double> fromProfile = Personal(result.Embedding, temperature);
+        string? modelTop = fromModel.Where(kv => kv.Key != ShapeCandidate.Junk).OrderByDescending(kv => kv.Value).Select(kv => kv.Key).FirstOrDefault();
+        bool untaught = modelTop is not null && !_prototypes.Any(p => Canonical(p.Label) == modelTop);
+        Dictionary<string, double> fromProfile = Personal(result.Embedding, temperature, _options.Bonus - (untaught ? _options.UntaughtPenalty : 0));
         List<(string Label, double Value, bool Personal)> combined =
         [
             .. fromModel.Keys.Union(fromProfile.Keys).Select(label =>
@@ -273,7 +283,7 @@ public sealed class NeuralShapeClassifier : ISymbolClassifier
     /// Para cada símbolo do perfil, o termo do exemplo mais parecido: escala × (cosseno + bônus) / temperatura.
     /// Vale só o mais parecido (máximo, não soma): muitos exemplos de um símbolo não o tornam mais provável.
     /// </summary>
-    private Dictionary<string, double> Personal(IReadOnlyList<float> embedding, double temperature)
+    private Dictionary<string, double> Personal(IReadOnlyList<float> embedding, double temperature, double bonus)
     {
         var terms = new Dictionary<string, double>(StringComparer.Ordinal);
         if (_prototypes.IsEmpty)
@@ -285,7 +295,7 @@ public sealed class NeuralShapeClassifier : ISymbolClassifier
         double scale = _options.Scale ?? _model.EmbeddingScale ?? DefaultScale;
         foreach (Prototype prototype in _prototypes)
         {
-            double term = scale * (Dot(query, prototype.Embedding) + _options.Bonus) / temperature;
+            double term = scale * (Dot(query, prototype.Embedding) + bonus) / temperature;
             terms[prototype.Label] = Math.Max(terms.GetValueOrDefault(prototype.Label, double.NegativeInfinity), term);
         }
 

@@ -328,8 +328,11 @@ public sealed class FormulaContext
             .ToList();
         var used = alternatives.Select(a => a.Candidate.ShapeClass).ToHashSet(StringComparer.Ordinal);
         readings.AddRange(hypothesis.Candidates.Where(c => !used.Contains(c.ShapeClass)));
-        return new SymbolHypothesis(hypothesis.Strokes, [.. readings], hypothesis.ForcedLabel);
+        return new SymbolHypothesis(hypothesis.Strokes, [.. readings], hypothesis.ForcedLabel) { UppercaseThreshold = Threshold(options, readings) };
     }
+
+    private static double? Threshold(RecognitionOptions options, List<ShapeCandidate> readings) =>
+        readings.FirstOrDefault(c => !c.IsJunk).ShapeClass is [var c] && options.UppercaseThresholds.TryGetValue(char.ToLowerInvariant(c), out double t) ? t : null;
 
     private static string Key(IEnumerable<StrokeId> strokes) =>
         string.Join(',', strokes.Select(s => s.Value.ToString("N")).Order(StringComparer.Ordinal));

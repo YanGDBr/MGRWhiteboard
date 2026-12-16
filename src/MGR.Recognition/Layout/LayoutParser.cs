@@ -389,10 +389,10 @@ public static partial class LayoutParser
     }
 
     /// <summary>
-    /// Letras que só diferem da maiúscula pelo tamanho (c, k, p, s, u, v, w, z) chegam do modelo como
-    /// minúsculas. A maiúscula é escolhida comparando a altura com a dos vizinhos da mesma linha: altura
-    /// de algarismo ou maiúscula, ou bem maior que outras minúsculas, ou bem maior que o próprio índice
-    /// ("Vm", "V0"). Sem referência, fica a minúscula.
+    /// Letras que só diferem da maiúscula pelo tamanho (c, k, p, s, u, v, w, z) chegam do modelo como minúsculas (ou
+    /// como a pessoa as ensinou). A caixa sai da linha: o "p" e o "y" minúsculos descem abaixo da linha de base, e a
+    /// maiúscula não (nas 40 pessoas "trn" da UJI, 99% do "p" e 91% do "y"); nas outras, vale a altura em relação aos
+    /// algarismos e maiúsculas, às minúsculas, ou ao próprio índice ("Vm", "V0"). Sem referência, fica a leitura.
     /// </summary>
     private static void ChooseCaseBySize(List<RowItem> items)
     {
@@ -400,40 +400,67 @@ public static partial class LayoutParser
         {
             Unit unit = item.Unit;
             if (unit.ForcedLabel is not null || unit.Node is not null || unit.Shape is not { Length: 1 } shape
-                || !CaseBySizeLetters.Contains(shape[0]) || unit.Candidates.IsEmpty || !unit.Candidates[0].HasProbability)
+                || char.ToLowerInvariant(shape[0]) is var letter && letter != 'y' && !CaseBySizeLetters.Contains(letter)
+                || unit.Candidates.IsEmpty || !unit.Candidates[0].HasProbability)
             {
                 continue;
             }
 
-            double height = unit.Bounds.Height;
-            double[] tall = [.. items.Where(o => o != item && IsTallReference(o.Unit)).Select(o => o.Unit.Bounds.Height)];
-            double[] small = [.. items.Where(o => o != item && IsSmallReference(o.Unit)).Select(o => o.Unit.Bounds.Height)];
-            // Só o índice serve de referência: o expoente é pequeno em qualquer caixa (v² não vira V²).
-            double[] scripts = [.. item.Subscripts.Select(s => s.Bounds.Height)];
-            bool upper = tall.Length > 0 ? height >= UppercaseOfTall * Median(tall)
-                : small.Length > 0 ? height >= UppercaseOfSmall * Median(small)
-                : scripts.Length > 0 && height >= UppercaseOfScript * scripts.Max();
-            if (upper)
+            Bounds[] tall = [.. items.Where(o => o != item && IsTallReference(o.Unit)).Select(o => o.Unit.Bounds)];
+            Bounds[] small = [.. items.Where(o => o != item && IsSmallReference(o.Unit)).Select(o => o.Unit.Bounds)];
+            bool? upper = letter is 'p' or 'y' ? AboveBaseline(unit.Bounds, tall, small) : null;
+            if (letter == 'y')
             {
-                item.Value = shape.ToUpperInvariant();
+                // O modelo já separa o y do Y pelo desenho: a linha de base só corrige o "Y" que desce abaixo dela.
+                item.Value = upper is false ? "y" : item.Value;
+                continue;
+            }
+
+            // Só o índice serve de referência: o expoente é pequeno em qualquer caixa (v² não vira V²).
+            double height = unit.Bounds.Height;
+            double[] scripts = [.. item.Subscripts.Select(s => s.Bounds.Height)];
+            upper ??= tall.Length > 0 ? height >= (unit.UppercaseThreshold ?? Profile.CaseSizes.General) * Median([.. tall.Select(b => b.Height)])
+                : small.Length > 0 ? height >= UppercaseOfSmall * Median([.. small.Select(b => b.Height)])
+                : scripts.Length > 0 && char.IsAsciiLetterLower(shape[0]) ? height >= UppercaseOfScript * scripts.Max()
+                : null;
+            if (upper is { } isUpper)
+            {
+                item.Value = (isUpper ? char.ToUpperInvariant(letter) : letter).ToString();
             }
         }
+    }
+
+    /// <summary>A letra termina na linha de base das vizinhas (maiúscula) ou desce abaixo dela; nulo sem referência.</summary>
+    private static bool? AboveBaseline(Bounds letter, Bounds[] tall, Bounds[] small)
+    {
+        Bounds[] line = tall.Length > 0 ? tall : small;
+        if (line.Length == 0)
+        {
+            return null;
+        }
+
+        double digit = Median([.. line.Select(b => b.Height)]) * (tall.Length > 0 ? 1 : UppercaseOfSmall);
+        return letter.Bottom - Median([.. line.Select(b => b.Bottom)]) < DescentOfLowercase * digit;
     }
 
     // Letras que só diferem da maiúscula pelo tamanho (o "x" fica sempre minúsculo: é a variável).
     private static readonly HashSet<char> CaseBySizeLetters = ['c', 'k', 'p', 's', 'u', 'v', 'w', 'z'];
 
-    // Algarismos, maiúsculas e minúsculas com haste: altura de maiúscula. O Δ fica de fora (é escrito pequeno).
+    // Algarismos, maiúsculas e minúsculas com haste: altura de maiúscula. O Δ fica de fora (é escrito pequeno), e o
+    // "f" também: muita gente o faz descendo abaixo da linha.
     private static bool IsTallReference(Unit unit) => unit.Node is null && (unit.ForcedLabel ?? unit.Shape) is { Length: 1 } s
-        && (char.IsAsciiDigit(s[0]) || char.IsAsciiLetterUpper(s[0]) || "bdfhlt".Contains(s[0]));
+        && (char.IsAsciiDigit(s[0]) || char.IsAsciiLetterUpper(s[0]) || "bdhlt".Contains(s[0]))
+        && (unit.ForcedLabel is not null || !CaseBySizeLetters.Contains(char.ToLowerInvariant(s[0])) && s[0] != 'Y');
 
     // Minúsculas sem haste nem perna: altura de x.
     private static bool IsSmallReference(Unit unit) => unit.Node is null && (unit.ForcedLabel ?? unit.Shape) is { Length: 1 } s
         && "acemnorsuvwxz".Contains(s[0]);
 
-    private const double UppercaseOfTall = 0.88;
     private const double UppercaseOfSmall = 1.45;
     private const double UppercaseOfScript = 2.0;
+
+    /// <summary>Quanto o "p" e o "y" minúsculos descem abaixo da linha, em alturas de algarismo (UJI, "trn").</summary>
+    private const double DescentOfLowercase = 0.25;
 
     private static double Median(double[] values)
     {
@@ -1417,13 +1444,15 @@ public static partial class LayoutParser
         /// <summary>A mesma unidade com outra leitura (o círculo de uma fórmula química vira "O").</summary>
         public Unit WithShape(string shape) => new(Bounds, shape, ForcedLabel, Strokes, Node, Candidates);
 
+        public double? UppercaseThreshold { get; init; }
+
         public static Unit FromSymbol(SymbolHypothesis symbol)
         {
             string? shape = ShapeOf(symbol.BestShape);
             double? hook = (symbol.ForcedLabel ?? shape) == Radical
                 ? symbol.Strokes.SelectMany(s => s.Points).MaxBy(p => p.Y).X
                 : null;
-            return new(symbol.Bounds, shape, symbol.ForcedLabel, symbol.StrokeIds, null, symbol.Candidates, hook);
+            return new(symbol.Bounds, shape, symbol.ForcedLabel, symbol.StrokeIds, null, symbol.Candidates, hook) { UppercaseThreshold = symbol.UppercaseThreshold };
         }
 
         /// <summary>

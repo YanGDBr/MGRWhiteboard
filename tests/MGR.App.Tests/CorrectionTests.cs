@@ -74,6 +74,68 @@ public sealed class CorrectionTests
         });
 
     [Fact]
+    public Task CorrectingTheCaseTeachesTheSizeAndNotTheDrawing() =>
+        BoardDriver.RunAsync(async board =>
+        {
+            board.Write(ShapeClasses.Digit(2), 0, 0, 30);
+            board.Write(ShapeClasses.Digit(3), 40, 0, 30);
+            board.Key(Key.Enter);
+            await board.SettleAsync();
+            MGR.Core.Expressions.ConvertedExpression expression = Assert.Single(board.Window.History.Document.Expressions);
+            MGR.Core.Ink.StrokeId[] three = [.. MGR.Recognition.Evaluation.RecognitionEvaluator.Leaves(expression.Root).Last().Strokes];
+
+            // Como se o segundo símbolo tivesse saído "v" e a pessoa escolhesse "V".
+            board.Window.ChooseReading([new MGR.App.Board.BoardCanvas.SymbolTarget(expression, "v", three, null, 0)], "V");
+            await board.SettleAsync();
+
+            Assert.Empty(board.Window.Profile.Samples);
+            MGR.Recognition.Profile.CaseExample learned = Assert.Single(board.Window.Profile.Cases);
+            Assert.True(learned is { Letter: 'v', Upper: true, Ratio: > 0.5 and < 1.5 });
+            Assert.Equal(["2V"], board.Expressions());
+        });
+
+    [Fact]
+    public Task SimilarSymbolsCanBeCorrectedTogether() =>
+        BoardDriver.RunAsync(async board =>
+        {
+            board.Write(ShapeClasses.Digit(2), 0, 0, 30);
+            board.Write(ShapeClasses.Digit(2), 40, 0, 30);
+            board.Key(Key.Enter);
+            await board.SettleAsync();
+            MGR.Core.Expressions.ConvertedExpression expression = Assert.Single(board.Window.History.Document.Expressions);
+            MGR.App.Board.BoardCanvas.SymbolTarget[] twos = [.. MGR.Recognition.Evaluation.RecognitionEvaluator.Leaves(expression.Root)
+                .Select(l => new MGR.App.Board.BoardCanvas.SymbolTarget(expression, l.Value, l.Strokes, null, 0))];
+
+            board.Window.ChooseReading(twos, "z");
+            await board.SettleAsync();
+            Assert.Equal(["zz"], board.Expressions());
+            Assert.Equal(2, board.Window.Profile.Samples.Length);
+
+            // Um desfazer só volta as duas leituras.
+            board.Window.History.Undo();
+            while (board.Window.History.Document.Decisions.Count > 0)
+            {
+                board.Window.History.Undo();
+            }
+
+            Assert.Equal(2, board.Window.History.Document.Strokes.Count);
+        });
+
+    [Fact]
+    public Task SeparatingStrokesTeachesTheGrouping() =>
+        BoardDriver.RunAsync(async board =>
+        {
+            board.Write(ShapeClasses.Plus, 0, 0, 30);
+            board.Key(Key.Enter);
+            await board.SettleAsync();
+
+            BoardDriver.Choose(board.RightClickMenu(board.Window.Board.GlyphCenters().Single().Center), "Separar traços deste símbolo");
+            await board.SettleAsync();
+
+            Assert.False(Assert.Single(board.Window.Profile.Pairs).Same);
+        });
+
+    [Fact]
     public Task RestoreInkKeepsTheManuscriptEvenAfterConvertNow() =>
         BoardDriver.RunAsync(async board =>
         {

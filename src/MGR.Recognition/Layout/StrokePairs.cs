@@ -69,6 +69,39 @@ public static partial class StrokePairs
         static bool Outside(Bounds other, Bounds flat) => other.CenterY < flat.Top || other.CenterY > flat.Bottom;
     }
 
+    /// <summary>Os traços se encostam (a mesma folga do agrupamento).</summary>
+    public static bool Touching(double[] features)
+    {
+        ArgumentNullException.ThrowIfNull(features);
+        return features[0] <= RecognitionOptions.Default.GroupingTolerance;
+    }
+
+    /// <summary>
+    /// Quanto as correções de agrupamento da pessoa pesam neste par (em ln(p/(1 − p))): soma dos exemplos parecidos,
+    /// positiva para "mesmo símbolo". Só pares de medidas quase iguais contam; os outros ficam com o modelo geral.
+    /// </summary>
+    internal static double PersonalEvidence(double[] features, IReadOnlyList<Profile.PairExample> examples)
+    {
+        double evidence = 0;
+        foreach (Profile.PairExample example in examples.Where(e => e.Features.Length == features.Length))
+        {
+            double distance = 0;
+            for (int i = 0; i < features.Length; i++)
+            {
+                double d = (features[i] - example.Features[i]) / Scale[i];
+                distance += d * d;
+            }
+
+            distance /= features.Length;
+            evidence += (example.Same ? 1 : -1) * PersonalWeight * Math.Exp(-distance / (2 * PersonalReach * PersonalReach));
+        }
+
+        return evidence;
+    }
+
+    private const double PersonalWeight = 3;
+    private const double PersonalReach = 0.35;
+
     /// <summary>Chance (0 a 1) de os dois traços serem do mesmo símbolo.</summary>
     public static double SameSymbol(double[] features)
     {

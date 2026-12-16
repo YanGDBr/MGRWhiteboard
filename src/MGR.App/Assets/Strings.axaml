@@ -744,6 +744,7 @@
 
   <!-- Correção por símbolo (clique direito) -->
   <sys:String x:Key="Menu.ReadAs">Ler como {0}</sys:String>
+  <sys:String x:Key="Menu.ReadAllAs">Ler como {0} nos {1} parecidos da lousa</sys:String>
   <sys:String x:Key="Menu.RestoreInk">Restaurar manuscrito</sys:String>
   <sys:String x:Key="Menu.SplitStrokes">Separar traços deste símbolo</sys:String>
   <sys:String x:Key="Menu.MergeNext">Unir com o próximo símbolo</sys:String>

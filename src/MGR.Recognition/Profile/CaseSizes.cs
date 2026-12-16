@@ -1,0 +1,130 @@
+using System.Collections.Immutable;
+
+using MGR.Core.Documents;
+using MGR.Core.Expressions;
+using MGR.Core.Geometry;
+using MGR.Core.Ink;
+
+namespace MGR.Recognition.Profile;
+
+/// <summary>Altura de uma letra corrigida em relação aos algarismos e maiúsculas da mesma linha.</summary>
+public sealed record CaseExample(char Letter, bool Upper, double Ratio, DateTimeOffset CreatedAt);
+
+/// <summary>
+/// Tamanho que separa a maiúscula da minúscula na letra da pessoa (P10). "c" e "C" têm o mesmo desenho: corrigir
+/// "v" para "V" ensina a altura, não o formato. Guardar o desenho como "V" faria todo "v" seguinte virar "V".
+/// </summary>
+public static class CaseSizes
+{
+    /// <summary>
+    /// Limiar geral, em relação à altura dos algarismos e maiúsculas da linha. Nas 40 pessoas "trn" da UJI, qualquer
+    /// valor entre 0,78 e 0,88 acerta perto de 74%; um exemplo pessoal de cada caixa leva a cerca de 78%.
+    /// </summary>
+    public const double General = 0.86;
+
+    private const string Letters = "ckpsuvwz";
+
+    /// <summary>As duas leituras são a mesma letra de mesmo desenho em caixas diferentes ("v" e "V").</summary>
+    public static bool IsCaseOnly(string from, string to) =>
+        from is { Length: 1 } && to is { Length: 1 } && from != to
+        && char.ToLowerInvariant(from[0]) == char.ToLowerInvariant(to[0]) && Letters.Contains(char.ToLowerInvariant(to[0]));
+
+    /// <summary>Limiar de cada letra que a pessoa já corrigiu; as outras ficam com o geral.</summary>
+    public static ImmutableDictionary<char, double> Thresholds(IEnumerable<CaseExample> examples)
+    {
+        ArgumentNullException.ThrowIfNull(examples);
+        var result = ImmutableDictionary.CreateBuilder<char, double>();
+        foreach (IGrouping<char, CaseExample> letter in examples.GroupBy(e => e.Letter))
+        {
+            double? upper = Median(letter.Where(e => e.Upper)), lower = Median(letter.Where(e => !e.Upper));
+            result[letter.Key] = (upper, lower) switch
+            {
+                // Os dois lados: meio do caminho entre eles, meio a meio com o geral, sem passar dos próprios exemplos.
+                ({ } u, { } l) when u > l => Math.Clamp(Math.Sqrt(Math.Sqrt(u * l) * General), l + (0.1 * (u - l)), u - (0.1 * (u - l))),
+                // Um lado só: o limiar anda o bastante para a correção valer da próxima vez.
+                ({ } u, null) => Math.Min(General, 0.95 * u),
+                (null, { } l) => Math.Max(General, 1.05 * l),
+                _ => General,
+            };
+        }
+
+        return result.ToImmutable();
+    }
+
+    /// <summary>
+    /// Altura do símbolo dividida pela mediana dos algarismos e maiúsculas da sua linha (sem expoentes nem índices),
+    /// ou nulo se a linha não tem referência.
+    /// </summary>
+    public static double? Measure(BoardDocument document, MathNode root, IReadOnlyCollection<StrokeId> strokes)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(root);
+        ArgumentNullException.ThrowIfNull(strokes);
+        double Height(IEnumerable<StrokeId> ids) =>
+            ids.Select(document.FindStroke).OfType<Stroke>().Aggregate(Bounds.Empty, (b, s) => b.Union(s.Bounds)).Height;
+
+        foreach (SymbolNode[] row in Rows(root))
+        {
+            if (!row.Any(s => s.Strokes.Length == strokes.Count && s.Strokes.All(strokes.Contains)))
+            {
+                continue;
+            }
+
+            double[] tall =
+            [
+                .. row.Where(s => !s.Strokes.Any(strokes.Contains) && s.Strokes.Length > 0 && s.Value is [var c]
+                        && (char.IsAsciiDigit(c) || char.IsAsciiLetterUpper(c) || "bdhlt".Contains(c)))
+                    .Select(s => Height(s.Strokes)).Where(h => h > 0).Order(),
+            ];
+            return tall.Length == 0 ? null : Height(strokes) / tall[tall.Length / 2];
+        }
+
+        return null;
+    }
+
+    /// <summary>Símbolos de cada linha da árvore, sem os que estão em expoentes e índices (que formam a sua própria).</summary>
+    private static IEnumerable<SymbolNode[]> Rows(MathNode node)
+    {
+        var line = new List<SymbolNode>();
+        var inner = new List<MathNode>();
+        foreach (MathNode child in node is RowNode row ? row.Children : [node])
+        {
+            switch (child)
+            {
+                case SymbolNode symbol:
+                    line.Add(symbol);
+                    break;
+                case ScriptNode script:
+                    if (script.Base is SymbolNode carrier)
+                    {
+                        line.Add(carrier);
+                    }
+                    else
+                    {
+                        inner.Add(script.Base);
+                    }
+
+                    inner.AddRange(new[] { script.Superscript, script.Subscript }.OfType<MathNode>());
+                    break;
+                case FractionNode fraction:
+                    inner.AddRange([fraction.Numerator, fraction.Denominator]);
+                    break;
+                case RootNode radical:
+                    inner.Add(radical.Radicand);
+                    break;
+            }
+        }
+
+        yield return [.. line];
+        foreach (SymbolNode[] other in inner.SelectMany(Rows))
+        {
+            yield return other;
+        }
+    }
+
+    private static double? Median(IEnumerable<CaseExample> examples)
+    {
+        double[] values = [.. examples.Select(e => e.Ratio).Order()];
+        return values.Length == 0 ? null : values[values.Length / 2];
+    }
+}

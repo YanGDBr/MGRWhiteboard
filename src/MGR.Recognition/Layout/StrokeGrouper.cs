@@ -155,22 +155,23 @@ public sealed class StrokeGrouper
         ClassifyMany(pairs.Select(p => ImmutableArray.Create(strokes[p.A], strokes[p.B])));
         foreach ((int a, int b) in pairs)
         {
+            double[] features = StrokePairs.Features(strokes[a], strokes[b], prepared.Order[b] - prepared.Order[a], prepared.Typical);
+            double personal = _options.PersonalPairs.IsDefaultOrEmpty ? 0 : StrokePairs.PersonalEvidence(features, _options.PersonalPairs);
             ImmutableArray<ShapeCandidate> union = Classify([strokes[a], strokes[b]]);
-            if (union is not [{ HasProbability: true }, ..] || union[0].IsJunk)
+            if (union is not [{ HasProbability: true }, ..] || (union[0].IsJunk && personal <= 0))
             {
                 continue;
             }
 
-            double p = Math.Clamp(
-                StrokePairs.SameSymbol(StrokePairs.Features(strokes[a], strokes[b], prepared.Order[b] - prepared.Order[a], prepared.Typical)),
-                1e-4, 1 - 1e-4);
+            double p = Math.Clamp(StrokePairs.SameSymbol(features), 1e-4, 1 - 1e-4);
             double cost = Math.Clamp(_options.PairModelWeight * Math.Log(p / (1 - p)), -_options.PairModelLimit, _options.PairModelLimit);
             if (CrossThroughMiddle(strokes[a], strokes[b]))
             {
                 cost = Math.Max(cost, _options.NeuralCrossingBonus);
             }
 
-            costs[a, b] = costs[b, a] = cost;
+            // A correção da própria pessoa passa do limite do modelo geral.
+            costs[a, b] = costs[b, a] = cost + personal;
         }
 
         return costs;

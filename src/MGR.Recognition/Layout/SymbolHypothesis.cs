@@ -31,6 +31,9 @@ public sealed class SymbolHypothesis
 
     public Bounds Bounds { get; }
 
+    /// <summary>Limiar de maiúscula da pessoa para esta letra (<see cref="Profile.CaseSizes"/>); nulo usa o geral.</summary>
+    public double? UppercaseThreshold { get; init; }
+
     /// <summary>Melhor leitura que não seja lixo (o lixo só pesa na confiança, nunca vira símbolo).</summary>
     public string? BestShape => Candidates.FirstOrDefault(c => !c.IsJunk).ShapeClass;
 

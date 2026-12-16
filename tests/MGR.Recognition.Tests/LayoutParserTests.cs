@@ -121,6 +121,15 @@ public sealed class LayoutParserTests
             Neural("s", 28, 2, 50, 40)));
 
     [Fact]
+    public void LettersThatDescendBelowTheLineAreLowercase()
+    {
+        // "2p" e "2P" com a mesma altura: só o "p" desce abaixo da linha.
+        Assert.Equal("2p", Parse(Neural("2", 0, 0, 24, 40), Neural("p", 28, 16, 48, 56)));
+        Assert.Equal("2P", Parse(Neural("2", 0, 0, 24, 40), Neural("p", 28, 0, 48, 40)));
+        Assert.Equal("4y", Parse(Neural("4", 0, 0, 24, 40), Neural("Y", 28, 14, 48, 56)));
+    }
+
+    [Fact]
     public void SmallLetterSlightlyLowerAfterADigitIsStillACoefficient() =>
         Assert.Equal("2x", Parse(
             Neural("2", 0, 0, 24, 40),

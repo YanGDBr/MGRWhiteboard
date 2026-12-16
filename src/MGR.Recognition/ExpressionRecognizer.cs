@@ -63,7 +63,7 @@ public sealed class ExpressionRecognizer
     public RegionRecognition Recognize(RegionSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        IReadOnlyList<SymbolHypothesis> symbols = _grouper.Group(snapshot.Strokes, snapshot.Decisions);
+        IReadOnlyList<SymbolHypothesis> symbols = [.. _grouper.Group(snapshot.Strokes, snapshot.Decisions).Select(WithPersonalCase)];
         double size = TypicalSize(symbols);
         ImmutableArray<RecognizedExpression> expressions =
         [
@@ -90,6 +90,12 @@ public sealed class ExpressionRecognizer
 
         return new RegionRecognition(snapshot, expressions);
     }
+
+    /// <summary>Leva à análise da linha o limiar de maiúscula que a pessoa ensinou para esta letra.</summary>
+    private SymbolHypothesis WithPersonalCase(SymbolHypothesis symbol) =>
+        symbol.BestShape is [var c] && Options.UppercaseThresholds.TryGetValue(char.ToLowerInvariant(c), out double threshold)
+            ? new SymbolHypothesis(symbol.Strokes, symbol.Candidates, symbol.ForcedLabel) { UppercaseThreshold = threshold }
+            : symbol;
 
     private static double TypicalSize(IReadOnlyList<SymbolHypothesis> symbols)
     {

@@ -31,6 +31,9 @@ public sealed record PersonalSample(
         new(ShapeClass, [.. Strokes.Select(s => (IReadOnlyList<InkPoint>)s)], TemplateSource.Personal);
 }
 
+/// <summary>Par de traços que a pessoa juntou ou separou na lousa, pelas medidas de <see cref="Layout.StrokePairs"/>.</summary>
+public sealed record PairExample(ImmutableArray<double> Features, bool Same);
+
 /// <summary>
 /// Perfil de caligrafia: os exemplos pessoais da pessoa. Fica no computador, separado das lousas.
 /// É imutável; cada alteração devolve um novo perfil.
@@ -38,6 +41,33 @@ public sealed record PersonalSample(
 public sealed record HandwritingProfile(ImmutableArray<PersonalSample> Samples)
 {
     public static HandwritingProfile Empty { get; } = new([]);
+
+    /// <summary>Tamanhos aprendidos das correções entre maiúscula e minúscula de mesmo desenho.</summary>
+    public ImmutableArray<CaseExample> Cases { get; init; } = [];
+
+    /// <summary>Correções de agrupamento feitas na lousa.</summary>
+    public ImmutableArray<PairExample> Pairs { get; init; } = [];
+
+    /// <summary>Quantas correções de agrupamento ficam guardadas (as mais antigas saem).</summary>
+    public const int MaxPairs = 100;
+
+    public HandwritingProfile AddPair(double[] features, bool same) =>
+        this with { Pairs = [.. Pairs.TakeLast(MaxPairs - 1), new PairExample([.. features], same)] };
+
+    /// <summary>Quantos tamanhos de cada letra e caixa ficam guardados (os mais antigos saem).</summary>
+    public const int MaxCasesPerLetter = 10;
+
+    /// <summary>Guarda a altura de uma letra cuja caixa a pessoa corrigiu.</summary>
+    public HandwritingProfile AddCase(char letter, bool upper, double ratio)
+    {
+        char lower = char.ToLowerInvariant(letter);
+        bool Same(CaseExample e) => e.Letter == lower && e.Upper == upper;
+        return this with
+        {
+            Cases = [.. Cases.Where(e => !Same(e)), .. Cases.Where(Same).OrderBy(e => e.CreatedAt).TakeLast(MaxCasesPerLetter - 1),
+                new CaseExample(lower, upper, ratio, DateTimeOffset.Now)],
+        };
+    }
 
     public int CountFor(string shapeClass) => Samples.Count(s => s.ShapeClass == shapeClass);
 
