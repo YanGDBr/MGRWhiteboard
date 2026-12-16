@@ -1066,15 +1066,54 @@ public static partial class LayoutParser
                 continue;
             }
 
+            // A barra precisa cobrir a maior parte do que está sobre ela (antes de somar o que passa da ponta).
             double contentWidth = Math.Max(Span(above).Width, Span(below).Width);
             if (b.Width < 0.6 * contentWidth)
             {
                 continue;
             }
 
+            // Numerador ou denominador mais largo que a barra (R30): a letra, o algarismo ou a grega que continua a linha
+            // de cima (ou de baixo) logo depois da ponta direita, inteira do mesmo lado da barra e na mesma altura,
+            // também é dele ("ω = 2π/T" com o π passando da ponta). Traços de operador ficam de fora: o "=" ainda está
+            // em dois traços nesta etapa, e o de cima não é numerador.
+            Overflow(above, isAbove: true);
+            Overflow(below, isAbove: false);
+
             var node = new FractionNode(ParseRow(above), ParseRow(below), bar.Strokes);
             remaining.RemoveAll(u => u == bar || above.Contains(u) || below.Contains(u));
             remaining.Add(Unit.FromNode(node, Span([.. above, .. below, bar])));
+
+            void Overflow(List<Unit> side, bool isAbove)
+            {
+                bool grew = true;
+                while (grew)
+                {
+                    grew = false;
+                    Bounds span = Span(side);
+                    foreach (Unit u in remaining)
+                    {
+                        if (u == bar || above.Contains(u) || below.Contains(u))
+                        {
+                            continue;
+                        }
+
+                        Bounds ub = u.Bounds;
+                        bool sameSide = isAbove ? ub.Bottom <= b.Bottom && ub.Bottom >= b.Top - typicalHeight
+                            : ub.Top >= b.Top && ub.Top <= b.Bottom + typicalHeight;
+                        double overlap = Math.Min(ub.Bottom, span.Bottom) - Math.Max(ub.Top, span.Top);
+                        double gap = ub.Left - span.Right;
+                        bool beyondEnd = ub.CenterX > b.Right + tolerance;
+                        if (sameSide && beyondEnd && !u.IsNeverScript && !u.IsOperatorShape && u.Node is null
+                            && overlap >= 0.5 * Math.Min(ub.Height, span.Height) && gap <= 0.5 * typicalHeight)
+                        {
+                            side.Add(u);
+                            grew = true;
+                            break;
+                        }
+                    }
+                }
+            }
         }
 
         return remaining;

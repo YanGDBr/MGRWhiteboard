@@ -634,6 +634,16 @@ public sealed class LayoutParserTests
         Assert.Equal(@"\overarc{AB}", Parse(Neural("⌒", 0, -2, 44, 8), Neural("A", 0, 12, 20, 52), Neural("B", 24, 12, 44, 52)));
     }
 
+    [Fact]
+    public void NumeratorWiderThanTheBarStaysInTheFraction()
+    {
+        // ω = 2π/T com o π passando da ponta da barra; os dois traços do "=" não entram na fração.
+        Assert.Equal(@"ω=\frac{2π}{T}", Parse(
+            Neural("ω", 0, 30, 20, 50), Neural("−", 28, 36, 44, 37), Neural("−", 28, 43, 44, 44),
+            Neural("−", 54, 40, 82, 41), Neural("2", 58, 4, 74, 34), Neural("π", 80, 10, 100, 34),
+            Neural("T", 60, 48, 78, 78)));
+    }
+
     private static SymbolHypothesis Neural(string label, double left, double top, double right, double bottom) =>
         new([Stroke(left, top, right, bottom)], [new ShapeCandidate(label, 0.01, false, 0.99)]);
 

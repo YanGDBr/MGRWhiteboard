@@ -122,6 +122,9 @@ class Ink:
         return [s.copy() for s in rng.choice(options)]
 
 
+# Barras de fração às vezes mais curtas que o conteúdo (conjunto "fractions", para o R30).
+SHORT_BARS = False
+
 # Traços que cada símbolo costuma ter, no máximo; exemplos com mais são retoques ou ruído da coleta do HWRT.
 MAX_STROKES = {"E": 4, "#": 4, "\\rightleftharpoons": 4, "\\neq": 3, "H": 3, "A": 3, "F": 3, "I": 3, "K": 3, "N": 3,
                "\\pi": 3, "\\leq": 2, "\\geq": 2, "+": 2, "-": 1, "\\cdot": 1, "x": 2, "t": 2, "T": 2, "X": 2}
@@ -246,6 +249,9 @@ def layout(node, style: Style, ink: Ink, rng: random.Random):
         nl, nt, nr, nb = num.bounds()
         dl, dt, dr, db = den.bounds()
         width = max(nr - nl, dr - dl) + rng.uniform(0.1, 0.35)
+        if SHORT_BARS and rng.random() < 0.5:
+            # Barra mais curta que o numerador ou o denominador (o fim do numerador passa da ponta, R30).
+            width = max(nr - nl, dr - dl) * rng.uniform(0.6, 0.9)
         bar_strokes = ink.strokes("−")
         bar = place(bar_strokes, "−", style, rng)
         bl, bt, br, bb = bar.bounds()
@@ -473,6 +479,16 @@ def arithmetic(rng):
     return R(str(max(a, b)), "−", str(min(a, b)), "=", str(max(a, b) - min(a, b)))
 
 
+def fraction_expression(rng):
+    """Frações com numerador ou denominador de vários símbolos (para medir a barra curta, R30)."""
+    v = rng.choice(VARIABLES[:6])
+    tops = [R(number(rng, 1, 9), rng.choice(["π", "x", "a", "b", "n"])), R(v, op(rng), number(rng, 1, 9)), R(number(rng, 10, 99)),
+            R(rng.choice(["Δ", "m", "k"]), rng.choice(["s", "v", "x"])), R(number(rng, 2, 9), v, "·", rng.choice(["a", "b", "c"]))]
+    bottoms = [R(number(rng, 2, 9)), R(rng.choice(["T", "t", "R", "V"])), R(number(rng, 2, 9), rng.choice(["a", "x", "π"])), R("Δ", "t")]
+    left = rng.choice(["v", "ω", "y", "F", "a"])
+    return R(left, "=", ("frac", rng.choice(tops), rng.choice(bottoms)))
+
+
 def isolated(rng):
     return R(rng.choice(list("0123456789") + LETTERS + GREEK + ["+", "−", "=", "(", ")"]))
 
@@ -522,7 +538,10 @@ def main():
     parser.add_argument("--out", default=str(ROOT / "data" / "synthetic" / "dev"))
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--source", choices=["unseen", "train"], default="unseen")
+    parser.add_argument("--fracoes", action="store_true", help="só frações, metade com a barra mais curta que o conteúdo")
     args = parser.parse_args()
+    global SHORT_BARS
+    SHORT_BARS = args.fracoes
     rng = random.Random(args.seed)
     ink = Ink(rng, args.source)
     excluded = {json.load(open(f, encoding="utf-8"))["expected"] for f in glob.glob(str(ROOT / "data" / "samples" / "test" / "*.json"))}
@@ -534,7 +553,7 @@ def main():
     attempts = 0
     while made < args.count and attempts < args.count * 20:
         attempts += 1
-        node = expression(rng)
+        node = fraction_expression(rng) if args.fracoes else expression(rng)
         if text(node) in excluded or not all(ink.has(sym) for sym in symbols_of(node)):
             continue
         sample = to_sample(node, ink, rng, made)
