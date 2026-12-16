@@ -92,6 +92,25 @@ class Ink:
                 self.by_label.setdefault(latex, []).append(cleaned)
         self.rng = rng
 
+    def use_people(self, people):
+        """Letras, algarismos e parênteses passam a vir da UJI, de uma pessoa por expressão, no tamanho real dela."""
+        self.people = people
+
+    def next_person(self):
+        self.person = self.rng.choice(self.people) if getattr(self, "people", None) else None
+        if self.person:
+            boxes = [np.concatenate(s)[:, 1] for c in "0123456789" for s in self.person.get(c, {}).values()]
+            self.height = float(np.median([b.max() - b.min() for b in boxes]))
+            self.base = float(np.median([b.max() for b in boxes]))
+
+    def real_size(self, label):
+        """Desenho da pessoa na escala da linha (algarismo = 1, base em 0), ou None se o símbolo não é da UJI."""
+        drawings = self.person.get(label) if getattr(self, "person", None) and label not in ("−", "<", ">") else None
+        if not drawings:
+            return None
+        strokes = self.rng.choice(list(drawings.values()))
+        return [(s - np.array([0.0, self.base])) / self.height for s in strokes]
+
     def has(self, label):
         return label in PROCEDURAL or any(self.by_label.get(h) for h in HWRT.get(label, [label]))
 
@@ -182,6 +201,10 @@ def place(strokes, label, style: Style, rng: random.Random):
 def layout(node, style: Style, ink: Ink, rng: random.Random):
     """Monta a tinta de um nó: ("sym", rótulo), ("row", [nós]), ("sup", base, row), ("sub", base, row), ("frac", num, den)."""
     kind = node[0]
+    if kind == "sym" and (real := ink.real_size(node[1])) is not None:
+        left = min(s[:, 0].min() for s in real)
+        dy = rng.gauss(0, style.drift)
+        return Box([(node[1], [s + np.array([-left, dy]) for s in real])])
     if kind == "sym":
         return place(ink.strokes(node[1]), node[1], style, rng)
     if kind == "row":
@@ -207,6 +230,9 @@ def layout(node, style: Style, ink: Ink, rng: random.Random):
         if node[1][0] == "sub":
             # Expoente de uma base com índice (v₀²): a altura vem da letra, não do índice.
             _, bt, _, bb = Box(base.symbols[:1]).bounds()
+        # A perna de y, g, p, q não conta: expoente e índice se apoiam na linha de base (y = 0).
+        if bt < 0 < bb:
+            bb = min(bb, 0.05)
         sl, st, sr, sb = script.bounds()
         k = style.script * rng.uniform(0.9, 1.1)
         script = script.scaled(k, sl, 0)
@@ -510,6 +536,7 @@ def expression(rng):
 
 def to_sample(node, ink: Ink, rng: random.Random, index: int):
     style = Style(rng)
+    ink.next_person()
     box = layout(node, style, ink, rng)
     cos, sin = math.cos(style.angle), math.sin(style.angle)
     rotation = np.array([[cos, -sin], [sin, cos]])
@@ -538,12 +565,17 @@ def main():
     parser.add_argument("--out", default=str(ROOT / "data" / "synthetic" / "dev"))
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--source", choices=["unseen", "train"], default="unseen")
+    parser.add_argument("--uji", choices=["train", "dev", "tst"], help="letras de pessoas da UJI: train (32 do treino), dev (8, para escolher) ou tst (20, nota final)")
     parser.add_argument("--fracoes", action="store_true", help="só frações, metade com a barra mais curta que o conteúdo")
     args = parser.parse_args()
     global SHORT_BARS
     SHORT_BARS = args.fracoes
     rng = random.Random(args.seed)
     ink = Ink(rng, args.source)
+    if args.uji:
+        import uji
+        people = sorted(uji.by_person("tst" if args.uji == "tst" else "trn").items())
+        ink.use_people([p for _, p in {"train": people[:32], "dev": people[32:], "tst": people}[args.uji]])
     excluded = {json.load(open(f, encoding="utf-8"))["expected"] for f in glob.glob(str(ROOT / "data" / "samples" / "test" / "*.json"))}
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)

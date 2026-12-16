@@ -156,6 +156,10 @@ public static partial class LayoutParser
             {
                 scriptOf[unit] = (found.Base, found.Superscript);
             }
+            else if (DigitAfterLetter(unit, units) is { } attached)
+            {
+                scriptOf[unit] = attached;
+            }
         }
 
         // Encadeamento: quem continua na mesma faixa de um script já atribuído (x^{2+2}) entra nele.
@@ -260,11 +264,52 @@ public static partial class LayoutParser
         return items;
     }
 
+    /// <summary>
+    /// Caixa da letra até a linha de base: a perna do y, do g e do q (perto de 40% da altura) não conta, senão o "+" de
+    /// "y+3" fica alto o bastante para parecer expoente. O "p" fica de fora: pode ser um "P", que não desce.
+    /// </summary>
+    private static Bounds WithoutDescender(Unit unit)
+    {
+        Bounds b = unit.Bounds;
+        return unit.HasDescender && ValueOf(unit) != "p" ? new Bounds(b.Left, b.Top, b.Right, b.Bottom - (0.4 * b.Height)) : b;
+    }
+
+    /// <summary>
+    /// Algarismo escrito logo depois de uma letra: em fórmula é quase sempre índice ou expoente dela (o coeficiente vem
+    /// antes). Decide pelo centro em relação ao da letra; no meio, ou do tamanho da linha, fica como está.
+    /// </summary>
+    private static (Unit Base, bool Superscript)? DigitAfterLetter(Unit digit, List<Unit> units)
+    {
+        if (digit.Node is not null || ValueOf(digit) is not [char d] || !char.IsAsciiDigit(d))
+        {
+            return null;
+        }
+
+        Bounds u = digit.Bounds;
+        Unit? before = units.Where(o => o != digit && o.Bounds.CenterX < u.CenterX && o.Bounds.Right <= u.CenterX
+            && o.Bounds.Bottom > u.Top - (0.5 * u.Height) && o.Bounds.Top < u.Bottom + (0.5 * u.Height)).MaxBy(o => o.Bounds.Right);
+        if (before is null || !before.CanCarryScripts || ValueOf(before) is not [char letter] || !char.IsLetter(letter))
+        {
+            return null;
+        }
+
+        Bounds b = WithoutDescender(before);
+        double middle = (b.Top + b.Bottom) / 2;
+        if (u.Left - b.Right > 0.6 * b.Height)
+        {
+            return null;
+        }
+
+        return u.CenterY < middle - (0.15 * b.Height) && u.Bottom < b.Bottom - (0.2 * b.Height) ? (before, true)
+            : u.CenterY > middle + (0.1 * b.Height) && u.Height <= 1.1 * b.Height ? (before, false)
+            : null;
+    }
+
     /// <summary>Verdadeiro para expoente, falso para índice, nulo se a unidade não é script da base.</summary>
     private static bool? ScriptRelation(Unit unit, Unit baseUnit, bool checkHorizontal = true)
     {
         Bounds u = unit.Bounds;
-        Bounds b = baseUnit.Bounds;
+        Bounds b = WithoutDescender(baseUnit);
         bool toTheRight = u.CenterX > b.CenterX && (!checkHorizontal || u.Left - b.Right <= 0.6 * b.Height);
         if (!toTheRight)
         {
