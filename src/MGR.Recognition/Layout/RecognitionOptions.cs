@@ -53,7 +53,7 @@ public sealed record RecognitionOptions
     /// folga de <see cref="PersonalGroupingGap"/> também vale, mesmo sem exemplo pessoal, quando o modelo lê o
     /// conjunto como um deles com pelo menos <see cref="MultiPartProbability"/> de certeza.
     /// </summary>
-    public ImmutableArray<string> MultiPartSymbols { get; init; } = ["π", "Δ", "%"];
+    public ImmutableArray<string> MultiPartSymbols { get; init; } = ["π", "Δ", "%", "i", "j"];
 
     /// <summary>
     /// Certeza mínima para aceitar um símbolo de <see cref="MultiPartSymbols"/> pelas partes soltas. Escolhida

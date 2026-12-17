@@ -33,6 +33,9 @@ public static class CaseSizes
 
     private const string Letters = "ckpsuvwz";
 
+    /// <summary>A letra tem o mesmo desenho nas duas caixas.</summary>
+    public static bool IsSameShape(char letter) => Letters.Contains(char.ToLowerInvariant(letter));
+
     /// <summary>As duas leituras são a mesma letra de mesmo desenho em caixas diferentes ("v" e "V").</summary>
     public static bool IsCaseOnly(string from, string to) =>
         from is { Length: 1 } && to is { Length: 1 } && from != to
@@ -70,33 +73,34 @@ public static class CaseSizes
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(root);
         ArgumentNullException.ThrowIfNull(strokes);
-        Bounds Box(IEnumerable<StrokeId> ids) =>
-            ids.Select(document.FindStroke).OfType<Stroke>().Aggregate(Bounds.Empty, (b, s) => b.Union(s.Bounds));
+        SymbolNode? self = Rows(root).SelectMany(r => r).FirstOrDefault(s => s.Strokes.Length == strokes.Count && s.Strokes.All(strokes.Contains));
+        return self is null ? null : Measure(root, self, node => node.Strokes.Length == 0 ? null
+            : node.Strokes.Select(document.FindStroke).OfType<Stroke>().Aggregate(Bounds.Empty, (b, s) => b.Union(s.Bounds)));
+    }
 
-        foreach (SymbolNode[] row in Rows(root))
+    /// <summary>A mesma medida com a caixa de cada símbolo dada por fora (na calibração, pelo alinhamento).</summary>
+    public static double? Measure(MathNode root, SymbolNode self, Func<SymbolNode, Bounds?> box)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        ArgumentNullException.ThrowIfNull(self);
+        ArgumentNullException.ThrowIfNull(box);
+        if (box(self) is not { } own || Rows(root).FirstOrDefault(r => r.Any(s => ReferenceEquals(s, self))) is not { } row)
         {
-            if (!row.Any(s => s.Strokes.Length == strokes.Count && s.Strokes.All(strokes.Contains)))
-            {
-                continue;
-            }
-
-            SymbolNode self = row.First(s => s.Strokes.Any(strokes.Contains));
-            Bounds[] tall =
-            [
-                .. row.Where(s => !s.Strokes.Any(strokes.Contains) && s.Strokes.Length > 0 && s.Value is [var c]
-                        && (char.IsAsciiDigit(c) || char.IsAsciiLetterUpper(c) || "bdhlt".Contains(c)))
-                    .Select(s => Box(s.Strokes)).Where(b => b.Height > 0),
-            ];
-            if (tall.Length == 0)
-            {
-                return null;
-            }
-
-            double height = Middle(tall.Select(b => b.Height));
-            return self.Value is "p" or "P" ? Rise(Box(strokes).Bottom, Middle(tall.Select(b => b.Bottom)), height) : Box(strokes).Height / height;
+            return null;
         }
 
-        return null;
+        Bounds[] tall =
+        [
+            .. row.Where(s => !ReferenceEquals(s, self) && s.Value is [var c] && (char.IsAsciiDigit(c) || char.IsAsciiLetterUpper(c) || "bdhlt".Contains(c)))
+                .Select(box).OfType<Bounds>().Where(b => b.Height > 0),
+        ];
+        if (tall.Length == 0)
+        {
+            return null;
+        }
+
+        double height = Middle(tall.Select(b => b.Height));
+        return self.Value is "p" or "P" ? Rise(own.Bottom, Middle(tall.Select(b => b.Bottom)), height) : own.Height / height;
     }
 
     /// <summary>Símbolos de cada linha da árvore, sem os que estão em expoentes e índices (que formam a sua própria).</summary>

@@ -18,6 +18,8 @@
         <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Profile.Symbols}" Classes="cardTitle" />
         <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Profile.SymbolsHint}" Classes="hint" TextWrapping="Wrap"
                    Margin="0,2,0,10" />
+        <Button x:Name="CalibrateButton" DockPanel.Dock="Top" Classes="accent" Content="{DynamicResource Calibration.Open}"
+                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,0,0,12" />
         <ScrollViewer>
           <StackPanel x:Name="SymbolGroups" Spacing="14" />
         </ScrollViewer>

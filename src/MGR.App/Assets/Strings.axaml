@@ -698,6 +698,24 @@
   <sys:String x:Key="Profile.Nothing">nada reconhecido</sys:String>
   <sys:String x:Key="Profile.SavedStatus">Exemplo salvo. O reconhecimento da lousa já usa a sua caligrafia.</sys:String>
 
+  <!-- Calibração por fórmulas -->
+  <sys:String x:Key="Calibration.Title">Ensinar copiando fórmulas</sys:String>
+  <sys:String x:Key="Calibration.Open">Ensinar copiando fórmulas…</sys:String>
+  <sys:String x:Key="Calibration.Copy">Copie com a sua letra normal</sys:String>
+  <sys:String x:Key="Calibration.Hint">Escreva como você escreve no dia a dia. O app descobre sozinho cada símbolo. Pode pular ou terminar quando quiser.</sys:String>
+  <sys:String x:Key="Calibration.Progress">Fórmula {0} de {1}</sys:String>
+  <sys:String x:Key="Calibration.Next">Próxima</sys:String>
+  <sys:String x:Key="Calibration.Skip">Pular</sys:String>
+  <sys:String x:Key="Calibration.Finish">Terminar</sys:String>
+  <sys:String x:Key="Calibration.Empty">Copie a fórmula acima antes de continuar, ou pule.</sys:String>
+  <sys:String x:Key="Calibration.NoMatch">Os traços não batem com a fórmula: parece que falta ou sobra alguma coisa. Limpe e tente de novo, ou pule.</sys:String>
+  <sys:String x:Key="Calibration.Unsure">Não tenho certeza de que isto é a fórmula acima. Se estiver certo, clique em Próxima de novo.</sys:String>
+  <sys:String x:Key="Calibration.Testing">Testando o que aprendi…</sys:String>
+  <sys:String x:Key="Calibration.Better">Pronto: {3} exemplos novos. No teste com as suas cópias, {0} de {2} símbolos saíam certos; com o que você ensinou, {1}.</sys:String>
+  <sys:String x:Key="Calibration.Worse">No teste com as suas cópias, a leitura piorou: {0} de {2} símbolos saíam certos e agora seriam {1}. Recomendo não guardar.</sys:String>
+  <sys:String x:Key="Calibration.Save">Guardar</sys:String>
+  <sys:String x:Key="Calibration.Discard">Não guardar</sys:String>
+
   <!-- Formas reconhecidas pela ferramenta Formas -->
   <sys:String x:Key="Shape.Recognized">Forma: {0}</sys:String>
   <sys:String x:Key="ShapeDetail.None">forma</sys:String>

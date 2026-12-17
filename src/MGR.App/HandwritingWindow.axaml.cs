@@ -95,6 +95,7 @@ public partial class HandwritingWindow : Window
         ClearTeachButton.Click += (_, _) => TeachPad.Clear();
         ClearTestButton.Click += (_, _) => TestPad.Clear();
         SaveButton.Click += (_, _) => SaveSample();
+        CalibrateButton.Click += (_, _) => OpenCalibration();
 
         Teach(initialShape, initialStrokes);
     }
@@ -239,6 +240,14 @@ public partial class HandwritingWindow : Window
         {
             ConflictText.Text = Format("Profile.Conflict", Short(check.ConflictsWith));
         }
+    }
+
+    /// <summary>Abre a cópia de fórmulas; enquanto ela está aberta, esta janela espera.</summary>
+    private async void OpenCalibration()
+    {
+        var window = new CalibrationWindow(_profile);
+        window.Learned += (_, profile) => UpdateProfile(profile);
+        await window.ShowDialog(this);
     }
 
     private void SaveSample()

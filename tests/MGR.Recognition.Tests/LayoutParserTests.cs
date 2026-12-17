@@ -653,6 +653,14 @@ public sealed class LayoutParserTests
             Neural("T", 60, 48, 78, 78)));
     }
 
+    [Fact]
+    public void DigitAfterALetterIsItsScript()
+    {
+        // O "l" de Cl chega do modelo como "1"; o "0" de v₀, do tamanho do "v", fica mais baixo que ele.
+        Assert.Equal("NaCl_{2}→", Parse(Neural("N", -70, 0, -42, 40), Neural("a", -36, 18, -14, 40), Neural("c", 0, 0, 28, 40), Neural("1", 32, 0, 36, 40), Neural("2", 40, 24, 54, 48), Neural("→", 64, 18, 90, 26)));
+        Assert.Equal("v_{0}=a", Parse(Neural("v", 0, 20, 20, 40), Neural("0", 22, 28, 34, 48), Neural("=", 44, 24, 60, 34), Neural("a", 70, 20, 90, 40)));
+    }
+
     private static SymbolHypothesis Neural(string label, double left, double top, double right, double bottom) =>
         new([Stroke(left, top, right, bottom)], [new ShapeCandidate(label, 0.01, false, 0.99)]);
 

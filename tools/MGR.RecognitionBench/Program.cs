@@ -103,6 +103,101 @@ if (tokenizeAt >= 0)
     return;
 }
 
+// --calibrar: cada subpasta é uma pessoa, com "calibracao" (as fórmulas de Calibration, copiadas) e "uso" (outras). Mede
+// as fórmulas novas sem perfil e com o perfil aprendido só das primeiras N cópias.
+if (args.Contains("--calibrar"))
+{
+    static string? Entry(string label) => ShapeMeanings.ShapeOf(label) ?? label;
+    static Stroke[] Ink(InkSample x) => [.. x.Strokes.Select(k => new Stroke(StrokeId.New(), k.Points, StrokeStyle.Default, StrokeKind.Formula))];
+    var totals = new SortedDictionary<int, (int Right, int ConvertedRight, int ConvertedWrong, int All, int Worse)>();
+    foreach (string person in Directory.GetDirectories(directory))
+    {
+        List<InkSample> copies = [.. InkSampleStore.LoadAll(Path.Combine(person, "calibracao"))], uses = [.. InkSampleStore.LoadAll(Path.Combine(person, "uso"))];
+        HandwritingProfile learned = HandwritingProfile.Empty;
+        int alone = 0;
+        for (int n = 0; n <= copies.Count; n++)
+        {
+            if (n > 0 && Calibration.Learn(learned, MathTextParser.Parse(copies[n - 1].Expected), Ink(copies[n - 1]), neural, Entry) is { } step)
+            {
+                learned = step.Profile;
+            }
+
+            if (n is not (0 or 5 or 10) && n != copies.Count)
+            {
+                continue;
+            }
+
+            var recognizer = new ExpressionRecognizer(args.Contains("--sem-desenho") ? neural : neural.WithProfile(learned), options with
+            {
+                UppercaseThresholds = args.Contains("--sem-caixa") ? options.UppercaseThresholds : CaseSizes.Thresholds(learned.Cases),
+                PersonalPairs = args.Contains("--sem-pares") ? [] : learned.Pairs,
+            });
+            (int right, int good, int wrong) = (0, 0, 0);
+            foreach (InkSample use in uses)
+            {
+                RegionRecognition read = recognizer.Recognize(Snapshot(use));
+                bool ok = Normalize(string.Join(" ", read.Expressions.OrderBy(e => e.InkBounds.Left).Select(e => MathText.Format(e.Root)))) == Normalize(use.Expected);
+                bool converted = read.Expressions.Length > 0 && read.Expressions.All(e => e.Status == ExpressionStatus.Confident);
+                if (details && !ok && n == copies.Count)
+                {
+                    Console.WriteLine($"  {Path.GetFileName(person)} {use.Expected} → {string.Join(" ", read.Expressions.Select(e => MathText.Format(e.Root)))}");
+                }
+
+                (right, good, wrong) = (right + (ok ? 1 : 0), good + (ok && converted ? 1 : 0), wrong + (!ok && converted ? 1 : 0));
+            }
+
+            alone = n == 0 ? right : alone;
+            (int r, int g, int w, int a, int d) = totals.GetValueOrDefault(n);
+            totals[n] = (r + right, g + good, w + wrong, a + uses.Count, d + (right < alone ? 1 : 0));
+        }
+    }
+
+    foreach ((int n, (int r, int g, int w, int a, int d)) in totals)
+    {
+        Console.WriteLine($"{n,2} fórmulas copiadas: {r}/{a} certas; convertidas certas {g}, erradas {w}; pessoas que pioraram {d}");
+    }
+
+    return;
+}
+
+// --alinhar: alinhamento forçado da calibração (FormulaAlignment) com a anotação como gabarito, por faixa de confiança.
+if (args.Contains("--alinhar"))
+{
+    int done = 0, perfect = 0, none = 0;
+    var bins = new (int Right, int All)[10];
+    var clockAlign = Stopwatch.StartNew();
+    foreach (InkSample sample in samples.Where(x => x.Symbols.Length > 1 && !x.Expected.Contains("sqrt", StringComparison.Ordinal)))
+    {
+        var ink = sample.Strokes.ToDictionary(x => x.Id, x => new Stroke(StrokeId.New(), x.Points, StrokeStyle.Default, StrokeKind.Formula));
+        done++;
+        if (FormulaAlignment.Align(MathTextParser.Parse(sample.Expected), [.. ink.Values], neural) is not { } aligned)
+        {
+            none++;
+            continue;
+        }
+
+        HashSet<string> truth = [.. sample.Symbols.Select(x => string.Join(',', x.StrokeIds.Select(id => ink[id].Id.Value).Order()) + x.Label)];
+        bool all = true;
+        foreach (AlignedFormulaSymbol symbol in aligned.Symbols)
+        {
+            bool right = truth.Contains(string.Join(',', symbol.Strokes.Select(x => x.Id.Value).Order()) + symbol.Expected.Value);
+            int bin = Math.Clamp((int)(symbol.Confidence * 10), 0, 9);
+            bins[bin] = (bins[bin].Right + (right ? 1 : 0), bins[bin].All + 1);
+            all &= right;
+        }
+
+        perfect += all ? 1 : 0;
+        if (details && !all)
+        {
+            Console.WriteLine($"  {sample.Expected}: confiança {aligned.Confidence:F2}");
+        }
+    }
+
+    Console.WriteLine($"fórmulas {done}; alinhadas inteiras {perfect}; sem alinhamento {none}; símbolos certos {bins.Sum(b => b.Right)}/{bins.Sum(b => b.All)}; {clockAlign.Elapsed.TotalMilliseconds / done:F0} ms por fórmula");
+    Console.WriteLine(string.Join("  ", bins.Select((b, i) => $"{i / 10.0:F1}: {b.Right}/{b.All}")));
+    return;
+}
+
 // --rabiscos: o que o app faz com as amostras anotadas como rabisco (devem ficar manuscritas).
 if (args.Contains("--rabiscos"))
 {

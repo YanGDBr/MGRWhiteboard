@@ -152,13 +152,14 @@ public static partial class LayoutParser
                 best = (element, false, 0);
             }
 
-            if (best is { } found)
-            {
-                scriptOf[unit] = (found.Base, found.Superscript);
-            }
-            else if (DigitAfterLetter(unit, units) is { } attached)
+            // O índice de "Cl₂" é do "l" (que chega como "1"), e não do "C" antes dele.
+            if (DigitAfterLetter(unit, units) is { } attached && (best is null || ValueOf(attached.Base) == "1"))
             {
                 scriptOf[unit] = attached;
+            }
+            else if (best is { } found)
+            {
+                scriptOf[unit] = (found.Base, found.Superscript);
             }
         }
 
@@ -288,7 +289,11 @@ public static partial class LayoutParser
         Bounds u = digit.Bounds;
         Unit? before = units.Where(o => o != digit && o.Bounds.CenterX < u.CenterX && o.Bounds.Right <= u.CenterX
             && o.Bounds.Bottom > u.Top - (0.5 * u.Height) && o.Bounds.Top < u.Bottom + (0.5 * u.Height)).MaxBy(o => o.Bounds.Right);
-        if (before is null || !before.CanCarryScripts || ValueOf(before) is not [char letter] || !char.IsLetter(letter))
+        // "Cl₂", "Al₂": o "l" chega do modelo como "1", logo depois de um C ou de um A e do tamanho dele.
+        bool chemicalL = before is not null && ValueOf(before) == "1" && units.Any(o => ValueOf(o) is "c" or "C" or "A"
+            && o.Bounds.CenterX < before.Bounds.CenterX && before.Bounds.Left - o.Bounds.Right <= 0.4 * o.Bounds.Height
+            && before.Bounds.Height >= 0.85 * o.Bounds.Height);
+        if (before is null || !before.CanCarryScripts || (!chemicalL && (ValueOf(before) is not [char letter] || !char.IsLetter(letter))))
         {
             return null;
         }

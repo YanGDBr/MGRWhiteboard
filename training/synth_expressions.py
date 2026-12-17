@@ -108,7 +108,8 @@ class Ink:
         drawings = self.person.get(label) if getattr(self, "person", None) and label not in ("−", "<", ">") else None
         if not drawings:
             return None
-        strokes = self.rng.choice(list(drawings.values()))
+        session = getattr(self, "session", None)
+        strokes = drawings.get(sorted(drawings)[session]) if session is not None and len(drawings) > session else self.rng.choice(list(drawings.values()))
         return [(s - np.array([0.0, self.base])) / self.height for s in strokes]
 
     def has(self, label):
@@ -566,6 +567,7 @@ def main():
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--source", choices=["unseen", "train"], default="unseen")
     parser.add_argument("--uji", choices=["train", "dev", "tst"], help="letras de pessoas da UJI: train (32 do treino), dev (8, para escolher) ou tst (20, nota final)")
+    parser.add_argument("--calibracao", action="store_true", help="por pessoa da UJI: cópia das fórmulas de calibração e fórmulas novas")
     parser.add_argument("--fracoes", action="store_true", help="só frações, metade com a barra mais curta que o conteúdo")
     args = parser.parse_args()
     global SHORT_BARS
@@ -575,6 +577,10 @@ def main():
     if args.uji:
         import uji
         people = sorted(uji.by_person("tst" if args.uji == "tst" else "trn").items())
+        chosen = {"train": people[:32], "dev": people[32:], "tst": people}[args.uji]
+        if args.calibracao:
+            calibration_sets(ink, chosen, rng, Path(args.out), args.count)
+            return
         ink.use_people([p for _, p in {"train": people[:32], "dev": people[32:], "tst": people}[args.uji]])
     excluded = {json.load(open(f, encoding="utf-8"))["expected"] for f in glob.glob(str(ROOT / "data" / "samples" / "test" / "*.json"))}
     out = Path(args.out)
@@ -593,6 +599,48 @@ def main():
             json.dump(sample, f, ensure_ascii=False)
         made += 1
     print(f"{made} amostras em {out}")
+
+
+def parse(text):
+    """Nó da gramática a partir do texto simples das fórmulas de calibração (letras, índices, expoentes e frações)."""
+    def row(i, stop):
+        items = []
+        while i < len(text) and text[i] != stop:
+            if text.startswith("\\frac{", i):
+                num, i = row(i + 6, "}")
+                den, i = row(i + 1, "}")
+                items.append(("frac", num, den))
+            elif text[i] in "^_":
+                inner, j = row(i + 2, "}")
+                items[-1] = ("sup" if text[i] == "^" else "sub", items[-1], inner)
+                i = j
+            else:
+                items.append(S(text[i]))
+                i += 1
+        return ("row", items), i + 1
+    return row(0, None)[0]
+
+
+def calibration_sets(ink, people, rng, out, count):
+    """Para cada pessoa: copia as fórmulas de Calibration.cs com a 1ª sessão e escreve outras com a 2ª (pasta/pessoa/...)."""
+    import re
+    source = (ROOT / "src" / "MGR.Recognition" / "Profile" / "Calibration.cs").read_text(encoding="utf-8")
+    formulas = re.findall(r'^\s+@"([^"]+)",', source, re.M)
+    for name, person in people:
+        ink.use_people([person])
+        for part, session, nodes in (("calibracao", 0, [parse(f) for f in formulas]), ("uso", 1, None)):
+            ink.session = session
+            folder = out / name / part
+            folder.mkdir(parents=True, exist_ok=True)
+            made = 0
+            while made < (len(nodes) if nodes else count):
+                node = nodes[made] if nodes else expression(rng)
+                if not nodes and (len(symbols_of(node)) < 2 or not all(ink.has(x) for x in symbols_of(node))):
+                    continue
+                with open(folder / f"{made:03d}.json", "w", encoding="utf-8") as f:
+                    json.dump(to_sample(node, ink, rng, made), f, ensure_ascii=False)
+                made += 1
+    print(f"{len(people)} pessoas, {len(formulas)} fórmulas de calibração")
 
 
 def symbols_of(node):
