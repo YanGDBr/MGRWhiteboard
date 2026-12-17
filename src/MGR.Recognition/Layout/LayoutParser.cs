@@ -453,7 +453,7 @@ public static partial class LayoutParser
 
             Bounds[] tall = [.. items.Where(o => o != item && IsTallReference(o.Unit)).Select(o => o.Unit.Bounds)];
             Bounds[] small = [.. items.Where(o => o != item && IsSmallReference(o.Unit)).Select(o => o.Unit.Bounds)];
-            bool? upper = letter is 'p' or 'y' ? AboveBaseline(unit.Bounds, tall, small) : null;
+            bool? upper = letter is 'p' or 'y' ? AboveBaseline(unit.Bounds, tall, small, unit.UppercaseThreshold) : null;
             if (letter == 'y')
             {
                 // O modelo já separa o y do Y pelo desenho: a linha de base só corrige o "Y" que desce abaixo dela.
@@ -476,7 +476,7 @@ public static partial class LayoutParser
     }
 
     /// <summary>A letra termina na linha de base das vizinhas (maiúscula) ou desce abaixo dela; nulo sem referência.</summary>
-    private static bool? AboveBaseline(Bounds letter, Bounds[] tall, Bounds[] small)
+    private static bool? AboveBaseline(Bounds letter, Bounds[] tall, Bounds[] small, double? threshold)
     {
         Bounds[] line = tall.Length > 0 ? tall : small;
         if (line.Length == 0)
@@ -485,7 +485,7 @@ public static partial class LayoutParser
         }
 
         double digit = Median([.. line.Select(b => b.Height)]) * (tall.Length > 0 ? 1 : UppercaseOfSmall);
-        return letter.Bottom - Median([.. line.Select(b => b.Bottom)]) < DescentOfLowercase * digit;
+        return Profile.CaseSizes.Rise(letter.Bottom, Median([.. line.Select(b => b.Bottom)]), digit) > (threshold ?? Profile.CaseSizes.GeneralRise);
     }
 
     // Letras que só diferem da maiúscula pelo tamanho (o "x" fica sempre minúsculo: é a variável).
@@ -503,9 +503,6 @@ public static partial class LayoutParser
 
     private const double UppercaseOfSmall = 1.45;
     private const double UppercaseOfScript = 2.0;
-
-    /// <summary>Quanto o "p" e o "y" minúsculos descem abaixo da linha, em alturas de algarismo (UJI, "trn").</summary>
-    private const double DescentOfLowercase = 0.25;
 
     private static double Median(double[] values)
     {
@@ -1085,8 +1082,14 @@ public static partial class LayoutParser
 
             Bounds b = sign.Bounds;
             double h = b.Height;
+
+            // Sinal em dois traços: a barra que começa na ponta de cima do "V" é parte dele, mesmo se o agrupamento a
+            // deixou solta (encostar só pela ponta é ambíguo: o "1" ao lado da barra de fração também encosta).
+            Unit? bar = remaining.Where(u => u != sign && u.IsDash && u.Bounds.Width >= 0.4 * h
+                && Math.Abs(u.Bounds.Left - b.Right) <= 0.2 * h && Math.Abs(u.Bounds.CenterY - b.Top) <= 0.2 * h).MinBy(u => Math.Abs(u.Bounds.Left - b.Right));
+            b = bar is null ? b : b.Union(bar.Bounds);
             double hook = sign.HookX ?? (b.Left + (0.3 * h));
-            List<Unit> radicand = [.. remaining.Where(u => u != sign
+            List<Unit> radicand = [.. remaining.Where(u => u != sign && u != bar
                 && u.Bounds.CenterX > hook && u.Bounds.CenterX < b.Right + (0.1 * h)
                 && u.Bounds.CenterY > b.Top && u.Bounds.CenterY < b.Bottom + (0.1 * h)
                 && u.Bounds.Top >= b.Top - (0.1 * h))];
@@ -1095,13 +1098,13 @@ public static partial class LayoutParser
                 continue;
             }
 
-            List<Unit> index = [.. remaining.Where(u => u != sign && !radicand.Contains(u)
+            List<Unit> index = [.. remaining.Where(u => u != sign && u != bar && !radicand.Contains(u)
                 && u.Bounds.Right <= hook + (0.05 * h) && u.Bounds.Right >= b.Left - (0.1 * h)
                 && u.Bounds.Bottom <= b.Top + (0.65 * h) && u.Bounds.Bottom >= b.Top - (0.3 * h)
                 && Math.Max(u.Bounds.Width, u.Bounds.Height) <= 0.6 * h)];
-            var node = new RootNode(ParseRow(radicand), index.Count == 0 ? null : ParseRow(index), sign.Strokes);
-            remaining.RemoveAll(u => u == sign || radicand.Contains(u) || index.Contains(u));
-            remaining.Add(Unit.FromNode(node, Span([.. radicand, .. index, sign])));
+            var node = new RootNode(ParseRow(radicand), index.Count == 0 ? null : ParseRow(index), bar is null ? sign.Strokes : [.. sign.Strokes, .. bar.Strokes]);
+            remaining.RemoveAll(u => u == sign || u == bar || radicand.Contains(u) || index.Contains(u));
+            remaining.Add(Unit.FromNode(node, Span([.. radicand, .. index, sign]).Union(b)));
         }
 
         return remaining;

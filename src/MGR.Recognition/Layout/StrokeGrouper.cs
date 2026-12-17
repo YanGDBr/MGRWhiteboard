@@ -78,8 +78,30 @@ public sealed class StrokeGrouper
             }
         }
 
-        result.AddRange(automatic.OrderBy(h => h.Strokes[0].StartTimeMs));
+        result.AddRange(automatic.Select(h => WithoutTallDot(h, typical)).OrderBy(h => h.Strokes[0].StartTimeMs));
         return result;
+    }
+
+    /// <summary>
+    /// Um risco em pé do tamanho de um símbolo não é ponto: o modelo vê o desenho normalizado, sem o tamanho, e divide a
+    /// certeza de um "1" feito com um risco reto entre o "1" e o "·". Tira o ponto e redistribui a certeza.
+    /// </summary>
+    private static SymbolHypothesis WithoutTallDot(SymbolHypothesis symbol, double typical)
+    {
+        static bool IsDot(ShapeCandidate c) => c.HasProbability && c.ShapeClass is "·" or ShapeClasses.Dot;
+        if (symbol.Strokes is not [var stroke] || stroke.Bounds.Height < 3 * stroke.Bounds.Width || stroke.Bounds.Height < 0.5 * typical
+            || !symbol.Candidates.Any(IsDot))
+        {
+            return symbol;
+        }
+
+        double rest = symbol.Candidates.Where(c => !IsDot(c)).Sum(c => c.Probability), dot = symbol.Candidates.Where(IsDot).Sum(c => c.Probability);
+        return rest <= 0 ? symbol : new SymbolHypothesis(symbol.Strokes,
+            [.. symbol.Candidates.Where(c => !IsDot(c)).Select(c =>
+            {
+                double p = c.Probability * (rest + dot) / rest;
+                return new ShapeCandidate(c.ShapeClass, -Math.Log(Math.Max(p, 1e-12)), c.FromPersonalTemplate, p);
+            })]);
     }
 
     /// <summary>Traços prontos para agrupar: em ordem de tempo, sem os pontos soltos, com os vizinhos de cada um.</summary>

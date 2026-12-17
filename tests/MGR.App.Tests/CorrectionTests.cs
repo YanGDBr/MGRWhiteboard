@@ -133,6 +133,14 @@ public sealed class CorrectionTests
             await board.SettleAsync();
 
             Assert.False(Assert.Single(board.Window.Profile.Pairs).Same);
+
+            // Desfazer a correção desfaz também o que ela ensinou.
+            while (board.Window.History.Document.Decisions.Count > 0)
+            {
+                board.Window.History.Undo();
+            }
+
+            Assert.Empty(board.Window.Profile.Pairs);
         });
 
     [Fact]

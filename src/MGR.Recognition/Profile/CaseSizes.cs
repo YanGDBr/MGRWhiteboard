@@ -22,6 +22,15 @@ public static class CaseSizes
     /// </summary>
     public const double General = 0.86;
 
+    /// <summary>
+    /// No "p", a caixa não sai da altura, e sim de quanto a letra desce: 1 termina na linha de base; cada décimo a menos
+    /// é um décimo de algarismo abaixo dela. Até este valor é minúscula (UJI, "trn": 99% de acerto).
+    /// </summary>
+    public const double GeneralRise = 0.75;
+
+    /// <summary>Medida de descida usada no "p" (ver <see cref="GeneralRise"/>).</summary>
+    public static double Rise(double bottom, double baseline, double digit) => Math.Max(0.1, 1 - ((bottom - baseline) / Math.Max(digit, 1e-9)));
+
     private const string Letters = "ckpsuvwz";
 
     /// <summary>As duas leituras são a mesma letra de mesmo desenho em caixas diferentes ("v" e "V").</summary>
@@ -37,14 +46,15 @@ public static class CaseSizes
         foreach (IGrouping<char, CaseExample> letter in examples.GroupBy(e => e.Letter))
         {
             double? upper = Median(letter.Where(e => e.Upper)), lower = Median(letter.Where(e => !e.Upper));
+            double general = letter.Key == 'p' ? GeneralRise : General;
             result[letter.Key] = (upper, lower) switch
             {
                 // Os dois lados: meio do caminho entre eles, meio a meio com o geral, sem passar dos próprios exemplos.
-                ({ } u, { } l) when u > l => Math.Clamp(Math.Sqrt(Math.Sqrt(u * l) * General), l + (0.1 * (u - l)), u - (0.1 * (u - l))),
+                ({ } u, { } l) when u > l => Math.Clamp(Math.Sqrt(Math.Sqrt(u * l) * general), l + (0.1 * (u - l)), u - (0.1 * (u - l))),
                 // Um lado só: o limiar anda o bastante para a correção valer da próxima vez.
-                ({ } u, null) => Math.Min(General, 0.95 * u),
-                (null, { } l) => Math.Max(General, 1.05 * l),
-                _ => General,
+                ({ } u, null) => Math.Min(general, 0.95 * u),
+                (null, { } l) => Math.Max(general, 1.05 * l),
+                _ => general,
             };
         }
 
@@ -52,16 +62,16 @@ public static class CaseSizes
     }
 
     /// <summary>
-    /// Altura do símbolo dividida pela mediana dos algarismos e maiúsculas da sua linha (sem expoentes nem índices),
-    /// ou nulo se a linha não tem referência.
+    /// Altura do símbolo dividida pela mediana dos algarismos e maiúsculas da sua linha (sem expoentes nem índices), ou,
+    /// no "p", quanto ele desce da linha (<see cref="Rise"/>). Nulo se a linha não tem referência.
     /// </summary>
     public static double? Measure(BoardDocument document, MathNode root, IReadOnlyCollection<StrokeId> strokes)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(root);
         ArgumentNullException.ThrowIfNull(strokes);
-        double Height(IEnumerable<StrokeId> ids) =>
-            ids.Select(document.FindStroke).OfType<Stroke>().Aggregate(Bounds.Empty, (b, s) => b.Union(s.Bounds)).Height;
+        Bounds Box(IEnumerable<StrokeId> ids) =>
+            ids.Select(document.FindStroke).OfType<Stroke>().Aggregate(Bounds.Empty, (b, s) => b.Union(s.Bounds));
 
         foreach (SymbolNode[] row in Rows(root))
         {
@@ -70,13 +80,20 @@ public static class CaseSizes
                 continue;
             }
 
-            double[] tall =
+            SymbolNode self = row.First(s => s.Strokes.Any(strokes.Contains));
+            Bounds[] tall =
             [
                 .. row.Where(s => !s.Strokes.Any(strokes.Contains) && s.Strokes.Length > 0 && s.Value is [var c]
                         && (char.IsAsciiDigit(c) || char.IsAsciiLetterUpper(c) || "bdhlt".Contains(c)))
-                    .Select(s => Height(s.Strokes)).Where(h => h > 0).Order(),
+                    .Select(s => Box(s.Strokes)).Where(b => b.Height > 0),
             ];
-            return tall.Length == 0 ? null : Height(strokes) / tall[tall.Length / 2];
+            if (tall.Length == 0)
+            {
+                return null;
+            }
+
+            double height = Middle(tall.Select(b => b.Height));
+            return self.Value is "p" or "P" ? Rise(Box(strokes).Bottom, Middle(tall.Select(b => b.Bottom)), height) : Box(strokes).Height / height;
         }
 
         return null;
@@ -120,6 +137,12 @@ public static class CaseSizes
         {
             yield return other;
         }
+    }
+
+    private static double Middle(IEnumerable<double> values)
+    {
+        double[] sorted = [.. values.Order()];
+        return sorted[sorted.Length / 2];
     }
 
     private static double? Median(IEnumerable<CaseExample> examples)

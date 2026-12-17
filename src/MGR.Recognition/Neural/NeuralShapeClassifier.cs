@@ -31,7 +31,7 @@ public sealed record PersonalizationOptions
     /// eles. Zero desliga (o padrão): com o modelo v2, 0,05 subia o total de 85,1% para 85,4% nas 40 pessoas "trn" da
     /// UJI com metade dos símbolos ensinados, mas tirava certeza de leituras certas.
     /// </summary>
-    public double UntaughtPenalty { get; init; }
+    public double UntaughtPenalty { get; init; } = 0.05;
 
     /// <summary>
     /// Peso, entre 0 e 1, que o modelo dá às letras de <see cref="NeuralShapeClassifier.RareSymbols"/>: elas

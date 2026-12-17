@@ -22,6 +22,48 @@ public partial class MainWindow
 
     private bool LearnsFromCorrections => _settings.LearnFromCorrections && _settings.UsePersonalProfile;
 
+    /// <summary>Uma correção que ensinou o perfil: as decisões dela na lousa e o perfil antes e depois.</summary>
+    private sealed record Lesson(SymbolDecision[] Decisions, HandwritingProfile Before, HandwritingProfile After);
+
+    private readonly List<Lesson> _lessons = [];
+
+    /// <summary>
+    /// Desfazer uma correção (ou escolher outra leitura para o mesmo símbolo) desfaz também o que ela ensinou. Apagar a
+    /// escrita ou restaurar o manuscrito não: a correção continua verdadeira.
+    /// </summary>
+    private void ForgetUndoneLessons()
+    {
+        BoardDocument document = _history.Document;
+        HandwritingProfile profile = _profile;
+        foreach (Lesson lesson in _lessons.ToList())
+        {
+            bool undone = lesson.Decisions.Any(d => !document.Decisions.Contains(d) && d.StrokeIds.All(id => document.FindStroke(id) is not null)
+                && !document.Decisions.Any(o => o.Kind == SymbolDecisionKind.KeepInk && o.StrokeIds.Overlaps(d.StrokeIds)));
+            if (undone)
+            {
+                _lessons.Remove(lesson);
+                profile = profile.Without(lesson.Before, lesson.After);
+            }
+        }
+
+        if (!ReferenceEquals(profile, _profile))
+        {
+            Remember(profile);
+        }
+    }
+
+    private void Teach(HandwritingProfile profile, IEnumerable<StrokeId> strokes)
+    {
+        if (ReferenceEquals(profile, _profile))
+        {
+            return;
+        }
+
+        HashSet<StrokeId> involved = [.. strokes];
+        _lessons.Add(new Lesson([.. _history.Document.Decisions.Where(d => d.StrokeIds.Overlaps(involved))], _profile, profile));
+        Remember(profile);
+    }
+
     /// <summary>Guarda o perfil e passa a reconhecer com ele; sem conseguir gravar, vale só nesta sessão.</summary>
     private void Remember(HandwritingProfile profile)
     {
@@ -54,11 +96,7 @@ public partial class MainWindow
             : DocumentCommands.Decide(document, [.. targets.Select(t => new SymbolDecision(t.Strokes, SymbolDecisionKind.Label, reading))], "Escolher leitura dos parecidos");
         _history.Execute(command);
         Board.PruneLayouts();
-        if (!ReferenceEquals(profile, _profile))
-        {
-            Remember(profile);
-        }
-
+        Teach(profile, targets.SelectMany(t => t.Strokes));
         _recognition.Reanalyze(area);
     }
 
@@ -143,10 +181,7 @@ public partial class MainWindow
             }
         }
 
-        if (!ReferenceEquals(profile, _profile))
-        {
-            Remember(profile);
-        }
+        Teach(profile, involved);
     }
 
     private static IReadOnlyList<IReadOnlyList<InkPoint>> InkOf(BoardDocument document, IEnumerable<StrokeId> strokes) =>

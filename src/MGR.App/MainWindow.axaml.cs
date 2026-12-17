@@ -120,6 +120,8 @@ public partial class MainWindow : Window
             ShowToast();
         };
         _history.Changed += (_, _) => UpdateCommands();
+        _lessons.Clear();
+        _history.Changed += (_, _) => ForgetUndoneLessons();
         _history.Document.Changed += (_, _) => UpdateTitle();
         Board.Attach(_history, _recognition);
         _session.Opened(document, path);

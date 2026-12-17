@@ -48,6 +48,22 @@ public sealed record HandwritingProfile(ImmutableArray<PersonalSample> Samples)
     /// <summary>Correções de agrupamento feitas na lousa.</summary>
     public ImmutableArray<PairExample> Pairs { get; init; } = [];
 
+    /// <summary>Este perfil sem o que <paramref name="after"/> tem a mais que <paramref name="before"/> (a correção foi desfeita).</summary>
+    public HandwritingProfile Without(HandwritingProfile before, HandwritingProfile after)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(after);
+        HashSet<object> added = new(ReferenceEqualityComparer.Instance);
+        added.UnionWith(after.Samples.Except(before.Samples));
+        added.UnionWith(after.Cases.Where(c => !before.Cases.Any(o => ReferenceEquals(o, c))));
+        added.UnionWith(after.Pairs.Where(p => !before.Pairs.Any(o => ReferenceEquals(o, p))));
+        return new HandwritingProfile([.. Samples.Where(s => !added.Contains(s))])
+        {
+            Cases = [.. Cases.Where(c => !added.Contains(c))],
+            Pairs = [.. Pairs.Where(p => !added.Contains(p))],
+        };
+    }
+
     /// <summary>Quantas correções de agrupamento ficam guardadas (as mais antigas saem).</summary>
     public const int MaxPairs = 100;
 
