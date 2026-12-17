@@ -132,6 +132,13 @@ public sealed record RecognitionOptions
     public bool RestrictLooseGroups { get; init; } = true;
 
     /// <summary>
+    /// Experimento: juntar os traços só pela distância (<see cref="Layout.DistanceGrouping"/>). 0 desliga e usa o
+    /// agrupamento pela leitura; 1 usa um limite único; 2 usa um limite por posição; 3 mistura: a leitura decide, e a
+    /// distância por posição libera grupos de partes soltas que o agrupamento atual recusa.
+    /// </summary>
+    public int DistanceGrouping { get; init; }
+
+    /// <summary>
     /// Quantas formas de juntar os traços são analisadas como fórmula inteira (R22); 1 decide só pelo agrupamento. Fica
     /// em 1: com 6, as fórmulas montadas da UJI subiam de 348 para 361 de 600, mas um "+" cruzado virava "−1" e as
     /// gravações da pessoa caíam de 39 para 36 de 68. Falta uma nota de "isto é um símbolo completo".

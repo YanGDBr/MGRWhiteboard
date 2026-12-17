@@ -48,6 +48,10 @@ class Style:
         self.x_height = rng.uniform(0.55, 0.8)
         self.space = rng.uniform(0.12, 0.4)
         self.script = rng.uniform(0.5, 0.72)
+        if VARIED:
+            self.space = rng.uniform(0.08, 0.6)
+            self.touch = rng.choice([0.0, 0.0, 0.05, 0.15])
+            self.loose = rng.uniform(0.0, 0.08)
         self.drift = rng.uniform(0.0, 0.05)
         self.size_jitter = rng.uniform(0.0, 0.1)
         self.angle = math.radians(rng.gauss(0, 1.5))
@@ -145,6 +149,22 @@ class Ink:
 # Barras de fração às vezes mais curtas que o conteúdo (conjunto "fractions", para o R30).
 SHORT_BARS = False
 
+# Escrita espaçada: nenhum símbolo é posto encostado no vizinho de propósito (nas gravações de mouse isso é raro).
+SPACED = False
+
+# Escrita variada: cada fórmula sorteia o espaço entre símbolos (apertada a bem solta) e o quanto as partes de um
+# símbolo ficam soltas. Serve para o agrupamento não aprender o espaçamento fixo do gerador.
+VARIED = False
+
+
+def loosen(strokes, amount, rng):
+    """Afasta um pouco os traços de um símbolo uns dos outros (barra do F longe da haste, riscos do "=" mais abertos)."""
+    if len(strokes) < 2 or rng.random() > 0.5:
+        return strokes
+    pts = np.concatenate(strokes)
+    size = max(float(np.ptp(pts[:, 0])), float(np.ptp(pts[:, 1])), 1e-6)
+    return [s + np.array([rng.gauss(0, amount), rng.gauss(0, amount)]) * size for s in strokes]
+
 # Traços que cada símbolo costuma ter, no máximo; exemplos com mais são retoques ou ruído da coleta do HWRT.
 MAX_STROKES = {"E": 4, "#": 4, "\\rightleftharpoons": 4, "\\neq": 3, "H": 3, "A": 3, "F": 3, "I": 3, "K": 3, "N": 3,
                "\\pi": 3, "\\leq": 2, "\\geq": 2, "+": 2, "-": 1, "\\cdot": 1, "x": 2, "t": 2, "T": 2, "X": 2}
@@ -203,11 +223,14 @@ def layout(node, style: Style, ink: Ink, rng: random.Random):
     """Monta a tinta de um nó: ("sym", rótulo), ("row", [nós]), ("sup", base, row), ("sub", base, row), ("frac", num, den)."""
     kind = node[0]
     if kind == "sym" and (real := ink.real_size(node[1])) is not None:
+        if VARIED:
+            real = loosen(real, style.loose, rng)
         left = min(s[:, 0].min() for s in real)
         dy = rng.gauss(0, style.drift)
         return Box([(node[1], [s + np.array([-left, dy]) for s in real])])
     if kind == "sym":
-        return place(ink.strokes(node[1]), node[1], style, rng)
+        drawn = ink.strokes(node[1])
+        return place(loosen(drawn, style.loose, rng) if VARIED else drawn, node[1], style, rng)
     if kind == "row":
         out = Box()
         cursor = 0.0
@@ -217,6 +240,10 @@ def layout(node, style: Style, ink: Ink, rng: random.Random):
                 continue
             left, _, right, _ = box.bounds()
             gap = style.space * rng.uniform(0.7, 1.3) if rng.random() > 0.12 else rng.uniform(-0.06, 0.03)
+            if VARIED:
+                gap = style.space * rng.uniform(0.6, 1.5) if rng.random() >= style.touch else rng.uniform(-0.06, 0.03)
+            if SPACED:
+                gap = max(style.space, 0.2) * rng.uniform(0.9, 1.7)
             if child[0] == "sym" and child[1] in OPERATORS or out.symbols and out.symbols[-1][0] in OPERATORS:
                 gap *= 1.4
             if not out.symbols:
@@ -244,7 +271,7 @@ def layout(node, style: Style, ink: Ink, rng: random.Random):
             dy = (bt + 0.45 * height) - sb + rng.gauss(0, 0.05)
         else:
             dy = (bb - 0.35 * height) - st + rng.gauss(0, 0.05)
-        dx = br + (rng.uniform(0.02, 0.12) if rng.random() > 0.2 else rng.uniform(-0.06, 0.0)) - sl
+        dx = br + (rng.uniform(0.2, 0.7) * style.space if VARIED and rng.random() >= style.touch else rng.uniform(0.08, 0.25) if SPACED else rng.uniform(0.02, 0.12) if rng.random() > 0.2 else rng.uniform(-0.06, 0.0)) - sl
         return Box(base.symbols + script.shifted(dx, dy).symbols)
     if kind == "sqrt":
         # Raiz: o "visto" à esquerda e a barra em cima do radicando, num traço só ou em dois seguidos.
@@ -287,6 +314,8 @@ def layout(node, style: Style, ink: Ink, rng: random.Random):
         bar = bar.shifted(-bl, -0.42 - (bt + bb) / 2)
         bl, bt, br, bb = bar.bounds()
         gap = rng.uniform(0.08, 0.22) if rng.random() > 0.3 else rng.uniform(-0.04, 0.02)
+        if SPACED:
+            gap = rng.uniform(0.12, 0.35)
         num = num.shifted((width - (nr - nl)) / 2 - nl + rng.uniform(-0.08, 0.08), bt - gap - nb)
         den = den.shifted((width - (dr - dl)) / 2 - dl + rng.uniform(-0.08, 0.08), bb + gap - dt)
         # A barra vem depois do numerador ou antes dele, como as pessoas fazem.
@@ -568,10 +597,14 @@ def main():
     parser.add_argument("--source", choices=["unseen", "train"], default="unseen")
     parser.add_argument("--uji", choices=["train", "dev", "tst"], help="letras de pessoas da UJI: train (32 do treino), dev (8, para escolher) ou tst (20, nota final)")
     parser.add_argument("--calibracao", action="store_true", help="por pessoa da UJI: cópia das fórmulas de calibração e fórmulas novas")
+    parser.add_argument("--variado", action="store_true", help="espaçamento e partes soltas sorteados por fórmula (treino do agrupamento)")
+    parser.add_argument("--espacado", action="store_true", help="símbolos com folga entre si, sem encostar no vizinho de propósito")
     parser.add_argument("--fracoes", action="store_true", help="só frações, metade com a barra mais curta que o conteúdo")
     args = parser.parse_args()
-    global SHORT_BARS
+    global SHORT_BARS, SPACED, VARIED
     SHORT_BARS = args.fracoes
+    SPACED = args.espacado
+    VARIED = args.variado
     rng = random.Random(args.seed)
     ink = Ink(rng, args.source)
     if args.uji:

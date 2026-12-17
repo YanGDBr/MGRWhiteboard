@@ -68,6 +68,18 @@ public sealed class StrokeGrouper
             result.Add(new SymbolHypothesis([dot], [new ShapeCandidate(ShapeClasses.Dot, 0, false)]));
         }
 
+        if (_options.DistanceGrouping is 1 or 2)
+        {
+            // Experimento: cada ilha de traços ligados pela distância é um símbolo; a leitura não opina.
+            foreach (int[] island in ConnectedComponents(DistanceLinks(prepared, byPosition: _options.DistanceGrouping == 2)))
+            {
+                ImmutableArray<Stroke> ink = [.. island.Select(i => prepared.Free[i])];
+                result.Add(WithoutTallDot(new SymbolHypothesis(ink, Classify(ink)), prepared.Typical));
+            }
+
+            return [(result, 0)];
+        }
+
         (Stroke[] free, HashSet<int>[] neighbors, HashSet<int>[] strong, double typical) = (prepared.Free, prepared.Neighbors, prepared.Strong, prepared.Typical);
         double[,] separation = _options.PairModelWeight > 0 ? PairCosts(prepared) : SeparationCosts(free, strong);
         var parts = new List<List<(List<SymbolHypothesis> Symbols, double Cost)>>();
@@ -97,6 +109,24 @@ public sealed class StrokeGrouper
                 return ((IReadOnlyList<SymbolHypothesis>)symbols, picked.Sum(p => p.Cost - p.Symbols.Sum(ReadingCost)));
             }),
         ];
+    }
+
+    private static HashSet<int>[] DistanceLinks(Prepared prepared, bool byPosition)
+    {
+        HashSet<int>[] links = [.. prepared.Free.Select(_ => new HashSet<int>())];
+        for (int a = 0; a < links.Length; a++)
+        {
+            for (int b = a + 1; b < links.Length; b++)
+            {
+                if (DistanceGrouping.SameSymbol(prepared.Free[a], prepared.Free[b], prepared.Order[b] - prepared.Order[a], prepared.Typical, byPosition))
+                {
+                    links[a].Add(b);
+                    links[b].Add(a);
+                }
+            }
+        }
+
+        return links;
     }
 
     private static double ReadingCost(SymbolHypothesis symbol) =>
@@ -151,7 +181,18 @@ public sealed class StrokeGrouper
         // Posição de cada traço livre na ordem de tempo de todos (os pontos também contam como traços no meio).
         int[] order = [.. Enumerable.Range(0, candidates.Length).Where(i => !dot[i])];
         (HashSet<int>[] neighbors, HashSet<int>[] strong) = BuildProximityGraph(free);
-        return new Prepared(free, [.. candidates.Where((_, i) => dot[i])], order, neighbors, strong, typical);
+        var prepared = new Prepared(free, [.. candidates.Where((_, i) => dot[i])], order, neighbors, strong, typical);
+        if (_options.DistanceGrouping == 3)
+        {
+            HashSet<int>[] links = DistanceLinks(prepared, byPosition: true);
+            for (int i = 0; i < links.Length; i++)
+            {
+                neighbors[i].UnionWith(links[i]);
+                strong[i].UnionWith(links[i]);
+            }
+        }
+
+        return prepared;
     }
 
     /// <summary>
