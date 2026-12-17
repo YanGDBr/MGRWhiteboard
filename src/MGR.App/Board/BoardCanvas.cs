@@ -366,9 +366,15 @@ public sealed partial class BoardCanvas : Control
         Focus();
         PointerPointProperties properties = e.GetCurrentPoint(this).Properties;
         Point screen = e.GetPosition(this);
+        _doubtClick = null;
 
         if (properties.IsMiddleButtonPressed || ((_spaceHeld || Tool == BoardTool.Hand) && properties.IsLeftButtonPressed))
         {
+            if (Tool == BoardTool.Hand && !_spaceHeld && !properties.IsMiddleButtonPressed)
+            {
+                BeginDoubtClick(e, screen);
+            }
+
             _panning = true;
             _lastPanPoint = screen;
             e.Pointer.Capture(this);
@@ -483,6 +489,11 @@ public sealed partial class BoardCanvas : Control
                 _lassoing = true;
             }
 
+            if (!additive && (_dragging || _lassoing))
+            {
+                BeginDoubtClick(e, screen);
+            }
+
             InvalidateVisual();
             return;
         }
@@ -564,6 +575,7 @@ public sealed partial class BoardCanvas : Control
     {
         base.OnPointerMoved(e);
         Point screen = e.GetPosition(this);
+        TrackDoubtClick(e, screen);
         if (_panning)
         {
             _viewport.PanByScreen(screen - _lastPanPoint);
@@ -656,10 +668,12 @@ public sealed partial class BoardCanvas : Control
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
+        DoubtTarget? doubt = FinishDoubtClick(e);
         e.Pointer.Capture(null);
         if (_panning)
         {
             _panning = false;
+            RequestDoubtPanel(doubt);
             return;
         }
 
@@ -731,7 +745,7 @@ public sealed partial class BoardCanvas : Control
         {
             _dragging = false;
             _guides.Clear();
-            Vector offset = _dragOffset;
+            Vector offset = doubt is null ? _dragOffset : default;
             _dragOffset = default;
             _history.Execute(DocumentCommands.TransformSelection(
                 _history.Document, _selection, _selectedItems, Transform2D.Translation(offset.X, offset.Y), "Mover"));
@@ -750,6 +764,7 @@ public sealed partial class BoardCanvas : Control
         }
 
         InvalidateVisual();
+        RequestDoubtPanel(doubt);
     }
 
     /// <summary>Roda do mouse (e o touchpad): rola a lousa, ou dá zoom se a pessoa preferir.</summary>
@@ -1440,6 +1455,7 @@ public sealed partial class BoardCanvas : Control
         IBrush ink = color ?? ExpressionBrush(expression);
         _painter.Draw(context, layout, LayoutOrigin(expression, layout), FormulaPainter.SeedOf(expression.Id),
             strokes => strokes.Any(_erasing.Contains) ? MutedBrush : ink);
+        DrawDoubts(context, expression);
     }
 
     /// <summary>Notação de uma fórmula digitada (reaproveitada enquanto o item não muda); nula se o texto não é uma fórmula válida.</summary>
@@ -1508,16 +1524,7 @@ public sealed partial class BoardCanvas : Control
         var probe = new Bounds(board.X, board.Y, board.X, board.Y);
         foreach (ConvertedExpression expression in Document?.Expressions ?? [])
         {
-            (MathLayout layout, _) = LayoutFor(expression);
-            Point origin = LayoutOrigin(expression, layout);
-            List<(Bounds Box, string Text, IReadOnlyList<StrokeId> Strokes)> parts =
-            [
-                .. layout.Glyphs.Select(g => (new Bounds(origin.X + g.X, origin.Y + g.Top, origin.X + g.X + g.Metrics.Width, origin.Y + g.Bottom), g.Text, (IReadOnlyList<StrokeId>)g.SourceStrokes)),
-                .. layout.Rules.Select(r => (new Bounds(origin.X + r.X, origin.Y + r.Y, origin.X + r.X + r.Width, origin.Y + r.Y + r.Thickness), "—", (IReadOnlyList<StrokeId>)r.SourceStrokes)),
-                // No sinal da raiz, só a parte da ponta (o traço de cima cobre o radicando, que tem os próprios alvos).
-                .. layout.Paths.Select(p => (new Bounds(origin.X + p.Left, origin.Y + p.Top, origin.X + (p.Label == "√" ? p.Points[^2].X : p.Right), origin.Y + p.Bottom), p.Label, (IReadOnlyList<StrokeId>)p.SourceStrokes)),
-            ];
-            parts.Sort((a, b) => a.Box.Left.CompareTo(b.Box.Left));
+            List<SymbolPart> parts = SymbolParts(expression);
             for (int i = 0; i < parts.Count; i++)
             {
                 double distance = parts[i].Box.Contains(board.X, board.Y) ? 0 : parts[i].Box.DistanceTo(probe);
@@ -1529,6 +1536,23 @@ public sealed partial class BoardCanvas : Control
                 }
             }
         }
+    }
+
+    private sealed record SymbolPart(Bounds Box, string Text, IReadOnlyList<StrokeId> Strokes);
+
+    private List<SymbolPart> SymbolParts(ConvertedExpression expression)
+    {
+        (MathLayout layout, _) = LayoutFor(expression);
+        Point origin = LayoutOrigin(expression, layout);
+        List<SymbolPart> parts =
+        [
+            .. layout.Glyphs.Select(g => new SymbolPart(new Bounds(origin.X + g.X, origin.Y + g.Top, origin.X + g.X + g.Metrics.Width, origin.Y + g.Bottom), g.Text, g.SourceStrokes)),
+            .. layout.Rules.Select(r => new SymbolPart(new Bounds(origin.X + r.X, origin.Y + r.Y, origin.X + r.X + r.Width, origin.Y + r.Y + r.Thickness), "—", r.SourceStrokes)),
+            // No sinal da raiz, só a parte da ponta (o traço de cima cobre o radicando, que tem os próprios alvos).
+            .. layout.Paths.Select(p => new SymbolPart(new Bounds(origin.X + p.Left, origin.Y + p.Top, origin.X + (p.Label == "√" ? p.Points[^2].X : p.Right), origin.Y + p.Bottom), p.Label, p.SourceStrokes)),
+        ];
+        parts.Sort((a, b) => a.Box.Left.CompareTo(b.Box.Left));
+        return parts;
     }
 
     /// <summary>Clique direito sobre um símbolo convertido ou uma sugestão em dúvida.</summary>

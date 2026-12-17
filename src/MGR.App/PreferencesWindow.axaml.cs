@@ -97,6 +97,7 @@ public partial class PreferencesWindow : Window
         HudBox.SelectionChanged += (_, _) => Change(s => s with { HudSize = HudSizes[Math.Max(0, HudBox.SelectedIndex)] });
         SnapCheck.IsCheckedChanged += (_, _) => Change(s => s with { SnapToGuides = SnapCheck.IsChecked == true });
         AutoConvertCheck.IsCheckedChanged += (_, _) => Change(s => s with { AutoConvert = AutoConvertCheck.IsChecked == true });
+        MarkDoubtfulSymbolsCheck.IsCheckedChanged += (_, _) => Change(s => s with { MarkDoubtfulSymbols = MarkDoubtfulSymbolsCheck.IsChecked == true });
         ReopenCheck.IsCheckedChanged += (_, _) => Change(s => s with { ReopenLastBoard = ReopenCheck.IsChecked == true });
         LetterStyleBox.SelectionChanged += (_, _) => Change(s => s with { LetterStyle = LetterStyles[Math.Max(0, LetterStyleBox.SelectedIndex)] });
         ConversionBox.SelectionChanged += (_, _) => Change(s => s with { Conversion = Conversions[Math.Max(0, ConversionBox.SelectedIndex)] });
@@ -125,6 +126,7 @@ public partial class PreferencesWindow : Window
         HudBox.SelectedIndex = Array.IndexOf(HudSizes, settings.HudSize);
         SnapCheck.IsChecked = settings.SnapToGuides;
         AutoConvertCheck.IsChecked = settings.AutoConvert;
+        MarkDoubtfulSymbolsCheck.IsChecked = settings.MarkDoubtfulSymbols;
         ReopenCheck.IsChecked = settings.ReopenLastBoard;
         LetterStyleBox.SelectedIndex = Array.IndexOf(LetterStyles, settings.LetterStyle);
         ConversionBox.SelectedIndex = Array.IndexOf(Conversions, settings.Conversion);

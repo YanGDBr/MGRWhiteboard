@@ -141,7 +141,14 @@ public sealed class FormulaContext
     /// Escolhe de novo a leitura de cada símbolo pelo contexto. Devolve as hipóteses com as leituras em nova ordem
     /// e probabilidades com o contexto (para a confiança), ou nulo se nada mudou de ordem.
     /// </summary>
-    public IReadOnlyList<SymbolHypothesis>? Rerank(MathNode root, IReadOnlyList<SymbolHypothesis> symbols, RecognitionOptions options)
+    public IReadOnlyList<SymbolHypothesis>? Rerank(MathNode root, IReadOnlyList<SymbolHypothesis> symbols, RecognitionOptions options) =>
+        Read(root, symbols, options).Symbols;
+
+    /// <summary>
+    /// O mesmo, com a nota da expressão: log da chance da melhor sequência, somando a leitura de cada símbolo e o
+    /// contexto. Serve para comparar formas diferentes de juntar os mesmos traços.
+    /// </summary>
+    public (IReadOnlyList<SymbolHypothesis>? Symbols, double Score) Read(MathNode root, IReadOnlyList<SymbolHypothesis> symbols, RecognitionOptions options)
     {
         ArgumentNullException.ThrowIfNull(root);
         ArgumentNullException.ThrowIfNull(symbols);
@@ -168,12 +175,14 @@ public sealed class FormulaContext
             // demais leituras do classificador com chance razoável.
             ShapeCandidate first = hypothesis.Candidates[0];
             var alternatives = new List<Alternative> { new(token, first, first.Probability) };
+            AddVariants(alternatives, first, options);
             foreach (ShapeCandidate c in hypothesis.Candidates.Skip(1))
             {
                 if (!c.IsJunk && c.Probability >= options.ContextMinProbability && alternatives.Count < options.ContextAlternatives
                     && alternatives.All(a => a.Token != c.ShapeClass))
                 {
                     alternatives.Add(new Alternative(c.ShapeClass, c, c.Probability));
+                    AddVariants(alternatives, c, options);
                 }
             }
 
@@ -181,14 +190,24 @@ public sealed class FormulaContext
         }
 
         items.Add(Item.Fixed(End));
+        double[][] emission = [.. items.Select(i => i.Alternatives.Select(a => Emission(a, i.Hypothesis is not null, options)).ToArray())];
+        int[] best = Viterbi(items, emission, options.ContextWeight);
+
+        // Símbolos que não entram na escolha (rabisco, forma sem leitura) contam pela própria leitura.
+        double score = items.Select((item, i) => emission[i][best[i]]).Sum()
+            + symbols.Where(h => h.ForcedLabel is null && !items.Any(i => ReferenceEquals(i.Hypothesis, h)))
+                .Sum(h => Math.Log(Math.Max(h.Candidates.Where(c => !c.IsJunk).Select(c => c.HasProbability ? c.Probability : 1).DefaultIfEmpty(0).Max(), 1e-6)));
+        for (int i = 1; i < items.Count; i++)
+        {
+            score += options.ContextWeight * Transition(i == 1 ? Start : items[i - 2].Alternatives[best[i - 2]].Token,
+                items[i - 1].Alternatives[best[i - 1]].Token, items[i].Alternatives[best[i]].Token);
+        }
+
         // Um símbolo sozinho não tem contexto: a leitura fica com o classificador.
         if (!items.Any(i => i.Hypothesis is not null) || items.Count - 2 < 2)
         {
-            return null;
+            return (null, score);
         }
-
-        double[][] emission = [.. items.Select(i => i.Alternatives.Select(a => Emission(a, i.Hypothesis is not null, options)).ToArray())];
-        int[] best = Viterbi(items, emission, options.ContextWeight);
 
         bool changed = false;
         var replaced = new Dictionary<SymbolHypothesis, SymbolHypothesis>(ReferenceEqualityComparer.Instance);
@@ -216,9 +235,22 @@ public sealed class FormulaContext
             replaced[item.Hypothesis] = WithReadings(item.Hypothesis, item.Alternatives, posterior, best[i], options);
         }
 
-        return changed || options.ContextConfidence
+        return (changed || options.ContextConfidence
             ? [.. symbols.Select(s => replaced.TryGetValue(s, out SymbolHypothesis? r) ? r : s)]
-            : null;
+            : null, score);
+    }
+
+    /// <summary>As letras que o app junta a este símbolo (l, I e O), com a parte delas na certeza.</summary>
+    private static void AddVariants(List<Alternative> alternatives, ShapeCandidate candidate, RecognitionOptions options)
+    {
+        foreach ((string label, double share) in options.ContextLetters ? candidate.Variants ?? [] : [])
+        {
+            double probability = candidate.Probability * share;
+            if (probability >= options.ContextMinProbability && alternatives.All(a => a.Token != label))
+            {
+                alternatives.Add(new Alternative(label, new ShapeCandidate(label, -Math.Log(probability), false, probability), probability));
+            }
+        }
     }
 
     private double Emission(Alternative alternative, bool variable, RecognitionOptions options)

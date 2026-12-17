@@ -32,7 +32,16 @@ public sealed class StrokeGrouper
     }
 
     /// <summary>Agrupa os traços em símbolos. Traços marcados para ficar manuscritos não entram.</summary>
-    public IReadOnlyList<SymbolHypothesis> Group(IReadOnlyList<Stroke> strokes, IReadOnlyList<SymbolDecision> decisions)
+    public IReadOnlyList<SymbolHypothesis> Group(IReadOnlyList<Stroke> strokes, IReadOnlyList<SymbolDecision> decisions) =>
+        Alternatives(strokes, decisions, 1)[0].Symbols;
+
+    /// <summary>
+    /// As melhores formas de juntar os traços, da mais barata para a mais cara (R22): a primeira é a de
+    /// <see cref="Group"/>; cada uma das outras muda um trecho. O custo é só a parte que não é leitura (quantidade de
+    /// símbolos, traços separados), para quem analisa a fórmula inteira somar a leitura com o contexto.
+    /// </summary>
+    public IReadOnlyList<(IReadOnlyList<SymbolHypothesis> Symbols, double Cost)> Alternatives(
+        IReadOnlyList<Stroke> strokes, IReadOnlyList<SymbolDecision> decisions, int count)
     {
         ArgumentNullException.ThrowIfNull(strokes);
         ArgumentNullException.ThrowIfNull(decisions);
@@ -61,26 +70,37 @@ public sealed class StrokeGrouper
 
         (Stroke[] free, HashSet<int>[] neighbors, HashSet<int>[] strong, double typical) = (prepared.Free, prepared.Neighbors, prepared.Strong, prepared.Typical);
         double[,] separation = _options.PairModelWeight > 0 ? PairCosts(prepared) : SeparationCosts(free, strong);
-        var automatic = new List<SymbolHypothesis>();
+        var parts = new List<List<(List<SymbolHypothesis> Symbols, double Cost)>>();
         foreach (int[] component in ConnectedComponents(neighbors))
         {
-            List<SymbolHypothesis>? partition = component.Length <= MaxStrokesPerSearch
-                ? BestPartition(free, component, neighbors, strong, separation, typical)
+            List<(List<SymbolHypothesis>, double)>? partitions = component.Length <= MaxStrokesPerSearch
+                ? BestPartitions(free, component, neighbors, strong, separation, typical, count)
                 : null;
-            if (partition is null)
-            {
-                // Sem uma partição confiável, a hipótese sem candidatos mantém o componente manuscrito.
-                automatic.Add(new SymbolHypothesis([.. component.Select(i => free[i])], []));
-            }
-            else
-            {
-                automatic.AddRange(partition);
-            }
+            // Sem uma partição confiável, a hipótese sem candidatos mantém o componente manuscrito.
+            parts.Add(partitions ?? [([new SymbolHypothesis([.. component.Select(i => free[i])], [])], 0)]);
         }
 
-        result.AddRange(automatic.Select(h => WithoutTallDot(h, typical)).OrderBy(h => h.Strokes[0].StartTimeMs));
-        return result;
+        // A melhor de cada trecho, e depois uma troca por vez, das mais baratas para as mais caras.
+        var choices = new List<(int Part, int Rank, double Extra)> { (-1, 0, 0) };
+        choices.AddRange(parts.SelectMany((p, i) => p.Skip(1).Select((x, r) => (i, r + 1, x.Cost - p[0].Cost)))
+            .Where(c => c.Item3 <= _options.AlternativeMaxCost).OrderBy(c => c.Item3).Take(count - 1));
+        return
+        [
+            .. choices.Select(choice =>
+            {
+                var picked = parts.Select((p, i) => p[i == choice.Part ? choice.Rank : 0]).ToList();
+                SymbolHypothesis[] symbols =
+                [
+                    .. result,
+                    .. picked.SelectMany(p => p.Symbols).Select(h => WithoutTallDot(h, typical)).OrderBy(h => h.Strokes[0].StartTimeMs),
+                ];
+                return ((IReadOnlyList<SymbolHypothesis>)symbols, picked.Sum(p => p.Cost - p.Symbols.Sum(ReadingCost)));
+            }),
+        ];
     }
+
+    private static double ReadingCost(SymbolHypothesis symbol) =>
+        -Math.Log(Math.Max(symbol.Candidates.Where(c => !c.IsJunk && c.HasProbability).Select(c => c.Probability).DefaultIfEmpty(0).Max(), 1e-6));
 
     /// <summary>
     /// Um risco em pé do tamanho de um símbolo não é ponto: o modelo vê o desenho normalizado, sem o tamanho, e divide a
@@ -100,7 +120,7 @@ public sealed class StrokeGrouper
             [.. symbol.Candidates.Where(c => !IsDot(c)).Select(c =>
             {
                 double p = c.Probability * (rest + dot) / rest;
-                return new ShapeCandidate(c.ShapeClass, -Math.Log(Math.Max(p, 1e-12)), c.FromPersonalTemplate, p);
+                return new ShapeCandidate(c.ShapeClass, -Math.Log(Math.Max(p, 1e-12)), c.FromPersonalTemplate, p) { Variants = c.Variants };
             })]);
     }
 
@@ -236,13 +256,13 @@ public sealed class StrokeGrouper
     private static string CacheKey(ImmutableArray<Stroke> strokes) =>
         string.Join('|', strokes.Select(s => $"{s.Id.Value:N}:{s.Version}").Order(StringComparer.Ordinal));
 
-    private List<SymbolHypothesis>? BestPartition(
-        Stroke[] strokes, int[] component, HashSet<int>[] neighbors, HashSet<int>[] strong, double[,] separation, double typical)
+    private List<(List<SymbolHypothesis> Symbols, double Cost)>? BestPartitions(
+        Stroke[] strokes, int[] component, HashSet<int>[] neighbors, HashSet<int>[] strong, double[,] separation, double typical, int count)
     {
         if (component.Length == 1)
         {
             Stroke stroke = strokes[component[0]];
-            return [new SymbolHypothesis([stroke], Classify([stroke]))];
+            return [([new SymbolHypothesis([stroke], Classify([stroke]))], 0)];
         }
 
         // Limita tanto os grupos a classificar quanto as transições da busca combinatória.
@@ -293,7 +313,14 @@ public sealed class StrokeGrouper
                     (taught || multiPart)
                     && Math.Max(hypothesis.Bounds.Width, hypothesis.Bounds.Height) <= _options.PersonalGroupMaxSize * typical
                     && !BarServesAFraction(ink, strokes, typical));
-                double cost = accepted ? GroupCost(hypothesis) : double.PositiveInfinity;
+                // Nas alternativas, outro símbolo de partes soltas (o F com as barras afastadas da haste) pode concorrer,
+                // com um custo: a fórmula inteira decide. Precisa ser lido com certeza e ter tamanho de símbolo.
+                bool loose = !accepted && count > 1 && best.HasProbability && best.Probability >= _options.MultiPartProbability
+                    && !hypothesis.Candidates[0].IsJunk
+                    && Math.Max(hypothesis.Bounds.Width, hypothesis.Bounds.Height) <= _options.PersonalGroupMaxSize * typical
+                    && !BarServesAFraction(ink, strokes, typical);
+                accepted |= loose;
+                double cost = accepted ? GroupCost(hypothesis) + (loose ? _options.LooseGroupCost : 0) : double.PositiveInfinity;
                 if (accepted && hypothesis.Candidates is [{ HasProbability: true }, ..])
                 {
                     cost += CutCost(group);
@@ -326,31 +353,31 @@ public sealed class StrokeGrouper
         }
 
         // Programação dinâmica sobre o conjunto de traços já cobertos: sempre cobre o primeiro
-        // traço ainda livre com um dos grupos que o contêm.
-        var memo = new Dictionary<ulong, (double Cost, ulong Group)>();
+        // traço ainda livre com um dos grupos que o contêm. Cada estado guarda as "count" melhores continuações.
+        var memo = new Dictionary<ulong, List<(double Cost, ulong Group, int Next)>>();
         ulong all = (1UL << component.Length) - 1;
         int remainingSteps = MaxPartitionSteps;
+        List<(double Cost, ulong Group, int Next)> finished = [(0, 0, 0)];
 
-        double Solve(ulong covered)
+        List<(double Cost, ulong Group, int Next)>? Solve(ulong covered)
         {
             if (covered == all)
             {
-                return 0;
+                return finished;
             }
 
-            if (memo.TryGetValue(covered, out var cached))
+            if (memo.TryGetValue(covered, out List<(double Cost, ulong Group, int Next)>? cached))
             {
-                return cached.Cost;
+                return cached;
             }
 
             int first = BitOperations.TrailingZeroCount(~covered);
-            double bestCost = double.PositiveInfinity;
-            ulong bestGroup = 0;
+            var best = new List<(double Cost, ulong Group, int Next)>(count + 1);
             foreach (ulong group in groupsStartingAt[first])
             {
                 if (--remainingSteps < 0)
                 {
-                    return double.PositiveInfinity;
+                    return null;
                 }
 
                 if ((group & covered) != 0)
@@ -358,39 +385,55 @@ public sealed class StrokeGrouper
                     continue;
                 }
 
-                double remainder = Solve(covered | group);
-                if (remainingSteps < 0)
+                if (Solve(covered | group) is not { } remainder)
                 {
-                    return double.PositiveInfinity;
+                    return null;
                 }
 
-                double cost = CostOfGroup(group) + remainder;
-                if (cost < bestCost)
+                double own = CostOfGroup(group);
+                for (int rank = 0; rank < remainder.Count && !double.IsPositiveInfinity(own); rank++)
                 {
-                    bestCost = cost;
-                    bestGroup = group;
+                    double cost = own + remainder[rank].Cost;
+                    int at = best.FindIndex(b => cost < b.Cost);
+                    if (at < 0 && best.Count >= count)
+                    {
+                        break;
+                    }
+
+                    best.Insert(at < 0 ? best.Count : at, (cost, group, rank));
+                    if (best.Count > count)
+                    {
+                        best.RemoveAt(count);
+                    }
                 }
             }
 
-            memo[covered] = (bestCost, bestGroup);
-            return bestCost;
+            memo[covered] = best;
+            return best;
         }
 
-        if (double.IsPositiveInfinity(Solve(0)))
+        if (Solve(0) is not { Count: > 0 } solutions)
         {
             return null;
         }
 
-        var result = new List<SymbolHypothesis>();
-        ulong state = 0;
-        while (state != all)
-        {
-            ulong group = memo[state].Group;
-            result.Add(hypotheses[group].Hypothesis);
-            state |= group;
-        }
+        return
+        [
+            .. solutions.Select((solution, rank) =>
+            {
+                var symbols = new List<SymbolHypothesis>();
+                ulong state = 0;
+                for (int at = rank; state != all;)
+                {
+                    (_, ulong group, int next) = memo[state][at];
+                    symbols.Add(hypotheses[group].Hypothesis);
+                    state |= group;
+                    at = next;
+                }
 
-        return result;
+                return (symbols, solution.Cost);
+            }),
+        ];
     }
 
     /// <summary>Verdadeiro se algum segmento de um traço cruza algum segmento do outro.</summary>

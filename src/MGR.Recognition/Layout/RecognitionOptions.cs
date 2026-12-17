@@ -132,6 +132,35 @@ public sealed record RecognitionOptions
     public bool RestrictLooseGroups { get; init; } = true;
 
     /// <summary>
+    /// Quantas formas de juntar os traços são analisadas como fórmula inteira (R22); 1 decide só pelo agrupamento. Fica
+    /// em 1: com 6, as fórmulas montadas da UJI subiam de 348 para 361 de 600, mas um "+" cruzado virava "−1" e as
+    /// gravações da pessoa caíam de 39 para 36 de 68. Falta uma nota de "isto é um símbolo completo".
+    /// </summary>
+    public int GroupingAlternatives { get; init; } = 1;
+
+    /// <summary>
+    /// O contexto pode escolher as letras que o app junta a algarismos (I e l no "1", O no "0"). Desligado: não trouxe
+    /// acerto e transformava "1+1" em "l+1".
+    /// </summary>
+    public bool ContextLetters { get; init; }
+
+    /// <summary>Custo a mais, em −log p, que uma forma alternativa de juntar os traços pode ter para ser analisada.</summary>
+    public double AlternativeMaxCost { get; init; } = 3;
+
+    /// <summary>Vantagem mínima, em log, para a fórmula de uma alternativa tomar o lugar da melhor do agrupamento.</summary>
+    public double AlternativeMargin { get; init; } = 2;
+
+    /// <summary>
+    /// Custo de cada símbolo a mais na comparação entre formas de juntar: um pedaço de símbolo costuma ser lido com
+    /// certeza (um "D" partido dá um ótimo "1" e um "3"), e sem isto partir pareceria melhor. Calibrado nas 8 pessoas de
+    /// escolha da UJI: 348 fórmulas certas de 600 sem alternativas, 333 com custo zero e 361 com 1,5.
+    /// </summary>
+    public double AlternativeSymbolCost { get; init; } = 1.5;
+
+    /// <summary>Custo de juntar partes soltas de um símbolo que não costuma tê-las (só nas alternativas).</summary>
+    public double LooseGroupCost { get; init; } = 1.5;
+
+    /// <summary>
     /// Usa o contexto da expressão (<see cref="FormulaContext"/>) para rever a leitura de cada símbolo. Calibrado no
     /// conjunto sintético (pessoas do HWRT que o modelo não viu) e conferido nas gravações de treino da pessoa.
     /// </summary>

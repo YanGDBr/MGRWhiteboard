@@ -154,6 +154,36 @@ public sealed class GroupingAndContextTests
         Assert.Equal(Read(RecognitionOptions.Default with { UseFormulaContext = false }), Read(RecognitionOptions.Default));
     }
 
+    [Fact]
+    public void AlternativesStartWithTheBestAndCoverTheSameStrokes()
+    {
+        if (NeuralShapeClassifier.CreateDefault() is not { } neural)
+        {
+            return;
+        }
+
+        Stroke[] strokes = [Line(0, 0, 0, 60, 0), Line(36, 0, 36, 60, 300), Line(0, 30, 44, 30, 600)];
+        var grouper = new StrokeGrouper(neural);
+        var alternatives = grouper.Alternatives(strokes, [], 4);
+
+        Assert.Equal(grouper.Group(strokes, []).Select(h => h.BestShape), alternatives[0].Symbols.Select(h => h.BestShape));
+        Assert.InRange(alternatives.Count, 2, 4);
+        Assert.All(alternatives, a => Assert.Equal(strokes.Select(s => s.Id).ToHashSet(), a.Symbols.SelectMany(h => h.StrokeIds).ToHashSet()));
+    }
+
+    [Fact]
+    public void ContextCanPreferTheLetterThatTheAppMergesIntoADigit()
+    {
+        // "I=F·Δt": o "I" chega como "1", com a letra guardada como variante.
+        SymbolHypothesis one = Read(0, 0, 4, 40, ("1", 0.95));
+        one = new SymbolHypothesis(one.Strokes, [one.Candidates[0] with { Variants = [("I", 0.6)] }]);
+        List<SymbolHypothesis> symbols = [one, Read(14, 16, 34, 26, ("=", 0.99)), Read(44, 0, 64, 40, ("F", 0.99)), Read(70, 18, 72, 20, ("·", 0.99)),
+            Read(80, 0, 100, 40, ("Δ", 0.99)), Read(104, 0, 116, 40, ("t", 0.99))];
+
+        var reranked = FormulaContext.Default!.Rerank(LayoutParser.Parse(symbols), symbols, RecognitionOptions.Default with { ContextLetters = true }) ?? symbols;
+        Assert.Contains(reranked[0].Candidates, c => c.ShapeClass == "I");
+    }
+
     private static SymbolHypothesis Read(double left, double top, double right, double bottom, params (string Label, double P)[] readings) =>
         new([Stroke.Create([new InkPoint(left, top, (long)(left * 10)), new InkPoint(right, bottom, (long)(left * 10) + 5)], StrokeKind.Formula)],
             [.. readings.Select(r => new ShapeCandidate(r.Label, -Math.Log(r.P), false, r.P))]);

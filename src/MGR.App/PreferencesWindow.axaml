@@ -122,6 +122,7 @@
           </StackPanel>
 
           <CheckBox x:Name="AutoConvertCheck" Content="{DynamicResource Prefs.AutoConvert}" />
+          <CheckBox x:Name="MarkDoubtfulSymbolsCheck" Content="{DynamicResource Prefs.MarkDoubtfulSymbols}" />
 
           <StackPanel Spacing="6">
             <TextBlock x:Name="DelayLabel" />

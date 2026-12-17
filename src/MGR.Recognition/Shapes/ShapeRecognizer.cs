@@ -17,6 +17,12 @@ public readonly record struct ShapeCandidate(string ShapeClass, double Distance,
     /// <summary>Rótulo da classe de lixo do modelo neural (rabisco ou grupo de traços errado).</summary>
     public const string Junk = "<junk>";
 
+    /// <summary>
+    /// Letras que o app junta a este símbolo (l e I no "1", O no "0") e a parte da probabilidade que veio de cada uma: o
+    /// contexto da expressão pode preferir a letra. Nulo quando não há.
+    /// </summary>
+    public IReadOnlyList<(string Label, double Share)>? Variants { get; init; }
+
     public bool HasProbability => !double.IsNaN(Probability);
 
     public bool IsJunk => ShapeClass == Junk;

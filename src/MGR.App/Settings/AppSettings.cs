@@ -49,6 +49,8 @@ public sealed record AppSettings
 
     public ConversionMode Conversion { get; init; } = ConversionMode.Direct;
 
+    public bool MarkDoubtfulSymbols { get; init; } = true;
+
     /// <summary>Tempo parado até converter a escrita, em segundos.</summary>
     public double ConvertAfterSeconds { get; init; } = 1.5;
 

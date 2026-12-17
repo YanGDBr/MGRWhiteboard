@@ -21,7 +21,7 @@ namespace MGR.App.Board;
 /// edição voltam para a fila; resultados vencidos por desfazer/refazer são descartados, para
 /// que Ctrl+Z não seja anulado por uma reconversão automática.
 /// </remarks>
-public sealed class RecognitionCoordinator
+public sealed partial class RecognitionCoordinator
 {
     private readonly CommandHistory _history;
     private readonly DispatcherTimer _idleTimer;
@@ -35,6 +35,7 @@ public sealed class RecognitionCoordinator
     public RecognitionCoordinator(CommandHistory history, ExpressionRecognizer recognizer)
     {
         _history = history ?? throw new ArgumentNullException(nameof(history));
+        _history.Changed += OnDoubtHistoryChanged;
         _recognizer = recognizer ?? throw new ArgumentNullException(nameof(recognizer));
         _idleTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
         _idleTimer.Tick += (_, _) => OnIdle();
@@ -71,6 +72,8 @@ public sealed class RecognitionCoordinator
         _idleTimer.Stop();
         _pending = Bounds.Empty;
         _recognizerGeneration++;
+        _history.Changed -= OnDoubtHistoryChanged;
+        _doubts.Clear();
     }
 
     /// <summary>Troca o reconhecedor (por exemplo, depois de cadastrar exemplos pessoais).</summary>
@@ -122,6 +125,7 @@ public sealed class RecognitionCoordinator
     {
         ArgumentNullException.ThrowIfNull(stroke);
         _gestureActive = false;
+        ForgetDoubtsNear(stroke.Bounds);
         MarkPending(stroke.Bounds);
     }
 
@@ -290,20 +294,51 @@ public sealed class RecognitionCoordinator
         }
 
         RegionRecognition result = task.Result;
-        List<ConvertedExpression> confident = [.. result.ConfidentExpressions().Where(e => !AlreadyShown(e))];
-        List<RecognizedExpression> uncertain = [.. result.Expressions.Where(e => e.Status == ExpressionStatus.Uncertain)];
+        List<ConvertedExpression> converted = [];
+        List<(ConvertedExpression Expression, RecognizedExpression Reading)> marked = [];
+        List<RecognizedExpression> uncertain = [];
+        foreach (RecognizedExpression reading in result.Expressions)
+        {
+            bool withDoubt = reading.Status == ExpressionStatus.Uncertain && CanConvertWithDoubt(reading);
+            if (reading.Status == ExpressionStatus.Uncertain && !withDoubt)
+            {
+                uncertain.Add(reading);
+                continue;
+            }
+
+            ConvertedExpression candidate = reading.ToConverted();
+            ConvertedExpression? current = FindShown(candidate);
+            if (current is null)
+            {
+                converted.Add(candidate);
+            }
+
+            if (withDoubt)
+            {
+                marked.Add((current ?? candidate, reading));
+            }
+            else if (current is not null)
+            {
+                _doubts.Remove(current.Id);
+            }
+        }
 
         // Traços com leitura em dúvida voltam a aparecer como manuscrito, mesmo que antes estivessem convertidos.
         StrokeId[] released = [.. uncertain.SelectMany(e => e.Symbols).SelectMany(s => s.StrokeIds)];
         bool releasesSomething = released.Any(id => Document.ExpressionFor(id) is not null);
-        if (confident.Count > 0 || releasesSomething)
+        if (converted.Count > 0 || releasesSomething)
         {
-            _history.Execute(DocumentCommands.ApplyRecognition(Document, confident, released));
+            _history.Execute(DocumentCommands.ApplyRecognition(Document, converted, released));
         }
 
-        if (confident.Count > 0)
+        foreach ((ConvertedExpression expression, RecognizedExpression reading) in marked)
         {
-            StatusChanged?.Invoke(this, Format("Recognition.Converted", string.Join("   ", confident.Select(e => MGR.Rendering.ReadableText.Format(e.Root)))));
+            SetDoubts(expression, reading);
+        }
+
+        if (converted.Count > 0)
+        {
+            StatusChanged?.Invoke(this, Format("Recognition.Converted", string.Join("   ", converted.Select(e => MGR.Rendering.ReadableText.Format(e.Root)))));
         }
 
         RemoveSuggestionsIn(snapshot.Area);
@@ -313,17 +348,19 @@ public sealed class RecognitionCoordinator
             StatusChanged?.Invoke(this, Format("Recognition.Uncertain", string.Join("   ", uncertain.Select(e => MGR.Rendering.ReadableText.Format(e.Root)))));
         }
 
-        LastOutcome = $"aplicada: {confident.Count} convertidas, {uncertain.Count} em dúvida";
+        LastOutcome = $"aplicada: {converted.Count} convertidas, {uncertain.Count} em dúvida";
         SuggestionsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Evita criar um passo de desfazer quando a leitura é igual à que já está na lousa.</summary>
-    private bool AlreadyShown(ConvertedExpression candidate)
+    private ConvertedExpression? FindShown(ConvertedExpression candidate)
     {
         ConvertedExpression? current = candidate.Strokes.Select(Document.ExpressionFor).FirstOrDefault();
         return current is not null
             && current.Strokes.SetEquals(candidate.Strokes)
-            && MathText.Format(current.Root) == MathText.Format(candidate.Root);
+            && MathText.Format(current.Root) == MathText.Format(candidate.Root)
+            ? current
+            : null;
     }
 
     private void RemoveSuggestionsIn(Bounds area)

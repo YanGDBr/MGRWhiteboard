@@ -17,6 +17,8 @@
     <board:BoardCanvas x:Name="Board" />
     <!-- Camada para a caixa de digitação de texto e de fórmula, sobre a lousa. -->
     <Canvas x:Name="Overlay" />
+    <Popup x:Name="DoubtPopup" Placement="BottomEdgeAlignedLeft" VerticalOffset="6"
+           IsLightDismissEnabled="True" OverlayDismissEventPassThrough="True" ShouldUseOverlayLayer="True" />
 
     <Border x:Name="TopLeftPanel" Classes="floating" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12">
       <StackPanel Orientation="Horizontal" Spacing="2">

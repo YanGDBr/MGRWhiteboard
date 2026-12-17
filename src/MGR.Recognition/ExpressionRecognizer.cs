@@ -15,7 +15,7 @@ public enum ExpressionStatus
     /// <summary>Todos os símbolos são confiáveis: pode converter automaticamente.</summary>
     Confident,
 
-    /// <summary>Há símbolos em dúvida: o manuscrito permanece e a leitura fica como sugestão.</summary>
+    /// <summary>Há símbolos em dúvida: a interface decide se converte ou sugere a leitura.</summary>
     Uncertain,
 }
 
@@ -27,7 +27,8 @@ public sealed record RecognizedExpression(
     Bounds InkBounds)
 {
     public IEnumerable<SymbolHypothesis> UncertainSymbols(RecognitionOptions options) =>
-        Symbols.Where(s => !s.IsConfident(options));
+        Symbols.Where(s => !s.IsConfident(options)
+            && (Root is not SystemNode system || !system.BraceStrokes.SequenceEqual(s.StrokeIds)));
 
     public ConvertedExpression ToConverted() => new(Root, InkBounds);
 
@@ -63,11 +64,29 @@ public sealed class ExpressionRecognizer
     public RegionRecognition Recognize(RegionSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        IReadOnlyList<SymbolHypothesis> symbols = [.. _grouper.Group(snapshot.Strokes, snapshot.Decisions).Select(WithPersonalCase)];
+        // Várias formas de juntar os traços, cada uma lida como fórmula inteira: fica a mais provável no conjunto (R22).
+        int count = Options.UseFormulaContext && FormulaContext.Default is not null ? Math.Max(1, Options.GroupingAlternatives) : 1;
+        (ImmutableArray<RecognizedExpression> Expressions, double Score) best = default;
+        foreach ((IReadOnlyList<SymbolHypothesis> symbols, double cost) in _grouper.Alternatives(snapshot.Strokes, snapshot.Decisions, count))
+        {
+            (ImmutableArray<RecognizedExpression> read, double score) = Read([.. symbols.Select(WithPersonalCase)], snapshot.Barriers);
+            score -= Options.AlternativeSymbolCost * symbols.Count;
+            if (best.Expressions.IsDefault || score - cost > best.Score + Options.AlternativeMargin)
+            {
+                best = (read, score - cost);
+            }
+        }
+
+        return new RegionRecognition(snapshot, best.Expressions);
+    }
+
+    private (ImmutableArray<RecognizedExpression> Expressions, double Score) Read(IReadOnlyList<SymbolHypothesis> symbols, ImmutableArray<Segment> barriers)
+    {
         double size = TypicalSize(symbols);
+        double total = 0;
         ImmutableArray<RecognizedExpression> expressions =
         [
-            .. Cluster(symbols, snapshot.Barriers).Select(cluster =>
+            .. Cluster(symbols, barriers).Select(cluster =>
             {
                 // Sistema: a chave conta como certa quando a forma (alta, à esquerda das linhas) confirma.
                 (MathNode root, SymbolHypothesis? brace) = TrySystem(cluster, size) is { } system
@@ -75,12 +94,17 @@ public sealed class ExpressionRecognizer
                     : (LayoutParser.Parse(cluster), null);
 
                 // Contexto da expressão: revê a leitura de cada símbolo e monta a árvore de novo se alguma mudou.
-                if (brace is null && Options.UseFormulaContext && FormulaContext.Default is { } context
-                    && context.Rerank(root, cluster, Options) is { } reranked)
+                if (Options.UseFormulaContext && FormulaContext.Default is { } context)
                 {
-                    cluster = [.. reranked];
-                    root = LayoutParser.Parse(cluster);
+                    (IReadOnlyList<SymbolHypothesis>? reranked, double score) = context.Read(root, cluster, Options);
+                    total += score;
+                    if (brace is null && reranked is not null)
+                    {
+                        cluster = [.. reranked];
+                        root = LayoutParser.Parse(cluster);
+                    }
                 }
+
                 bool confident = cluster.All(s => ReferenceEquals(s, brace) || s.IsConfident(Options));
                 Bounds bounds = cluster.Aggregate(Bounds.Empty, (b, s) => b.Union(s.Bounds));
                 return new RecognizedExpression(
@@ -88,7 +112,7 @@ public sealed class ExpressionRecognizer
             }),
         ];
 
-        return new RegionRecognition(snapshot, expressions);
+        return (expressions, total);
     }
 
     /// <summary>Leva à análise da linha o limiar de maiúscula que a pessoa ensinou para esta letra.</summary>

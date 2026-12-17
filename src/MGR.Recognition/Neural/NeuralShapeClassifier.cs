@@ -235,10 +235,15 @@ public sealed class NeuralShapeClassifier : ISymbolClassifier
     {
         double temperature = _model.Temperature;
         var fromModel = new Dictionary<string, double>(StringComparer.Ordinal);
+        var letters = new List<(string Letter, string Merged, double Value)>();
         foreach (SymbolProbability p in result.Probabilities)
         {
             string label = p.IsJunk ? ShapeCandidate.Junk : Canonical(p.Label);
             fromModel[label] = LogAddExp(fromModel.GetValueOrDefault(label, double.NegativeInfinity), p.Logit / temperature);
+            if (p.Label is "l" or "I" or "O" && !p.IsJunk)
+            {
+                letters.Add((p.Label, label, p.Logit / temperature));
+            }
         }
 
         double rare = Math.Log(_options.RareSymbolWeight);
@@ -271,7 +276,11 @@ public sealed class NeuralShapeClassifier : ISymbolClassifier
                 .Select(c =>
                 {
                     double probability = Math.Exp(c.Value - max) / sum;
-                    return new ShapeCandidate(c.Label, -Math.Log(Math.Max(probability, 1e-12)), c.Personal, probability);
+                    (string, double)[] variants = [.. letters.Where(l => l.Merged == c.Label).Select(l => (l.Letter, Math.Exp(l.Value - c.Value)))];
+                    return new ShapeCandidate(c.Label, -Math.Log(Math.Max(probability, 1e-12)), c.Personal, probability)
+                    {
+                        Variants = variants.Length == 0 ? null : variants,
+                    };
                 })
                 .OrderByDescending(c => c.Probability)
                 .ThenBy(c => c.ShapeClass, StringComparer.Ordinal)

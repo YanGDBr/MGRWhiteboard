@@ -94,6 +94,12 @@ public partial class MainWindow : Window
         Board.ScaleChanged += (_, _) => ZoomText.Text = $"{Math.Round(Board.ViewScale * 100)}%";
         SetUpToast();
         Board.SymbolContextRequested += (_, e) => ShowSymbolMenu(e);
+        Board.DoubtPanelRequested += (_, target) => ShowDoubtPanel(target);
+        DoubtPopup.Closed += (_, _) =>
+        {
+            _openDoubt = null;
+            DoubtPopup.Child = null;
+        };
         Board.ShapeAdded += (_, detail) => StatusText.Text = Format("Shape.Recognized", Text($"ShapeDetail.{detail}"));
 
         AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
@@ -107,13 +113,16 @@ public partial class MainWindow : Window
     /// <summary>Troca o documento aberto: novo histórico, novo coordenador e lousa religada.</summary>
     private void UseDocument(BoardDocument document, string? path)
     {
+        CloseDoubtPanel();
         _recognition?.Stop();
         _history = new CommandHistory(document);
         _recognition = new RecognitionCoordinator(_history, CreateRecognizer())
         {
             IdleDelay = TimeSpan.FromSeconds(_settings.ConvertAfterSeconds),
             AutoConvert = _settings.AutoConvert,
+            ConvertWithDoubt = ShouldConvertWithDoubt,
         };
+        _recognition.SuggestionsChanged += (_, _) => CloseStaleDoubtPanel();
         _recognition.StatusChanged += (_, message) =>
         {
             StatusText.Text = message;
@@ -136,6 +145,12 @@ public partial class MainWindow : Window
 
     private void OnShortcut(object? sender, KeyEventArgs e)
     {
+        if (e.Key == Key.Escape && CloseDoubtPanel())
+        {
+            e.Handled = true;
+            return;
+        }
+
         // Com a paleta aberta, as letras vão para a busca, não para as ferramentas.
         if (PalettePanel.IsVisible)
         {
@@ -247,6 +262,7 @@ public partial class MainWindow : Window
 
     private void SelectTool(BoardTool tool)
     {
+        CloseDoubtPanel();
         Board.Tool = tool;
         FreePenButton.IsChecked = tool == BoardTool.FreePen;
         FormulaPenButton.IsChecked = tool == BoardTool.FormulaPen;
@@ -500,6 +516,7 @@ public partial class MainWindow : Window
         ApplyAppearance();
         _recognition.IdleDelay = TimeSpan.FromSeconds(_settings.ConvertAfterSeconds);
         _recognition.AutoConvert = _settings.AutoConvert;
+        _recognition.ConvertWithDoubt = ShouldConvertWithDoubt;
         if (previous.UsePersonalProfile != _settings.UsePersonalProfile || previous.Conversion != _settings.Conversion)
         {
             UseProfile(_profile);
