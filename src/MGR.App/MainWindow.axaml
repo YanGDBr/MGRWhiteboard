@@ -65,6 +65,13 @@
 
     <Border x:Name="TopRightPanel" Classes="floating" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12">
       <StackPanel Orientation="Horizontal" Spacing="2">
+        <Button x:Name="ContextButton" Classes="tool" Padding="10,0" ToolTip.Tip="{DynamicResource ContextMode.Tip}">
+          <TextBlock x:Name="ContextText" Classes="toolText" VerticalAlignment="Center" />
+          <Button.Flyout>
+            <MenuFlyout Placement="BottomEdgeAlignedRight" />
+          </Button.Flyout>
+        </Button>
+        <Border Classes="separator" />
         <Button x:Name="CommandsButton" Classes="tool" ToolTip.Tip="{DynamicResource Action.Commands}">
           <Path Classes="icon" Data="{StaticResource Icon.Commands}" />
         </Button>

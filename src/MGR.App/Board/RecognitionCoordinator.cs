@@ -77,6 +77,9 @@ public sealed partial class RecognitionCoordinator
     }
 
     /// <summary>Troca o reconhecedor (por exemplo, depois de cadastrar exemplos pessoais).</summary>
+    /// <summary>Reconhecedor em uso (exposto para os testes de interface).</summary>
+    internal ExpressionRecognizer Recognizer => _recognizer;
+
     public void UseRecognizer(ExpressionRecognizer recognizer)
     {
         _recognizer = recognizer ?? throw new ArgumentNullException(nameof(recognizer));

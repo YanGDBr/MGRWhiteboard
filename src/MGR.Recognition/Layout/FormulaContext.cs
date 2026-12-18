@@ -161,8 +161,13 @@ public sealed class FormulaContext
 
         // Itens da sequência: marcadores e símbolos fixos têm uma alternativa; os outros, as leituras do classificador.
         var items = new List<Item> { Item.Fixed(Start) };
+        string previous = Start;
         foreach ((string token, SymbolNode? leaf) in Tokens(root))
         {
+            // Em Química o "O" concorre com o "0", mas não logo depois de um algarismo: "10 mol" continua dez.
+            bool letters = options.ContextLetters
+                || (SubjectBias.AllowsLetterVariants(options.Subject) && !(previous is [char p] && char.IsAsciiDigit(p)));
+            previous = token;
             if (leaf is null || !byStrokes.TryGetValue(Key(leaf.Strokes), out SymbolHypothesis? hypothesis)
                 || hypothesis.ForcedLabel is not null || hypothesis.Candidates.IsEmpty || hypothesis.Candidates[0].IsJunk
                 || !hypothesis.Candidates[0].HasProbability)
@@ -175,14 +180,14 @@ public sealed class FormulaContext
             // demais leituras do classificador com chance razoável.
             ShapeCandidate first = hypothesis.Candidates[0];
             var alternatives = new List<Alternative> { new(token, first, first.Probability) };
-            AddVariants(alternatives, first, options);
+            AddVariants(alternatives, first, options, letters);
             foreach (ShapeCandidate c in hypothesis.Candidates.Skip(1))
             {
                 if (!c.IsJunk && c.Probability >= options.ContextMinProbability && alternatives.Count < options.ContextAlternatives
                     && alternatives.All(a => a.Token != c.ShapeClass))
                 {
                     alternatives.Add(new Alternative(c.ShapeClass, c, c.Probability));
-                    AddVariants(alternatives, c, options);
+                    AddVariants(alternatives, c, options, letters);
                 }
             }
 
@@ -190,7 +195,7 @@ public sealed class FormulaContext
         }
 
         items.Add(Item.Fixed(End));
-        double[][] emission = [.. items.Select(i => i.Alternatives.Select(a => Emission(a, i.Hypothesis is not null, options)).ToArray())];
+        double[][] emission = [.. items.Select(i => i.Alternatives.Select(a => Emission(a, i.Hypothesis, options)).ToArray())];
         int[] best = Viterbi(items, emission, options.ContextWeight);
 
         // Símbolos que não entram na escolha (rabisco, forma sem leitura) contam pela própria leitura.
@@ -203,10 +208,11 @@ public sealed class FormulaContext
                 items[i - 1].Alternatives[best[i - 1]].Token, items[i].Alternatives[best[i]].Token);
         }
 
-        // Um símbolo sozinho não tem contexto: a leitura fica com o classificador.
+        // Um símbolo sozinho não tem contexto: a leitura fica com o classificador; com uma matéria escolhida, só ela opina.
         if (!items.Any(i => i.Hypothesis is not null) || items.Count - 2 < 2)
         {
-            return (null, score);
+            return (items.Count - 2 < 2 && items.FirstOrDefault(i => i.Hypothesis is not null)?.Hypothesis is { } lone
+                ? LoneWithSubject(lone, symbols, options) : null, score);
         }
 
         bool changed = false;
@@ -241,9 +247,9 @@ public sealed class FormulaContext
     }
 
     /// <summary>As letras que o app junta a este símbolo (l, I e O), com a parte delas na certeza.</summary>
-    private static void AddVariants(List<Alternative> alternatives, ShapeCandidate candidate, RecognitionOptions options)
+    private static void AddVariants(List<Alternative> alternatives, ShapeCandidate candidate, RecognitionOptions options, bool letters)
     {
-        foreach ((string label, double share) in options.ContextLetters ? candidate.Variants ?? [] : [])
+        foreach ((string label, double share) in letters ? candidate.Variants ?? [] : [])
         {
             double probability = candidate.Probability * share;
             if (probability >= options.ContextMinProbability && alternatives.All(a => a.Token != label))
@@ -253,9 +259,38 @@ public sealed class FormulaContext
         }
     }
 
-    private double Emission(Alternative alternative, bool variable, RecognitionOptions options)
+    /// <summary>
+    /// Símbolo sozinho com uma matéria: a leitura do classificador vezes o fator da matéria, se o desenho não estiver
+    /// claro. A certeza não sobe (a probabilidade fica a do classificador), então a troca aparece como dúvida.
+    /// </summary>
+    private static IReadOnlyList<SymbolHypothesis>? LoneWithSubject(SymbolHypothesis lone, IReadOnlyList<SymbolHypothesis> symbols, RecognitionOptions options)
     {
-        if (!variable)
+        if (options.Subject == Subject.General || IsClear(lone))
+        {
+            return null;
+        }
+
+        ShapeCandidate[] readings = [.. lone.Candidates.Where(c => !c.IsJunk && c.HasProbability)];
+        ShapeCandidate best = readings.MaxBy(c => c.Probability * SubjectBias.Factor(options.Subject, c.ShapeClass));
+        if (best.ShapeClass == lone.Candidates[0].ShapeClass)
+        {
+            return null;
+        }
+
+        var reordered = new SymbolHypothesis(lone.Strokes, [best, .. lone.Candidates.Where(c => c.ShapeClass != best.ShapeClass)], lone.ForcedLabel)
+        {
+            UppercaseThreshold = lone.UppercaseThreshold,
+        };
+        return [.. symbols.Select(s => ReferenceEquals(s, lone) ? reordered : s)];
+    }
+
+    /// <summary>Desenho claro: a matéria não mexe nele (um "π" com 97% continua π em Química).</summary>
+    private static bool IsClear(SymbolHypothesis hypothesis) =>
+        hypothesis.Candidates.FirstOrDefault(c => !c.IsJunk && c.HasProbability) is { Probability: >= SubjectBias.ClearDrawing };
+
+    private double Emission(Alternative alternative, SymbolHypothesis? hypothesis, RecognitionOptions options)
+    {
+        if (hypothesis is null)
         {
             return 0;
         }
@@ -263,7 +298,8 @@ public sealed class FormulaContext
         double inClass = _tokenInClass.TryGetValue(alternative.Token, out double t) ? t : _unknownToken;
         string raw = alternative.Candidate.ShapeClass;
         double prior = _trainPrior.TryGetValue(raw, out double p) ? p : _unknownPrior;
-        return Math.Log(Math.Max(alternative.Probability, 1e-9)) + (options.ContextPriorWeight * (inClass - prior));
+        return Math.Log(Math.Max(alternative.Probability, 1e-9)) + (options.ContextPriorWeight * (inClass - prior))
+            + (IsClear(hypothesis) ? 0 : Math.Log(SubjectBias.Factor(options.Subject, alternative.Token)));
     }
 
     private double Transition(string a, string b, string c)

@@ -91,7 +91,7 @@ public sealed class ExpressionRecognizer
                 // Sistema: a chave conta como certa quando a forma (alta, à esquerda das linhas) confirma.
                 (MathNode root, SymbolHypothesis? brace) = TrySystem(cluster, size) is { } system
                     ? ((MathNode)system.Node, system.Brace)
-                    : (LayoutParser.Parse(cluster), null);
+                    : (LayoutParser.Parse(cluster, Options.Subject), null);
 
                 // Contexto da expressão: revê a leitura de cada símbolo e monta a árvore de novo se alguma mudou.
                 if (Options.UseFormulaContext && FormulaContext.Default is { } context)
@@ -101,7 +101,7 @@ public sealed class ExpressionRecognizer
                     if (brace is null && reranked is not null)
                     {
                         cluster = [.. reranked];
-                        root = LayoutParser.Parse(cluster);
+                        root = LayoutParser.Parse(cluster, Options.Subject);
                     }
                 }
 
@@ -165,7 +165,7 @@ public sealed class ExpressionRecognizer
         double covered = Math.Max(0, Math.Min(b.Bottom, bottom) - Math.Max(b.Top, top)) / Math.Max(bottom - top, 1e-9);
         return covered < 0.6
             ? null
-            : (new SystemNode([.. lines.Select(LayoutParser.Parse)], brace.StrokeIds), brace);
+            : (new SystemNode([.. lines.Select(l => LayoutParser.Parse(l, Options.Subject))], brace.StrokeIds), brace);
     }
 
     /// <summary>Uma linha de tabela passa entre os dois símbolos (cruza o segmento entre os centros).</summary>

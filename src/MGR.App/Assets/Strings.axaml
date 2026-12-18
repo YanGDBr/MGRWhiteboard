@@ -89,6 +89,12 @@
   <sys:String x:Key="Status.Ready">Escreva com a caneta de fórmula · a roda do mouse, a Mão ou Espaço + arrastar movem a lousa · Ctrl + roda: zoom</sys:String>
 
   <sys:String x:Key="Action.HandwritingProfile">Minha caligrafia</sys:String>
+  <sys:String x:Key="ContextMode.Tip">Modo de contexto: a escrita é lida pensando na matéria escolhida, em qualquer lousa</sys:String>
+  <sys:String x:Key="ContextMode.General">Geral</sys:String>
+  <sys:String x:Key="ContextMode.Mathematics">Matemática</sys:String>
+  <sys:String x:Key="ContextMode.Physics">Física</sys:String>
+  <sys:String x:Key="ContextMode.Chemistry">Química</sys:String>
+  <sys:String x:Key="ContextMode.Changed">Modo de contexto: {0}. Vale para o que você escrever daqui em diante.</sys:String>
   <sys:String x:Key="Action.Preferences">Preferências (Ctrl+,)</sys:String>
   <sys:String x:Key="Action.Commands">Comandos e atalhos (Ctrl+K)</sys:String>
   <sys:String x:Key="Palette.Watermark">Buscar um comando… (ex.: colar, fundo, marca-texto)</sys:String>

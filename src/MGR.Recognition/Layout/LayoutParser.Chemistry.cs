@@ -104,6 +104,14 @@ public static partial class LayoutParser
     /// algarismo menor e mais baixo (índice) ou com letras seguidas que formam elementos. Só a seta não
     /// basta: "x → 0" é um limite.
     /// </summary>
+    /// <summary>
+    /// Com a matéria Química escolhida: sem "=" nem "·", basta uma letra que seja símbolo de elemento (um "O" sozinho,
+    /// "H" com um índice que ficou pequeno demais para a regra geral).
+    /// </summary>
+    private static bool LeansChemistry(List<Unit> units) =>
+        !units.Any(u => ValueOf(u) is "=" or ShapeClasses.EqualsSign or EqualsCombined or "·" or ShapeClasses.Dot)
+        && units.Any(u => u.Node is null && ValueOf(u) is [char c] && char.IsAsciiLetterUpper(c) && Elements.Contains(c.ToString()));
+
     private static bool IsChemistry(List<Unit> units)
     {
         // O ponto de um hidrato (CuSO₄·5H₂O), seguido de um coeficiente e de um elemento, não tira a linha da química.

@@ -29,7 +29,8 @@ public static partial class LayoutParser
     /// <summary>Com o modelo neural: probabilidade mínima de "−" para um traço reto poder ser barra de fração.</summary>
     private const double MinBarProbability = 0.05;
 
-    public static MathNode Parse(IReadOnlyList<SymbolHypothesis> symbols)
+    /// <summary>Monta a árvore; em <see cref="Subject.Chemistry"/> basta menos evidência para ler a linha como química.</summary>
+    public static MathNode Parse(IReadOnlyList<SymbolHypothesis> symbols, Subject subject = Subject.General)
     {
         ArgumentNullException.ThrowIfNull(symbols);
         if (symbols.Count == 0)
@@ -37,10 +38,10 @@ public static partial class LayoutParser
             throw new ArgumentException("A expressão precisa de pelo menos um símbolo.", nameof(symbols));
         }
 
-        return ParseRow([.. symbols.Select(Unit.FromSymbol)]);
+        return ParseRow([.. symbols.Select(Unit.FromSymbol)], subject);
     }
 
-    private static MathNode ParseRow(List<Unit> units)
+    private static MathNode ParseRow(List<Unit> units, Subject subject = Subject.General)
     {
         units = ExtractRoots(units);
         units = ExtractMatrices(units);
@@ -54,7 +55,7 @@ public static partial class LayoutParser
         units = MarkSetBuilderBars(units);
         // Índices à esquerda (isótopos) também dizem que a linha é química.
         Dictionary<Unit, (Unit Base, bool Superscript)> prescripts = FindPrescripts(units);
-        bool chemistry = prescripts.Count > 0 || IsChemistry(units);
+        bool chemistry = prescripts.Count > 0 || IsChemistry(units) || (subject == Subject.Chemistry && LeansChemistry(units));
         if (chemistry)
         {
             units = CirclesAsOxygen(units);

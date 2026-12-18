@@ -59,6 +59,7 @@ public partial class MainWindow : Window
         SetUpTemplates();
         SetUpDiagrams();
         SetUpSubjects();
+        SetUpContextMode();
         SetUpReplay();
         SetUpPlaces();
         SetUpCircuits();
@@ -517,10 +518,13 @@ public partial class MainWindow : Window
         _recognition.IdleDelay = TimeSpan.FromSeconds(_settings.ConvertAfterSeconds);
         _recognition.AutoConvert = _settings.AutoConvert;
         _recognition.ConvertWithDoubt = ShouldConvertWithDoubt;
-        if (previous.UsePersonalProfile != _settings.UsePersonalProfile || previous.Conversion != _settings.Conversion)
+        if (previous.UsePersonalProfile != _settings.UsePersonalProfile || previous.Conversion != _settings.Conversion
+            || previous.Subject != _settings.Subject)
         {
             UseProfile(_profile);
         }
+
+        UpdateContextButton();
 
         if (!fromPreferences)
         {

@@ -1,5 +1,7 @@
 using System.Collections.Immutable;
 
+using MGR.Core.Expressions;
+
 namespace MGR.Recognition.Layout;
 
 /// <summary>
@@ -146,6 +148,13 @@ public sealed record RecognitionOptions
     /// gravações da pessoa caíam de 39 para 36 de 68. Falta uma nota de "isto é um símbolo completo".
     /// </summary>
     public int GroupingAlternatives { get; init; } = 1;
+
+    /// <summary>
+    /// Matéria do modo de contexto (<see cref="SubjectBias"/>): o contexto da fórmula pende para os símbolos dela, um
+    /// símbolo sozinho também passa a ser revisto, e em Química basta menos evidência para ler a linha como química.
+    /// Geral deixa tudo como antes.
+    /// </summary>
+    public Subject Subject { get; init; } = Subject.General;
 
     /// <summary>
     /// O contexto pode escolher as letras que o app junta a algarismos (I e l no "1", O no "0"). Desligado: não trouxe

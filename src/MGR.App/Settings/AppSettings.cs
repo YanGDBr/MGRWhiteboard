@@ -127,6 +127,11 @@ public sealed record AppSettings
     /// <summary>Preenchimento das formas e sólidos novos.</summary>
     public MGR.Core.Items.FillStyle ShapeFill { get; init; } = MGR.Core.Items.FillStyle.None;
 
+    /// <summary>
+    /// Modo de contexto: a matéria para a qual a leitura da escrita pende, em qualquer lousa, até ser trocada.
+    /// </summary>
+    public MGR.Core.Expressions.Subject Subject { get; init; } = MGR.Core.Expressions.Subject.General;
+
     /// <summary>Usar os exemplos de "Minha caligrafia" no reconhecimento.</summary>
     public bool UsePersonalProfile { get; init; } = true;
 
@@ -142,9 +147,9 @@ public sealed record AppSettings
 
     /// <summary>Limites do reconhecimento para o modo de conversão escolhido.</summary>
     [JsonIgnore]
-    public RecognitionOptions RecognitionOptions => Conversion == ConversionMode.Direct
+    public RecognitionOptions RecognitionOptions => (Conversion == ConversionMode.Direct
         ? RecognitionOptions.Default
-        : RecognitionOptions.Default with { MinProbability = 0.9, MinProbabilityMargin = 0.3 };
+        : RecognitionOptions.Default with { MinProbability = 0.9, MinProbabilityMargin = 0.3 }) with { Subject = Subject };
 
     /// <summary>Valores fora da faixa (arquivo editado à mão) voltam ao padrão.</summary>
     public AppSettings Sanitized() => this with
@@ -153,6 +158,7 @@ public sealed record AppSettings
         PenWidth = double.IsFinite(PenWidth) && PenWidth is > 0 and <= 20 ? PenWidth : Default.PenWidth,
         Theme = Enum.IsDefined(Theme) ? Theme : Default.Theme,
         Conversion = Enum.IsDefined(Conversion) ? Conversion : Default.Conversion,
+        Subject = Enum.IsDefined(Subject) ? Subject : Default.Subject,
         LetterStyle = Enum.IsDefined(LetterStyle) ? LetterStyle : Default.LetterStyle,
         Transcription = Enum.IsDefined(Transcription) ? Transcription : Default.Transcription,
         HandwritingPen = Enum.IsDefined(HandwritingPen) ? HandwritingPen : Default.HandwritingPen,
