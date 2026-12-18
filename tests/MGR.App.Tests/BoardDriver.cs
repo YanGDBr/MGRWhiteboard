@@ -38,6 +38,8 @@ internal sealed class BoardDriver
                 // Perfil temporário e vazio: os testes nunca leem nem gravam o perfil real da pessoa.
                 string profile = Path.Combine(Path.GetTempPath(), $"mgr-profile-{Guid.NewGuid():N}.json");
                 string settings = Path.Combine(Path.GetTempPath(), $"mgr-settings-{Guid.NewGuid():N}.json");
+                // Sem a segunda opinião: os cenários conferem a leitura do próprio app (ContextModeTests liga a opção).
+                File.WriteAllText(settings, """{ "useSecondOpinion": false }""");
                 var window = new MainWindow(recovery, profile, settings) { Width = 900, Height = 500 };
                 window.Show();
                 window.Recognition.IdleDelay = idleDelay ?? TimeSpan.FromHours(1);

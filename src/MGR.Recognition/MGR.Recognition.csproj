@@ -25,4 +25,10 @@
     <InternalsVisibleTo Include="MGR.RecognitionBench" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="..\..\assets\models\second-opinion\**\*"
+             Link="assets\models\second-opinion\%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

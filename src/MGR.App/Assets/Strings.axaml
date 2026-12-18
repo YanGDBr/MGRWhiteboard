@@ -677,6 +677,8 @@
   <sys:String x:Key="Prefs.Conversion.Direct">Converter direto</sys:String>
   <sys:String x:Key="Prefs.Conversion.AskWhenUnsure">Perguntar quando houver dúvida</sys:String>
   <sys:String x:Key="Prefs.MarkDoubtfulSymbols">Marcar símbolos em dúvida</sys:String>
+  <sys:String x:Key="Prefs.SecondOpinion">Segunda opinião (ink2latex e screen2tex)</sys:String>
+  <sys:String x:Key="Prefs.SecondOpinion.Tip">Dois modelos de outros autores leem cada fórmula também. Quando os dois concordam entre si e discordam do app, vale a leitura deles. Os modelos são de uso não comercial.</sys:String>
   <sys:String x:Key="Doubt.Confirm">Confirmar {0}</sys:String>
   <sys:String x:Key="Doubt.Other">Outra…</sys:String>
   <sys:String x:Key="Prefs.Delay">Converter depois de {0:0.##} s parado</sys:String>

@@ -51,6 +51,13 @@ public sealed record AppSettings
 
     public bool MarkDoubtfulSymbols { get; init; } = true;
 
+    /// <summary>
+    /// Segunda opinião: dois modelos de outros autores leem cada fórmula também; quando concordam entre si e discordam do
+    /// app, a leitura deles é usada (marcada como dúvida se o classificador discordar). Só vale se os modelos estiverem
+    /// na pasta do app.
+    /// </summary>
+    public bool UseSecondOpinion { get; init; } = true;
+
     /// <summary>Tempo parado até converter a escrita, em segundos.</summary>
     public double ConvertAfterSeconds { get; init; } = 1.5;
 

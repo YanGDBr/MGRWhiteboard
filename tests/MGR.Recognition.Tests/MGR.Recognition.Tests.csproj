@@ -28,8 +28,15 @@
   <ItemGroup>
     <None Include="Neural\preprocess-golden.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Neural\group-model-golden.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Neural\second-opinion-golden.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Neural\tiny-symbol-classifier.onnx" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Neural\tiny-symbol-classifier.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="..\..\assets\models\second-opinion\**\*"
+             Link="assets\models\second-opinion\%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

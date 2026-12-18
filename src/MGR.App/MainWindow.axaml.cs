@@ -14,6 +14,7 @@ using MGR.Core.Documents;
 using MGR.Recognition;
 using MGR.Recognition.Neural;
 using MGR.Recognition.Profile;
+using MGR.Recognition.SecondOpinion;
 using MGR.Recognition.Shapes;
 
 namespace MGR.App;
@@ -342,7 +343,8 @@ public partial class MainWindow : Window
     /// <summary>Reconhecedor com o que a pessoa ensinou além do desenho: tamanho de maiúscula e agrupamento.</summary>
     private ExpressionRecognizer CreateRecognizer() => new(_shapes, _settings.UsePersonalProfile
         ? _settings.RecognitionOptions with { UppercaseThresholds = CaseSizes.Thresholds(_profile.Cases), PersonalPairs = _profile.Pairs }
-        : _settings.RecognitionOptions);
+        : _settings.RecognitionOptions,
+        _settings.UseSecondOpinion ? SecondOpinionReaders.Default : []);
 
     /// <summary>Abre "Minha caligrafia"; opcionalmente já com um símbolo e um desenho para ensinar.</summary>
     internal void OpenHandwritingProfile(string? shapeClass = null, IReadOnlyList<IReadOnlyList<MGR.Core.Geometry.InkPoint>>? strokes = null)
@@ -519,7 +521,7 @@ public partial class MainWindow : Window
         _recognition.AutoConvert = _settings.AutoConvert;
         _recognition.ConvertWithDoubt = ShouldConvertWithDoubt;
         if (previous.UsePersonalProfile != _settings.UsePersonalProfile || previous.Conversion != _settings.Conversion
-            || previous.Subject != _settings.Subject)
+            || previous.Subject != _settings.Subject || previous.UseSecondOpinion != _settings.UseSecondOpinion)
         {
             UseProfile(_profile);
         }

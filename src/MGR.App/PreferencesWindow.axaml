@@ -123,6 +123,7 @@
 
           <CheckBox x:Name="AutoConvertCheck" Content="{DynamicResource Prefs.AutoConvert}" />
           <CheckBox x:Name="MarkDoubtfulSymbolsCheck" Content="{DynamicResource Prefs.MarkDoubtfulSymbols}" />
+          <CheckBox x:Name="SecondOpinionCheck" Content="{DynamicResource Prefs.SecondOpinion}" ToolTip.Tip="{DynamicResource Prefs.SecondOpinion.Tip}" />
 
           <StackPanel Spacing="6">
             <TextBlock x:Name="DelayLabel" />

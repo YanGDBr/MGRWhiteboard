@@ -20,6 +20,17 @@ public sealed class ContextModeTests
         });
 
     [Fact]
+    public Task SecondOpinionCanBeTurnedOnAndOff() =>
+        BoardDriver.RunAsync(async board =>
+        {
+            Assert.False(board.Window.Settings.UseSecondOpinion);
+            board.Window.UpdateSettings(board.Window.Settings with { UseSecondOpinion = true });
+            Assert.True(board.Window.Settings.UseSecondOpinion);
+            Assert.Equal(Subject.General, board.Window.Recognition.Recognizer.Options.Subject);
+            await Task.CompletedTask;
+        });
+
+    [Fact]
     public void UnknownSubjectInTheFileFallsBackToGeneral()
     {
         string path = Path.Combine(Path.GetTempPath(), $"mgr-settings-{Guid.NewGuid():N}.json");

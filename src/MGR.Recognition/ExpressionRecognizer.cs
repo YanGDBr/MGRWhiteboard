@@ -5,6 +5,7 @@ using MGR.Core.Expressions;
 using MGR.Core.Geometry;
 using MGR.Core.Ink;
 using MGR.Recognition.Layout;
+using MGR.Recognition.SecondOpinion;
 using MGR.Recognition.Shapes;
 
 namespace MGR.Recognition;
@@ -51,11 +52,16 @@ public sealed record RegionRecognition(RegionSnapshot Snapshot, ImmutableArray<R
 public sealed class ExpressionRecognizer
 {
     private readonly StrokeGrouper _grouper;
+    private readonly ISymbolClassifier _shapes;
+    private readonly IReadOnlyList<IFormulaReader> _secondOpinions;
 
-    public ExpressionRecognizer(ISymbolClassifier shapes, RecognitionOptions? options = null)
+    /// <param name="secondOpinions">Leitores externos da fórmula inteira (segunda opinião); vazio desliga.</param>
+    public ExpressionRecognizer(ISymbolClassifier shapes, RecognitionOptions? options = null, IReadOnlyList<IFormulaReader>? secondOpinions = null)
     {
         ArgumentNullException.ThrowIfNull(shapes);
         Options = options ?? RecognitionOptions.Default;
+        _shapes = shapes;
+        _secondOpinions = secondOpinions ?? [];
         _grouper = new StrokeGrouper(shapes, Options);
     }
 
@@ -77,7 +83,35 @@ public sealed class ExpressionRecognizer
             }
         }
 
-        return new RegionRecognition(snapshot, best.Expressions);
+        ImmutableArray<RecognizedExpression> expressions = _secondOpinions.Count < 2 || !snapshot.Decisions.IsEmpty
+            ? best.Expressions
+            : [.. best.Expressions.Select(WithSecondOpinion)];
+        return new RegionRecognition(snapshot, expressions);
+    }
+
+    /// <summary>Fórmulas com pelo menos dois símbolos e até 40 traços são lidas também pelos leitores externos.</summary>
+    private RecognizedExpression WithSecondOpinion(RecognizedExpression expression)
+    {
+        int strokes = expression.Symbols.Sum(s => s.Strokes.Length);
+        if (expression.Symbols.Length < 2 || strokes > 40 || expression.Root is SystemNode)
+        {
+            return expression;
+        }
+
+        IReadOnlyList<InkPoint>[] ink = [.. expression.Symbols.SelectMany(s => s.Strokes).OrderBy(s => s.StartTimeMs).Select(s => (IReadOnlyList<InkPoint>)s.Points)];
+        string?[] readings = [.. _secondOpinions.Select(reader =>
+        {
+            try
+            {
+                return reader.ReadLatex(ink);
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                // Leitor externo com problema: fica sem a opinião dele.
+                return null;
+            }
+        })];
+        return SecondOpinionJudge.Revise(expression, readings, _shapes, Options) ?? expression;
     }
 
     private (ImmutableArray<RecognizedExpression> Expressions, double Score) Read(IReadOnlyList<SymbolHypothesis> symbols, ImmutableArray<Segment> barriers)

@@ -25,4 +25,17 @@ O pré-processamento em C# (`SymbolFeatures`) precisa continuar idêntico ao de 
 
 O pré-processamento do modelo de agrupamento em C# (`GroupRegion`) segue o de `training/group_model.py`, conferido por `tests/MGR.Recognition.Tests/Neural/group-model-golden.json`.
 
+## Segunda opinião (`second-opinion/`)
+
+Dois modelos prontos, de outros autores, que leem a fórmula inteira e devolvem LaTeX. Ficam fora do assembly: são copiados para a pasta do app, e o app funciona sem eles.
+
+| Pasta | Modelo | Entrada |
+|---|---|---|
+| `ink2latex-r3/` | ink2latex r3 (codificador e decodificador ONNX, vocabulário de 243 símbolos) | traços |
+| `screen2tex/` | screen2tex-student 20,9 M, ONNX INT8 | imagem dos traços |
+
+Quando os dois concordam entre si e discordam do app, `SecondOpinionJudge` alinha a leitura deles aos traços e monta a árvore de novo pelo analisador do app; se a árvore não for exatamente a lida, fica a leitura do app. A troca entra marcada como dúvida quando o classificador discorda. Os leitores em C# são conferidos por `tests/MGR.Recognition.Tests/Neural/second-opinion-golden.json`.
+
+Os dois modelos são de uso não comercial (CC BY-NC-SA 4.0). Créditos e licença: `THIRD-PARTY-NOTICES.md`.
+
 Licença dos dados: ver `THIRD-PARTY-NOTICES.md`.
