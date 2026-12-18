@@ -134,13 +134,20 @@ public sealed record RecognitionOptions
     public bool RestrictLooseGroups { get; init; } = true;
 
     /// <summary>
-    /// Experimento: peso do modelo de grupo (<see cref="GroupModel"/>) na escolha de quais traços formam cada símbolo, por
-    /// traço do grupo. Zero desliga e usa o modelo de pares e as regras de partes soltas.
+    /// Peso do modelo de grupo (<see cref="GroupModel"/>, R31): a chance de um grupo de traços ser um símbolo completo
+    /// entra como mais uma parcela no custo de cada grupo candidato, somada à leitura, aos pares e às regras de partes
+    /// soltas. Zero desliga.
     /// </summary>
     public double GroupModelWeight { get; init; }
 
-    /// <summary>Com o modelo de grupo: peso da leitura do classificador no mesmo custo (0 = só o modelo de grupo).</summary>
-    public double GroupReadingWeight { get; init; } = 0.5;
+    /// <summary>Teto da nota do modelo de grupo (em −log da chance): ele desempata, sem passar por cima de uma leitura clara.</summary>
+    public double GroupModelLimit { get; init; } = 6;
+
+    /// <summary>
+    /// O modelo de grupo também julga traços sozinhos (um traço que parece pedaço fica caro e tende a se juntar). Falso:
+    /// ele só julga grupos de dois ou mais traços, então só desaconselha junções, nunca as força.
+    /// </summary>
+    public bool GroupModelOnSingles { get; init; } = true;
 
     /// <summary>
     /// Quantas formas de juntar os traços são analisadas como fórmula inteira (R22); 1 decide só pelo agrupamento. Fica

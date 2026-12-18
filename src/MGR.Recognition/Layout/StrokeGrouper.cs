@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Numerics;
 
+using MGR.Core.Expressions;
 using MGR.Core.Geometry;
 using MGR.Core.Ink;
 using MGR.Recognition.Shapes;
@@ -73,12 +74,6 @@ public sealed class StrokeGrouper
             result.Add(new SymbolHypothesis(members, Classify(members), decision.Kind == SymbolDecisionKind.Label ? decision.Label : null));
         }
 
-        if (_options.GroupModelWeight > 0 && GroupModel.Default is { } model)
-        {
-            result.AddRange(GroupWithModel(model, [.. strokes.Where(s => !fixedStrokes.Contains(s.Id)).OrderBy(s => s.StartTimeMs)]));
-            return [(result, 0)];
-        }
-
         Prepared prepared = Prepare([.. strokes.Where(s => !fixedStrokes.Contains(s.Id))]);
         foreach (Stroke dot in prepared.Dots)
         {
@@ -86,21 +81,32 @@ public sealed class StrokeGrouper
         }
 
         (Stroke[] free, HashSet<int>[] neighbors, HashSet<int>[] strong, double typical) = (prepared.Free, prepared.Neighbors, prepared.Strong, prepared.Typical);
-        double[,] separation = _options.PairModelWeight > 0 ? PairCosts(prepared) : SeparationCosts(free, strong);
+        // Traços de um par que a pessoa já corrigiu (juntou ou separou): a palavra dela vale mais que o modelo de grupo.
+        var corrected = new bool[free.Length];
+        double[,] separation = _options.PairModelWeight > 0 ? PairCosts(prepared, corrected) : SeparationCosts(free, strong);
+
+        // Modelo de grupo (R31): mais uma parcela no custo de cada grupo, sem trocar a busca nem as regras.
+        GroupModel? model = _options.GroupModelWeight > 0 && free.Length > 1 ? GroupModel.Default : null;
+        GroupRegion? region = model is null ? null : new GroupRegion(free);
         var parts = new List<List<(List<SymbolHypothesis> Symbols, double Cost)>>();
+        var sizes = new List<int>();
         foreach (int[] component in ConnectedComponents(neighbors))
         {
+            sizes.Add(component.Length);
             List<(List<SymbolHypothesis>, double)>? partitions = component.Length <= MaxStrokesPerSearch
-                ? BestPartitions(free, component, neighbors, strong, separation, typical, count)
+                ? BestPartitions(free, component, neighbors, strong, separation, typical, count, model, region, corrected)
                 : null;
             // Sem uma partição confiável, a hipótese sem candidatos mantém o componente manuscrito.
             parts.Add(partitions ?? [([new SymbolHypothesis([.. component.Select(i => free[i])], [])], 0)]);
         }
 
-        // A melhor de cada trecho, e depois uma troca por vez, das mais baratas para as mais caras.
+        // A melhor de cada trecho, e depois uma troca por vez, das mais baratas para as mais caras. Com o modelo de grupo,
+        // a folga cresce com a parcela máxima dele em cada traço do trecho: as alternativas continuam chegando à leitura
+        // da fórmula inteira, que decide.
+        double perStroke = model is null ? 0 : _options.GroupModelWeight * _options.GroupModelLimit;
         var choices = new List<(int Part, int Rank, double Extra)> { (-1, 0, 0) };
         choices.AddRange(parts.SelectMany((p, i) => p.Skip(1).Select((x, r) => (i, r + 1, x.Cost - p[0].Cost)))
-            .Where(c => c.Item3 <= _options.AlternativeMaxCost).OrderBy(c => c.Item3).Take(count - 1));
+            .Where(c => c.Item3 <= _options.AlternativeMaxCost + (perStroke * sizes[c.i])).OrderBy(c => c.Item3).Take(count - 1));
         return
         [
             .. choices.Select(choice =>
@@ -114,111 +120,6 @@ public sealed class StrokeGrouper
                 return ((IReadOnlyList<SymbolHypothesis>)symbols, picked.Sum(p => p.Cost - p.Symbols.Sum(ReadingCost)));
             }),
         ];
-    }
-
-    /// <summary>
-    /// Escolhe a divisão dos traços pela nota do modelo de grupo somada à leitura do classificador. Aqui um grupo não
-    /// precisa encostar: o modelo vê a distância, o que há em volta e se falta um pedaço.
-    /// </summary>
-    private List<SymbolHypothesis> GroupWithModel(GroupModel model, Stroke[] strokes)
-    {
-        var result = new List<SymbolHypothesis>();
-        if (strokes.Length == 0)
-        {
-            return result;
-        }
-
-        var region = new GroupRegion(strokes);
-        double[] sizes = [.. strokes.Select(s => Math.Max(s.Bounds.Width, s.Bounds.Height)).Order()];
-        double typical = sizes[sizes.Length / 2];
-        foreach (int[] component in ConnectedComponents(region.Neighbors))
-        {
-            ulong[] groups = component.Length <= MaxStrokesPerSearch
-                ? [.. CandidateGroups(component, region.Neighbors).Take(MaxCandidateGroups + 1)] : [];
-            if (groups.Length is 0 or > MaxCandidateGroups)
-            {
-                // Sem uma busca confiável, o trecho fica manuscrito.
-                result.Add(new SymbolHypothesis([.. component.Select(i => strokes[i])], []));
-                continue;
-            }
-
-            int[][] members = [.. groups.Select(g => Enumerable.Range(0, component.Length).Where(k => (g & (1UL << k)) != 0).Select(k => component[k]).ToArray())];
-            double[] shape = model.Costs(region, members);
-            double[] cost = [.. shape.Select((c, i) => _options.GroupModelWeight * c * members[i].Length)];
-            if (_options.GroupReadingWeight > 0)
-            {
-                ClassifyMany(members.Select(m => ImmutableArray.CreateRange(m.Select(i => strokes[i]))));
-                for (int i = 0; i < cost.Length; i++)
-                {
-                    ImmutableArray<Stroke> ink = [.. members[i].Select(k => strokes[k])];
-                    cost[i] += _options.GroupReadingWeight * GroupCost(new SymbolHypothesis(ink, Classify(ink)));
-                }
-            }
-
-            foreach (int i in CheapestCover(groups, cost, component.Length))
-            {
-                ImmutableArray<Stroke> ink = [.. members[i].Select(k => strokes[k])];
-                bool dot = strokes.Length > 1 && ink.Length == 1 && Math.Max(ink[0].Bounds.Width, ink[0].Bounds.Height) < _options.DotSizeRatio * typical;
-                result.Add(dot ? new SymbolHypothesis(ink, [new ShapeCandidate(ShapeClasses.Dot, 0, false)])
-                    : WithoutTallDot(new SymbolHypothesis(ink, Classify(ink)), typical));
-            }
-        }
-
-        return result;
-    }
-
-    /// <summary>
-    /// Grupos que cobrem todos os traços uma vez só pelo menor custo. Cobre sempre o primeiro traço livre; guarda no
-    /// máximo <see cref="MaxCoverStates"/> estados por passo, o que só corta alguma coisa em regiões enormes e coladas.
-    /// </summary>
-    private static List<int> CheapestCover(ulong[] groups, double[] cost, int count)
-    {
-        ILookup<int, int> starting = Enumerable.Range(0, groups.Length).ToLookup(i => BitOperations.TrailingZeroCount(groups[i]));
-        ulong all = count == 64 ? ulong.MaxValue : (1UL << count) - 1;
-        var best = new Dictionary<ulong, (double Cost, ulong From, int Group)> { [0] = (0, 0, -1) };
-        var layers = new SortedDictionary<int, HashSet<ulong>> { [0] = [0] };
-        while (layers.Count > 0)
-        {
-            (int first, HashSet<ulong> states) = layers.First();
-            layers.Remove(first);
-            if (first >= count)
-            {
-                break;
-            }
-
-            foreach (ulong state in states.OrderBy(s => best[s].Cost).Take(MaxCoverStates))
-            {
-                foreach (int i in starting[first])
-                {
-                    if ((groups[i] & state) != 0)
-                    {
-                        continue;
-                    }
-
-                    ulong next = state | groups[i];
-                    double total = best[state].Cost + cost[i];
-                    if (!best.TryGetValue(next, out var old) || total < old.Cost)
-                    {
-                        best[next] = (total, state, i);
-                        int free = next == all ? count : BitOperations.TrailingZeroCount(~next);
-                        if (!layers.TryGetValue(free, out HashSet<ulong>? layer))
-                        {
-                            layers[free] = layer = [];
-                        }
-
-                        layer.Add(next);
-                    }
-                }
-            }
-        }
-
-        var chosen = new List<int>();
-        for (ulong state = all; state != 0; state = best[state].From)
-        {
-            chosen.Add(best[state].Group);
-        }
-
-        return chosen;
     }
 
     private static double ReadingCost(SymbolHypothesis symbol) =>
@@ -302,7 +203,7 @@ public sealed class StrokeGrouper
     /// Traços soltos (ligados só pela folga maior) não entram: para eles valem as regras do símbolo ensinado e das
     /// partes soltas (π, Δ, %). Um par cuja união é lida como rabisco fica sem custo.
     /// </summary>
-    private double[,] PairCosts(Prepared prepared)
+    private double[,] PairCosts(Prepared prepared, bool[] corrected)
     {
         Stroke[] strokes = prepared.Free;
         var costs = new double[strokes.Length, strokes.Length];
@@ -321,6 +222,11 @@ public sealed class StrokeGrouper
         {
             double[] features = StrokePairs.Features(strokes[a], strokes[b], prepared.Order[b] - prepared.Order[a], prepared.Typical);
             double personal = _options.PersonalPairs.IsDefaultOrEmpty ? 0 : StrokePairs.PersonalEvidence(features, _options.PersonalPairs);
+            if (personal != 0)
+            {
+                corrected[a] = corrected[b] = true;
+            }
+
             ImmutableArray<ShapeCandidate> union = Classify([strokes[a], strokes[b]]);
             if (union is not [{ HasProbability: true }, ..] || (union[0].IsJunk && personal <= 0))
             {
@@ -387,7 +293,8 @@ public sealed class StrokeGrouper
         string.Join('|', strokes.Select(s => $"{s.Id.Value:N}:{s.Version}").Order(StringComparer.Ordinal));
 
     private List<(List<SymbolHypothesis> Symbols, double Cost)>? BestPartitions(
-        Stroke[] strokes, int[] component, HashSet<int>[] neighbors, HashSet<int>[] strong, double[,] separation, double typical, int count)
+        Stroke[] strokes, int[] component, HashSet<int>[] neighbors, HashSet<int>[] strong, double[,] separation, double typical, int count,
+        GroupModel? model = null, GroupRegion? region = null, bool[]? corrected = null)
     {
         if (component.Length == 1)
         {
@@ -404,6 +311,15 @@ public sealed class StrokeGrouper
 
         ILookup<int, ulong> groupsStartingAt = groups.ToLookup(mask => BitOperations.TrailingZeroCount(mask));
         ClassifyMany(groups.Select(Members));
+
+        // Nota do modelo de grupo para cada grupo candidato, num lote só: −log da chance de ser um símbolo completo.
+        Dictionary<ulong, double>? shapeCost = null;
+        if (model is not null && region is not null)
+        {
+            int[][] members = [.. groups.Select(g => Enumerable.Range(0, component.Length).Where(k => (g & (1UL << k)) != 0).Select(k => component[k]).ToArray())];
+            double[] costs = model.Costs(region, members);
+            shapeCost = groups.Select((g, i) => (g, costs[i])).ToDictionary(x => x.g, x => x.Item2);
+        }
 
         ImmutableArray<Stroke> Members(ulong group)
         {
@@ -456,11 +372,36 @@ public sealed class StrokeGrouper
                     cost += CutCost(group);
                 }
 
+                // O modelo de grupo desempata, limitado; não pesa sobre um símbolo que a pessoa ensinou nem sobre
+                // traços cujo agrupamento ela corrigiu.
+                // Também não pesa sobre os símbolos de partes soltas (%, π, Δ) nem sobre as setas: o modelo os viu pouco.
+                bool modelBlind = best.ShapeClass is { } shown && (_options.MultiPartSymbols.Contains(shown)
+                    || SymbolRoles.Of(ShapeMeanings.ShapeOf(shown) ?? shown) is SymbolRole.Arrow
+                    || (ShapeMeanings.ShapeOf(shown) ?? shown) is ShapeClasses.HarpoonRight or ShapeClasses.HarpoonLeft);
+                if (accepted && !taught && !modelBlind && shapeCost is not null && (ink.Length > 1 || _options.GroupModelOnSingles)
+                    && !Corrected(group) && shapeCost.TryGetValue(group, out double shape))
+                {
+                    cost += _options.GroupModelWeight * Math.Min(shape, _options.GroupModelLimit * ink.Length);
+                }
+
                 entry = (hypothesis, cost);
                 hypotheses.Add(group, entry);
             }
 
             return entry.Cost;
+        }
+
+        bool Corrected(ulong group)
+        {
+            for (ulong rest = group; corrected is not null && rest != 0; rest &= rest - 1)
+            {
+                if (corrected[component[BitOperations.TrailingZeroCount(rest)]])
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // Metade do custo de cada par separado por este grupo (a outra metade fica com o grupo do outro traço).
