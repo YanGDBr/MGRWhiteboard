@@ -94,8 +94,8 @@ public static partial class LayoutParser
     {
         var scriptOf = new Dictionary<Unit, (Unit Base, bool Superscript)>();
 
-        // Limites do somatório: o que está pequeno logo embaixo ou logo em cima do Σ, centrado nele (i = 1 e n).
-        foreach (Unit sign in units.Where(u => u.Node is null && ValueOf(u) is "Σ" or "∏"))
+        // Limites centrados no sinal. Os laterais seguem a regra de índices e expoentes à direita.
+        foreach (Unit sign in units.Where(u => u.Node is null && ValueOf(u) is "Σ" or "∏" or "∫"))
         {
             Bounds s = sign.Bounds;
             foreach (Unit unit in units.Where(u => u != sign && !prescripts.ContainsKey(u) && !scriptOf.ContainsKey(u)))

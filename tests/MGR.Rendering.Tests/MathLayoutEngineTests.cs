@@ -279,6 +279,29 @@ public sealed class MathLayoutEngineTests
         Assert.Equal(-0.27 * 20, middle, 1);
     }
 
+    [Theory]
+    [InlineData(@"\int t dx")]
+    [InlineData(@"\int_a^b t dx")]
+    public void IntegralIsTallWithSideLimitsAndThinSpaceBeforeDifferential(string formula)
+    {
+        MathLayout layout = _engine.Layout(MathTextParser.Parse(formula), 20);
+        PlacedGlyph sign = layout.Glyphs.Single(g => g.Text == "∫");
+        PlacedGlyph t = layout.Glyphs.Single(g => g.Text == "t");
+        PlacedGlyph d = layout.Glyphs.Single(g => g.Text == "d");
+        PlacedGlyph x = layout.Glyphs.Single(g => g.Text == "x");
+        Assert.True(sign.FontSize > t.FontSize);
+        Assert.InRange(d.X - t.X - t.Metrics.Width, 2, 4);
+        Assert.Equal(d.X + d.Metrics.Width, x.X, 6);
+        if (formula.Contains('_'))
+        {
+            PlacedGlyph lower = layout.Glyphs.Single(g => g.Text == "a");
+            PlacedGlyph upper = layout.Glyphs.Single(g => g.Text == "b");
+            Assert.True(lower.X >= sign.X + sign.Metrics.Width && lower.Top > sign.Top);
+            Assert.True(upper.X >= sign.X + sign.Metrics.Width && upper.Bottom < sign.Bottom);
+            Assert.True(t.X >= lower.X + lower.Metrics.Width);
+        }
+    }
+
     [Fact]
     public void SumLimitsSitAboveAndBelowAndBinomialHasNoBar()
     {

@@ -632,6 +632,45 @@ public sealed class LayoutParserTests
     }
 
     [Fact]
+    public void IntegralKeepsIntegrandAndDifferentialOnTheLine()
+    {
+        SymbolHypothesis sign = Neural("∫", 0, 0, 22, 80);
+        SymbolHypothesis x = Neural("x", 40, 30, 58, 52);
+        SymbolHypothesis d = Neural("d", 68, 20, 86, 52);
+        SymbolHypothesis variable = Neural("x", 90, 30, 108, 52);
+        Assert.Equal(@"\int xdx", Parse(sign, x, d, variable));
+        Assert.Equal(@"\int x^{2}dx", Parse(sign, x, Neural("2", 60, 13, 72, 27), d, variable));
+        Assert.Equal(@"\int_{a}^{b}xdx", Parse(sign, Neural("a", 23, 64, 35, 78), Neural("b", 23, 2, 35, 20), x, d, variable));
+        Assert.Equal(@"\int_{a}^{b}xdx", Parse(sign, Neural("a", 4, 85, 16, 99), Neural("b", 6, -23, 18, -5), x, d, variable));
+        Assert.Equal(@"\int_{0}^{1}xdx", Parse(sign, Neural("0", 23, 64, 35, 80), Neural("1", 27, 0, 30, 16), x, d, variable));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DerivativeIsAFractionWithLetterD(bool withY)
+    {
+        var symbols = new List<SymbolHypothesis>
+        {
+            Neural("d", 6, 0, 22, 28),
+            Sym(ShapeClasses.HorizontalLine, 0, 40, 54, 41),
+            Neural("d", 6, 50, 22, 78),
+            Neural("x", 27, 60, 44, 78),
+        };
+        if (withY)
+        {
+            symbols.Add(Neural("y", 27, 10, 44, 34));
+        }
+
+        FractionNode fraction = Assert.IsType<FractionNode>(LayoutParser.Parse(symbols));
+        Assert.Equal(withY ? @"\frac{dy}{dx}" : @"\frac{d}{dx}", MathText.Format(fraction));
+        RowNode denominator = Assert.IsType<RowNode>(fraction.Denominator);
+        Assert.Equal(SymbolRole.Identifier, Assert.IsType<SymbolNode>(denominator.Children[0]).Role);
+        MathNode numerator = fraction.Numerator;
+        Assert.Equal(SymbolRole.Identifier, Assert.IsType<SymbolNode>(numerator is RowNode row ? row.Children[0] : numerator).Role);
+    }
+
+    [Fact]
     public void GeometryNotation()
     {
         Assert.Equal("∠ABC≅∠DEF", Parse(

@@ -29,7 +29,7 @@ public static class SymbolRoles
     {
         "=" or "<" or ">" or "≤" or "≥" or "≠" => SymbolRole.Relation,
         "→" or "←" or "⇀" or "↽" or "⇒" or "⇌" => SymbolRole.Arrow,
-        "(" or ")" or "[" or "]" or "∞" or "Σ" => SymbolRole.Other,
+        "(" or ")" or "[" or "]" or "∞" or "Σ" or "∫" => SymbolRole.Other,
         // Pertinência e inclusão são relações; união e interseção, operadores (o padrão); vazio, quantificadores e
         // as chaves de conjunto ficam sem espaço de operador.
         "∈" or "∉" or "⊂" or "⊄" or "⊃" or "⊆" or "⊇" => SymbolRole.Relation,

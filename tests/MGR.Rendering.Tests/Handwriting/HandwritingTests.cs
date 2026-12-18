@@ -12,7 +12,7 @@ public sealed class HandwritingTests
     // Tudo o que o reconhecimento e a fórmula digitada podem produzir (vocabulário do modelo, letras que a
     // caixa por tamanho e a química tornam maiúsculas, e os comandos da entrada digitada).
     private const string Vocabulary =
-        "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZαβδΔθλμπρσΣωγεζηινξτφψΓΛΞΦΨΩκχΘΠ√%°,|↑↓∈∉⊂⊄⊃⊆⊇∪∩∅∀∃{}ℕℤℚℝℂ!…∠≅∼∥⊥≈∝≡⇔⌒+−=·±/<>≤≥≠∞→←⇀↽⇌⇒()[]×÷";
+        "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZαβδΔθλμπρσΣ∫ωγεζηινξτφψΓΛΞΦΨΩκχΘΠ√%°,|↑↓∈∉⊂⊄⊃⊆⊇∪∩∅∀∃{}ℕℤℚℝℂ!…∠≅∼∥⊥≈∝≡⇔⌒+−=·±/<>≤≥≠∞→←⇀↽⇌⇒()[]×÷";
 
     [Fact]
     public void EverySymbolTheAppProducesHasAHandwrittenGlyph()
@@ -22,6 +22,13 @@ public sealed class HandwritingTests
         string[] missing = [.. HandwrittenGlyphs.Characters(Vocabulary).Where(c => !glyphs.CanWrite(c))];
 
         Assert.Empty(missing);
+    }
+
+    [Fact]
+    public void IntegralUsesOneContinuousStroke()
+    {
+        Assert.True(HandwrittenGlyphs.Default.TryGet("∫", out HandwrittenGlyph? glyph));
+        Assert.Single(glyph.Strokes);
     }
 
     [Fact]
@@ -55,7 +62,7 @@ public sealed class HandwritingTests
         HandwrittenGlyphs.Default.TryGet("x", out HandwrittenGlyph? x);
 
         Assert.Equal(x!.Advance * 40, measurer.Measure("x", 40, GlyphStyle.Italic).Width, 6);
-        Assert.Equal(123, measurer.Measure("∫", 40, GlyphStyle.Upright).Width);
+        Assert.Equal(123, measurer.Measure("∮", 40, GlyphStyle.Upright).Width);
     }
 
     [Fact]
@@ -117,9 +124,9 @@ public sealed class HandwritingTests
     [Fact]
     public void SymbolsWithoutGlyphUseTheFallbackFont()
     {
-        HandwrittenFormula formula = HandwritingInk.Write(Layout(Row(Symbol("∫", SymbolRole.Operator), Symbol("x", SymbolRole.Identifier))), seed: 5);
+        HandwrittenFormula formula = HandwritingInk.Write(Layout(Row(Symbol("∮", SymbolRole.Operator), Symbol("x", SymbolRole.Identifier))), seed: 5);
 
-        Assert.Equal("∫", Assert.Single(formula.FallbackGlyphs).Text);
+        Assert.Equal("∮", Assert.Single(formula.FallbackGlyphs).Text);
         Assert.NotEmpty(formula.Strokes);
     }
 

@@ -174,6 +174,35 @@ public sealed class NeuralShapeClassifierTests
     }
 
     [Fact]
+    public void BundledModelReadsTaughtIntegralWithoutTakingSimilarShapes()
+    {
+        static InkPoint[] Trace(params (double X, double Y)[] points) =>
+            [.. points.Select((p, i) => new InkPoint(p.X, p.Y, i * 10))];
+
+        InkPoint[] integral = Trace((40, 10), (38, 4), (34, 1), (29, 2), (26, 8), (24, 20),
+            (16, 80), (14, 92), (11, 98), (6, 99), (2, 96), (0, 90));
+        InkPoint[] s = Trace((30, 6), (20, 0), (8, 1), (1, 8), (2, 15), (10, 21),
+            (24, 27), (30, 34), (29, 42), (21, 49), (8, 50), (0, 44));
+        InkPoint[] left = Trace((15, 0), (6, 12), (1, 24), (0, 36), (3, 50), (8, 62), (15, 70));
+        InkPoint[] right = [.. left.Select(p => p with { X = -p.X })];
+        InkPoint[] stem = [.. integral[..6], new InkPoint(16, 85, 60)];
+        // Sem ensinar, a integral nem aparece: ligada para todos, o "s" da pessoa virava "∫".
+        Assert.DoesNotContain(NeuralShapeClassifier.CreateDefault()!.ClassifyBatch([[integral]])[0], c => c.ShapeClass == "∫");
+
+        // Ensinada (com um desenho parecido, um pouco mais largo), o app lê a integral e não a confunde com os parecidos.
+        InkPoint[] taught = [.. integral.Select(p => p with { X = p.X * 1.2 })];
+        HandwritingProfile profile = HandwritingProfile.Empty.Add(PersonalSample.Create("∫", [taught]));
+        NeuralShapeClassifier classifier = NeuralShapeClassifier.CreateDefault()!.WithProfile(profile);
+        var results = classifier.ClassifyBatch([
+            [integral], [s], [left], [right], [stem, Line(10, 34, 36, 34, 100)],
+            [Line(0, 0, 0, 60)], [Trace((0, 14), (12, 0), (12, 55))],
+        ]);
+
+        Assert.Equal("∫", results[0][0].ShapeClass);
+        Assert.All(results.Skip(1), readings => Assert.NotEqual("∫", readings[0].ShapeClass));
+    }
+
+    [Fact]
     public void NewGreekLettersAreReadOnlyAfterBeingTaught()
     {
         // Ω desenhado à mão: arco aberto embaixo com os dois pés.

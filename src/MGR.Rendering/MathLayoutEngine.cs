@@ -33,6 +33,7 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? lette
 
     private Box LayoutNode(MathNode node, double size) => node switch
     {
+        SymbolNode { Value: "∫" } integral => LayoutBigOperator(null, integral, size),
         SymbolNode symbol => LayoutSymbol(symbol, size),
         RowNode row => LayoutRow(row, size),
         ScriptNode script => LayoutScript(script, size),
@@ -115,9 +116,27 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? lette
     private Box LayoutRow(RowNode row, double size)
     {
         var result = new Box(0, 0, 0);
+        bool inIntegral = false;
         for (int i = 0; i < row.Children.Length; i++)
         {
             MathNode child = row.Children[i];
+            if (child is SymbolNode { Value: "∫" } or ScriptNode { Base: SymbolNode { Value: "∫" } })
+            {
+                inIntegral = true;
+            }
+            else if (child is SymbolNode { Role: SymbolRole.Relation or SymbolRole.Arrow })
+            {
+                inIntegral = false;
+            }
+            else if (inIntegral && child is SymbolNode { Value: "d" } && i + 1 < row.Children.Length
+                && row.Children[i + 1] is SymbolNode { Role: SymbolRole.Identifier }
+                && (i + 2 == row.Children.Length || row.Children[i + 2] is SymbolNode { Role: not SymbolRole.Identifier }))
+            {
+                // Espaço fino antes do diferencial, mantendo as duas letras juntas.
+                result.Width += size / 6;
+                inIntegral = false;
+            }
+
             result.Append(LayoutNode(child, size), result.Width, 0);
 
             // Vírgula: sem espaço entre algarismos (3,14, a vírgula decimal); depois dela, espaço quando separa
@@ -139,10 +158,10 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? lette
         return result;
     }
 
-    /// <summary>Somatório e produtório: limites centrados embaixo e em cima, e o sinal um pouco maior.</summary>
+    /// <summary>Operadores grandes, centrados no eixo da expressão.</summary>
     private const double BigOperatorScale = 1.3;
 
-    private Box LayoutBigOperator(ScriptNode script, SymbolNode sign, double size)
+    private Box LayoutBigOperator(ScriptNode? script, SymbolNode sign, double size)
     {
         double signSize = size * BigOperatorScale;
         GlyphExtent extent = _measurer.Measure(sign.Value, signSize, GlyphStyle.Upright);
@@ -152,12 +171,31 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? lette
         // O sinal fica centrado no eixo da expressão.
         double baseline = axis + ((extent.Ascent - extent.Descent) / 2);
         signBox.Glyphs.Add(new PlacedGlyph(sign.Value, 0, 0, signSize, GlyphStyle.Upright, extent, sign.Strokes));
-        Box? over = script.Superscript is null ? null : LayoutNode(script.Superscript, size * ScriptScale);
-        Box? under = script.Subscript is null ? null : LayoutNode(script.Subscript, size * ScriptScale);
+        Box? over = script?.Superscript is null ? null : LayoutNode(script.Superscript, size * ScriptScale);
+        Box? under = script?.Subscript is null ? null : LayoutNode(script.Subscript, size * ScriptScale);
         double width = Math.Max(extent.Width, Math.Max(over?.Width ?? 0, under?.Width ?? 0));
         double gap = 0.1 * size;
 
         var result = new Box(0, 0, 0);
+        if (sign.Value == "∫")
+        {
+            // Os limites ficam à direita, junto às pontas da haste.
+            result.Append(signBox, 0, baseline);
+            double x = extent.Width + gap;
+            if (over is not null)
+            {
+                result.Append(over, x, baseline - extent.Ascent + (over.Ascent / 2));
+            }
+
+            if (under is not null)
+            {
+                result.Append(under, x, baseline + extent.Descent + (under.Ascent / 2));
+            }
+
+            result.Width += 0.15 * size;
+            return result;
+        }
+
         result.Append(signBox, (width - extent.Width) / 2, baseline);
         if (over is not null)
         {
@@ -175,7 +213,7 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? lette
 
     private Box LayoutScript(ScriptNode script, double size)
     {
-        if (script.Base is SymbolNode { Value: "Σ" or "∏" } sign)
+        if (script.Base is SymbolNode { Value: "Σ" or "∏" or "∫" } sign)
         {
             return LayoutBigOperator(script, sign, size);
         }

@@ -40,6 +40,8 @@ public sealed class MathEvaluatorTests
     [InlineData("ln x", 0)]
     [InlineData("2y", 1)]
     [InlineData(@"\vec{F}", 1)]
+    [InlineData(@"\int x", 1)]
+    [InlineData(@"\int_0^1 x dx", 1)]
     public void UndefinedOrUnknownHasNoValue(string formula, double x) =>
         Assert.Null(MathEvaluator.Evaluate(MathTextParser.Parse(formula), new Dictionary<string, double> { ["x"] = x }));
 

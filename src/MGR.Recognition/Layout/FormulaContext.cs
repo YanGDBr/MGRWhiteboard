@@ -70,6 +70,7 @@ public sealed class FormulaContext
             ")" or "]" or "}" => ")",
             "," or "." or "°" or "%" or "!" or "…" or "'" => ",",
             "√" => "√",
+            "∫" => "G", // Mesma classe do somatório (Σ) no modelo de contexto.
             "∞" => "D",
             "ℕ" or "ℤ" or "ℚ" or "ℝ" or "ℂ" or "∅" => "V",
             _ when token.Length > 1 && token.All(char.IsAsciiLetterLower) => "F",

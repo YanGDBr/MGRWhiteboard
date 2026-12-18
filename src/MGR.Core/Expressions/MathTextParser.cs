@@ -211,6 +211,7 @@ public static class MathTextParser
         @"\degree" => "°",
         @"\uparrow" => "↑",
         @"\sum" => "Σ",
+        @"\int" => "∫",
         @"\angle" => "∠",
         @"\cong" => "≅",
         @"\sim" => "∼",

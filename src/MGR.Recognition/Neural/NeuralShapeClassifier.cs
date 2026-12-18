@@ -77,6 +77,8 @@ public sealed class NeuralShapeClassifier : ISymbolClassifier
         "→", "←", "⇀", "↽", "⇌", "⇒", "(", ")", "[", "]",
         // Raiz (C1, 10/12/2026): na validação e no teste do HWRT é lida certo 102 vezes em 104 e rouba 3 de 5.515.
         "√",
+        // Integral (18/12/2026): só é lida depois de ensinada (RareSymbols).
+        "∫",
         // Porcentagem (C3, 10/12/2026): no HWRT, lida certo 110 vezes em 112, roubando 1 de 5.619 símbolos.
         "%",
         // Gás e precipitado (C5, 10/12/2026): no HWRT, 24 de 24 e 22 de 22 certos, sem roubar nenhum símbolo. São
@@ -102,7 +104,9 @@ public sealed class NeuralShapeClassifier : ISymbolClassifier
     public static FrozenSet<string> RareSymbols { get; } = FrozenSet.Create(StringComparer.Ordinal,
         ["γ", "ε", "ζ", "η", "ι", "ν", "ξ", "τ", "φ", "ψ", "Γ", "Λ", "Ξ", "Φ", "Ψ", "Ω", "↑", "↓",
             "∈", "∉", "⊆", "ℕ", "ℤ", "ℚ", "ℝ", "∪", "⊂", "⊇", "∀", "∃", "{", "}", "∩", "∅", "⊃",
-            "∠", "≅", "∼", "∥", "⊥", "≈", "∝", "≡", "⇔", "⌒"]);
+            "∠", "≅", "∼", "∥", "⊥", "≈", "∝", "≡", "⇔", "⌒",
+            // Integral (18/12/2026): ligada para todos, o "s" de "Δs" virou "∫" numa gravação de teste da pessoa.
+            "∫"]);
 
     /// <summary>
     /// Leituras que são o mesmo símbolo para o app: o "×" desenhado (a multiplicação é o ponto), os traços

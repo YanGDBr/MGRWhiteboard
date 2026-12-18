@@ -54,6 +54,9 @@ public static class MathText
                 // Chave de conjunto: sem a barra, seria um grupo.
                 builder.Append('\\').Append(brace.Value);
                 break;
+            case SymbolNode { Value: "∫" }:
+                builder.Append(@"\int").Append(FunctionEnd);
+                break;
             case SymbolNode symbol:
                 builder.Append(symbol.Value);
                 break;
