@@ -15,7 +15,8 @@ namespace MGR.App.Board;
 /// Aparência completa da transcrição: escrita à mão (com a caneta escolhida) ou tipográfica (com a fonte
 /// e o estilo das letras escolhidos). Só a aparência; a árvore da expressão é a mesma em todas.
 /// </summary>
-public sealed record TranscriptionLook(TranscriptionStyle Style, HandwritingPen Pen, TypesetFont Font, LetterStyle Letters)
+public sealed record TranscriptionLook(
+    TranscriptionStyle Style, HandwritingPen Pen, TypesetFont Font, LetterStyle Letters, HandwritingFont Hand = HandwritingFont.None)
 {
     public static TranscriptionLook Default { get; } = new(TranscriptionStyle.Handwriting, HandwritingPen.Neat, TypesetFont.Stix, LetterStyle.Italic);
 }
@@ -34,6 +35,9 @@ internal sealed class FormulaPainter
     // Desenha os glifos tipográficos: na fonte escolhida, ou na STIX para os símbolos sem traçado à mão.
     private readonly AvaloniaGlyphMeasurer _typeset;
 
+    // Fonte manuscrita escolhida para a escrita à mão (nula: só os traçados do app).
+    private readonly HandwritingTypeface? _hand;
+
     public FormulaPainter(TranscriptionLook look)
     {
         ArgumentNullException.ThrowIfNull(look);
@@ -41,7 +45,9 @@ internal sealed class FormulaPainter
         if (look.Style == TranscriptionStyle.Handwriting)
         {
             _typeset = new AvaloniaGlyphMeasurer();
-            Engine = new MathLayoutEngine(new HandwritingGlyphMeasurer(_typeset));
+            _hand = HandwritingTypeface.For(look.Hand);
+            IGlyphMeasurer strokes = new HandwritingGlyphMeasurer(_typeset);
+            Engine = new MathLayoutEngine(_hand is null ? strokes : new HandwritingFontMeasurer(_hand, strokes));
         }
         else
         {
@@ -64,7 +70,7 @@ internal sealed class FormulaPainter
     {
         if (Style == TranscriptionStyle.Handwriting)
         {
-            PaintedHandwriting painted = _handwriting.GetValue(layout, l => PaintedHandwriting.Create(l, seed, Look.Pen));
+            PaintedHandwriting painted = _handwriting.GetValue(layout, l => PaintedHandwriting.Create(l, seed, Look.Pen, _hand));
             using (context.PushTransform(Matrix.CreateTranslation(origin.X, origin.Y)))
             {
                 foreach ((StreamGeometry geometry, IReadOnlyCollection<StrokeId> sources) in painted.Strokes)
@@ -73,7 +79,12 @@ internal sealed class FormulaPainter
                 }
             }
 
-            DrawTypeset(context, painted.Fallback, [], [], origin, brushFor);
+            DrawTypeset(context, painted.Fallback.Where(g => _hand?.Covers(g.Text) != true), [], [], origin, brushFor);
+            if (_hand is not null)
+            {
+                DrawHandFont(context, _hand, painted.Fallback, origin, seed, brushFor);
+            }
+
             return;
         }
 
@@ -86,6 +97,54 @@ internal sealed class FormulaPainter
         Span<byte> bytes = stackalloc byte[16];
         id.TryWriteBytes(bytes);
         return BitConverter.ToInt32(bytes) ^ BitConverter.ToInt32(bytes[4..]) ^ BitConverter.ToInt32(bytes[8..]) ^ BitConverter.ToInt32(bytes[12..]);
+    }
+
+    /// <summary>
+    /// Letras da fonte manuscrita, cada uma com um pouco de giro, tamanho e altura sorteados pela semente e
+    /// pela posição: a mesma fórmula sai sempre igual, e duas letras iguais nunca saem idênticas.
+    /// </summary>
+    private static void DrawHandFont(
+        DrawingContext context,
+        HandwritingTypeface hand,
+        IReadOnlyList<PlacedGlyph> glyphs,
+        Point origin,
+        int seed,
+        Func<IReadOnlyCollection<StrokeId>, IBrush> brushFor)
+    {
+        for (int i = 0; i < glyphs.Count; i++)
+        {
+            PlacedGlyph glyph = glyphs[i];
+            if (!hand.Covers(glyph.Text))
+            {
+                continue;
+            }
+
+            FormattedText text = hand.Create(glyph.Text, glyph.FontSize, brushFor(glyph.SourceStrokes));
+            ulong state = ((ulong)(uint)seed << 32) ^ ((ulong)(uint)i * 0x9E3779B97F4A7C15UL);
+            double angle = 2.2 * Math.PI / 180 * Jitter(ref state);
+            double scale = 1 + (0.035 * Jitter(ref state));
+            double shiftY = 0.02 * glyph.FontSize * Jitter(ref state);
+            double shiftX = 0.012 * glyph.FontSize * Jitter(ref state);
+
+            // Gira e escala em torno do meio da letra, na altura do x.
+            var center = new Point(origin.X + glyph.X + (text.WidthIncludingTrailingWhitespace / 2), origin.Y + glyph.BaselineY - (0.3 * glyph.FontSize));
+            Matrix around = Matrix.CreateTranslation(-center.X, -center.Y) * Matrix.CreateScale(scale, scale) * Matrix.CreateRotation(angle) *
+                Matrix.CreateTranslation(center.X + shiftX, center.Y + shiftY);
+            using (context.PushTransform(around))
+            {
+                context.DrawText(text, new Point(origin.X + glyph.X, origin.Y + glyph.BaselineY - text.Baseline));
+            }
+        }
+    }
+
+    /// <summary>Sorteio entre −1 e 1 (SplitMix64).</summary>
+    private static double Jitter(ref ulong state)
+    {
+        ulong z = state += 0x9E3779B97F4A7C15UL;
+        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
+        z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
+        z ^= z >> 31;
+        return ((z >> 11) * (1.0 / (1UL << 53)) * 2) - 1;
     }
 
     private void DrawTypeset(
@@ -139,9 +198,9 @@ internal sealed class FormulaPainter
 
         public IReadOnlyList<PlacedGlyph> Fallback { get; }
 
-        public static PaintedHandwriting Create(MathLayout layout, int seed, HandwritingPen pen)
+        public static PaintedHandwriting Create(MathLayout layout, int seed, HandwritingPen pen, HandwritingTypeface? hand)
         {
-            HandwrittenFormula formula = HandwritingInk.Write(layout, seed, pen: pen);
+            HandwrittenFormula formula = HandwritingInk.Write(layout, seed, pen: pen, typedByFont: hand is null ? null : hand.Covers);
             var strokes = new List<(StreamGeometry, IReadOnlyCollection<StrokeId>)>(formula.Strokes.Length);
             foreach (HandwrittenStroke stroke in formula.Strokes)
             {

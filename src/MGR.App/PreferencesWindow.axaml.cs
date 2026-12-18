@@ -21,17 +21,32 @@ namespace MGR.App;
 public partial class PreferencesWindow : Window
 {
     private static readonly ThemeMode[] Themes = [ThemeMode.System, ThemeMode.Light, ThemeMode.Dark];
-    /// <summary>Opções da transcrição na ordem da lista: as canetas da escrita à mão e as fontes da tipográfica.</summary>
-    internal static readonly (string Key, TranscriptionStyle Style, HandwritingPen Pen, TypesetFont Font)[] Transcriptions =
+    /// <summary>
+    /// Opções da transcrição na ordem da lista: as canetas da escrita à mão, as fontes manuscritas (com a caneta
+    /// dos traços que a fonte não desenha) e as fontes da tipográfica.
+    /// </summary>
+    internal static readonly (string Key, TranscriptionStyle Style, HandwritingPen Pen, HandwritingFont Hand, TypesetFont Font)[] Transcriptions =
     [
-        ("Neat", TranscriptionStyle.Handwriting, HandwritingPen.Neat, TypesetFont.Stix),
-        ("Fine", TranscriptionStyle.Handwriting, HandwritingPen.Fine, TypesetFont.Stix),
-        ("Marker", TranscriptionStyle.Handwriting, HandwritingPen.Marker, TypesetFont.Stix),
-        ("Quick", TranscriptionStyle.Handwriting, HandwritingPen.Quick, TypesetFont.Stix),
-        ("Stix", TranscriptionStyle.Typeset, HandwritingPen.Neat, TypesetFont.Stix),
-        ("LatinModern", TranscriptionStyle.Typeset, HandwritingPen.Neat, TypesetFont.LatinModern),
-        ("Cambria", TranscriptionStyle.Typeset, HandwritingPen.Neat, TypesetFont.Cambria),
-        ("Fira", TranscriptionStyle.Typeset, HandwritingPen.Neat, TypesetFont.FiraMath),
+        ("Neat", TranscriptionStyle.Handwriting, HandwritingPen.Neat, HandwritingFont.None, TypesetFont.Stix),
+        ("Fine", TranscriptionStyle.Handwriting, HandwritingPen.Fine, HandwritingFont.None, TypesetFont.Stix),
+        ("Marker", TranscriptionStyle.Handwriting, HandwritingPen.Marker, HandwritingFont.None, TypesetFont.Stix),
+        ("Quick", TranscriptionStyle.Handwriting, HandwritingPen.Quick, HandwritingFont.None, TypesetFont.Stix),
+        Hand(HandwritingFont.Caveat),
+        Hand(HandwritingFont.Kalam),
+        Hand(HandwritingFont.PatrickHand),
+        Hand(HandwritingFont.ArchitectsDaughter),
+        Hand(HandwritingFont.GochiHand),
+        Hand(HandwritingFont.ShadowsIntoLight),
+        Hand(HandwritingFont.IndieFlower),
+        Hand(HandwritingFont.Handlee),
+        Hand(HandwritingFont.ReenieBeanie),
+        Hand(HandwritingFont.CoveredByYourGrace),
+        Hand(HandwritingFont.Mynerve),
+        Hand(HandwritingFont.PlaypenSans),
+        ("Stix", TranscriptionStyle.Typeset, HandwritingPen.Neat, HandwritingFont.None, TypesetFont.Stix),
+        ("LatinModern", TranscriptionStyle.Typeset, HandwritingPen.Neat, HandwritingFont.None, TypesetFont.LatinModern),
+        ("Cambria", TranscriptionStyle.Typeset, HandwritingPen.Neat, HandwritingFont.None, TypesetFont.Cambria),
+        ("Fira", TranscriptionStyle.Typeset, HandwritingPen.Neat, HandwritingFont.None, TypesetFont.FiraMath),
     ];
     private static readonly WheelAction[] WheelActions = [WheelAction.Scroll, WheelAction.Zoom];
     private static readonly MGR.Rendering.Ink.InkLook[] InkLooks = Enum.GetValues<MGR.Rendering.Ink.InkLook>();
@@ -190,14 +205,20 @@ public partial class PreferencesWindow : Window
     }
 
     /// <summary>Escrita à mão muda só a caneta; tipográfica muda só a fonte. A outra escolha fica guardada.</summary>
-    private static AppSettings WithTranscription(AppSettings settings, (string Key, TranscriptionStyle Style, HandwritingPen Pen, TypesetFont Font) choice) =>
+    private static AppSettings WithTranscription(
+        AppSettings settings, (string Key, TranscriptionStyle Style, HandwritingPen Pen, HandwritingFont Hand, TypesetFont Font) choice) =>
         choice.Style == TranscriptionStyle.Handwriting
-            ? settings with { Transcription = choice.Style, HandwritingPen = choice.Pen }
+            ? settings with { Transcription = choice.Style, HandwritingPen = choice.Pen, HandwritingFont = choice.Hand }
             : settings with { Transcription = choice.Style, TypesetFont = choice.Font };
+
+    private static (string Key, TranscriptionStyle Style, HandwritingPen Pen, HandwritingFont Hand, TypesetFont Font) Hand(HandwritingFont font) =>
+        (font.ToString(), TranscriptionStyle.Handwriting, HandwritingTypeface.PenFor(font), font, TypesetFont.Stix);
 
     private static int TranscriptionIndex(AppSettings settings) =>
         Math.Max(0, Array.FindIndex(Transcriptions, t => t.Style == settings.Transcription &&
-            (t.Style == TranscriptionStyle.Handwriting ? t.Pen == settings.HandwritingPen : t.Font == settings.TypesetFont)));
+            (t.Style == TranscriptionStyle.Handwriting
+                ? t.Hand == settings.HandwritingFont && (t.Hand != HandwritingFont.None || t.Pen == settings.HandwritingPen)
+                : t.Font == settings.TypesetFont)));
 
     /// <summary>Uma linha por ferramenta: o nome e a tecla dela, desenhada como uma tecla.</summary>
     private void BuildShortcutRows()

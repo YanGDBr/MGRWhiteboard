@@ -67,12 +67,15 @@ public sealed record AppSettings
     /// <summary>Caneta da escrita à mão: caprichada (padrão), fina, marcador ou corrida.</summary>
     public HandwritingPen HandwritingPen { get; init; } = HandwritingPen.Neat;
 
+    /// <summary>Fonte manuscrita da escrita à mão (nenhuma: só os traçados do app).</summary>
+    public HandwritingFont HandwritingFont { get; init; } = HandwritingFont.None;
+
     /// <summary>Fonte da notação tipográfica.</summary>
     public TypesetFont TypesetFont { get; init; } = TypesetFont.Stix;
 
     /// <summary>Aparência completa da transcrição, montada das preferências acima.</summary>
     [JsonIgnore]
-    public TranscriptionLook Look => new(Transcription, HandwritingPen, TypesetFont, new LetterStyle(LetterStyle));
+    public TranscriptionLook Look => new(Transcription, HandwritingPen, TypesetFont, new LetterStyle(LetterStyle), HandwritingFont);
 
     /// <summary>Como as letras (variáveis) aparecem na notação tipográfica.</summary>
     public GlyphStyle LetterStyle { get; init; } = GlyphStyle.Italic;
@@ -172,6 +175,7 @@ public sealed record AppSettings
         LetterStyle = Enum.IsDefined(LetterStyle) ? LetterStyle : Default.LetterStyle,
         Transcription = Enum.IsDefined(Transcription) ? Transcription : Default.Transcription,
         HandwritingPen = Enum.IsDefined(HandwritingPen) ? HandwritingPen : Default.HandwritingPen,
+        HandwritingFont = Enum.IsDefined(HandwritingFont) ? HandwritingFont : Default.HandwritingFont,
         TypesetFont = Enum.IsDefined(TypesetFont) ? TypesetFont : Default.TypesetFont,
         Background = Enum.IsDefined(Background) ? Background : Default.Background,
         WheelAction = Enum.IsDefined(WheelAction) ? WheelAction : Default.WheelAction,

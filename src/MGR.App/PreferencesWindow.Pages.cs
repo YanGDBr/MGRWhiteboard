@@ -96,10 +96,10 @@ public partial class PreferencesWindow
     }
 
     /// <summary>Transcrição: a mesma fórmula na caneta ou na fonte da opção.</summary>
-    private static Control TranscriptionTile((string Key, TranscriptionStyle Style, HandwritingPen Pen, TypesetFont Font) option)
+    private static Control TranscriptionTile((string Key, TranscriptionStyle Style, HandwritingPen Pen, HandwritingFont Hand, TypesetFont Font) option)
     {
         var preview = new FormulaPreview { Formulas = ["x^2 + 2x = 3"], FormulaSize = 22, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0) };
-        preview.Show(TranscriptionLook.Default with { Style = option.Style, Pen = option.Pen, Font = option.Font });
+        preview.Show(TranscriptionLook.Default with { Style = option.Style, Pen = option.Pen, Font = option.Font, Hand = option.Hand });
         return Tile(preview, 58, Text($"Prefs.Transcription.{option.Key}.Short"), Text($"Prefs.Transcription.{option.Key}.Hint"), TileWidth);
     }
 

@@ -12,7 +12,10 @@ namespace MGR.Rendering.Handwriting;
 /// <param name="SourceStrokes">Traços manuscritos que o símbolo representa (para colorir a seleção e a borracha).</param>
 public sealed record HandwrittenStroke(ImmutableArray<InkPoint> Points, double Width, ImmutableArray<StrokeId> SourceStrokes);
 
-/// <summary>Notação escrita à mão: os traços e os glifos sem traçado, que ficam com a fonte de reserva.</summary>
+/// <summary>
+/// Notação escrita à mão: os traços e os glifos que ficam com uma fonte (a manuscrita escolhida, ou a de
+/// reserva para os símbolos sem traçado).
+/// </summary>
 public sealed record HandwrittenFormula(ImmutableArray<HandwrittenStroke> Strokes, ImmutableArray<PlacedGlyph> FallbackGlyphs);
 
 /// <summary>
@@ -49,9 +52,12 @@ public static class HandwritingInk
 
     /// <summary>
     /// Escreve a notação com a caneta escolhida. <paramref name="seed"/> decide as pequenas variações (use
-    /// algo estável, como o id da expressão).
+    /// algo estável, como o id da expressão). Os glifos aceitos por <paramref name="typedByFont"/> (os que uma
+    /// fonte manuscrita escolhida tem) não viram traços: vão para <see cref="HandwrittenFormula.FallbackGlyphs"/>,
+    /// e quem desenha os escreve com a fonte. Barras de fração e raízes continuam sendo traços da caneta.
     /// </summary>
-    public static HandwrittenFormula Write(MathLayout layout, int seed, HandwrittenGlyphs? glyphs = null, HandwritingPen pen = HandwritingPen.Neat)
+    public static HandwrittenFormula Write(
+        MathLayout layout, int seed, HandwrittenGlyphs? glyphs = null, HandwritingPen pen = HandwritingPen.Neat, Func<string, bool>? typedByFont = null)
     {
         ArgumentNullException.ThrowIfNull(layout);
         glyphs ??= HandwrittenGlyphs.Default;
@@ -67,7 +73,7 @@ public static class HandwritingInk
         int index = 0;
         foreach (PlacedGlyph placed in layout.Glyphs)
         {
-            if (!glyphs.CanWrite(placed.Text))
+            if (typedByFont?.Invoke(placed.Text) == true || !glyphs.CanWrite(placed.Text))
             {
                 fallback.Add(placed);
                 index++;

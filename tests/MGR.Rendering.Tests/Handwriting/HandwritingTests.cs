@@ -86,6 +86,22 @@ public sealed class HandwritingTests
     }
 
     [Fact]
+    public void GlyphsAFontWritesAreLeftToItAndTheFractionBarStaysAStroke()
+    {
+        var fraction = new FractionNode(Symbol("x", SymbolRole.Identifier), Symbol("2", SymbolRole.Digit), [StrokeId.New()]);
+        MathLayout layout = Layout(fraction);
+
+        // A fonte manuscrita escreve só o x; o 2 e a barra continuam sendo traços da caneta.
+        HandwrittenFormula formula = HandwritingInk.Write(layout, seed: 5, typedByFont: text => text == "x");
+
+        Assert.Equal(["x"], formula.FallbackGlyphs.Select(g => g.Text));
+        HandwrittenFormula plain = HandwritingInk.Write(layout, seed: 5);
+        Assert.Empty(plain.FallbackGlyphs);
+        Assert.True(formula.Strokes.Length < plain.Strokes.Length);
+        Assert.Contains(formula.Strokes, s => s.SourceStrokes.SequenceEqual(fraction.BarStrokes));
+    }
+
+    [Fact]
     public void EveryStrokeKeepsTheHandwrittenStrokesItStandsFor()
     {
         StrokeId bar = StrokeId.New();

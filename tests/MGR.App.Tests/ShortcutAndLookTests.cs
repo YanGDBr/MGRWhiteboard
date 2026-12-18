@@ -131,6 +131,41 @@ public sealed class ShortcutAndLookTests
         });
 
     [Fact]
+    public Task EveryHandwritingFontLoadsAndCanBeChosen() =>
+        BoardDriver.RunAsync(board =>
+        {
+            // Cada fonte embutida abre com o nome de família certo, escreve letras, algarismos e sinais
+            // e fica numa escala razoável perto dos traçados do app.
+            foreach (HandwritingFont font in Enum.GetValues<HandwritingFont>().Where(f => f != HandwritingFont.None))
+            {
+                HandwritingTypeface typeface = Assert.IsType<HandwritingTypeface>(HandwritingTypeface.For(font));
+                Assert.True(typeface.Covers("x") && typeface.Covers("2") && typeface.Covers("="), font.ToString());
+                Assert.False(typeface.Covers("∫"), font.ToString());
+                Assert.InRange(typeface.Scale, 0.5, 2.5);
+            }
+
+            Assert.Null(HandwritingTypeface.For(HandwritingFont.None));
+
+            // Escolher uma fonte na lista guarda a fonte e a caneta dos traços que ela não desenha.
+            PreferencesWindow preferences = board.Window.OpenPreferences();
+            int Index(string key) => Array.FindIndex(PreferencesWindow.Transcriptions, t => t.Key == key);
+            preferences.TranscriptionBox.SelectedIndex = Index("GochiHand");
+            Assert.Equal((TranscriptionStyle.Handwriting, HandwritingFont.GochiHand, HandwritingPen.Marker),
+                (board.Window.Settings.Transcription, board.Window.Settings.HandwritingFont, board.Window.Settings.HandwritingPen));
+            Assert.Equal(HandwritingFont.GochiHand, preferences.TranscriptionPreview.Look.Hand);
+
+            // Voltar para uma caneta do app tira a fonte.
+            preferences.TranscriptionBox.SelectedIndex = Index("Fine");
+            Assert.Equal(HandwritingFont.None, board.Window.Settings.HandwritingFont);
+            preferences.TranscriptionBox.SelectedIndex = Index("Mynerve");
+            preferences.Close();
+            Assert.Equal(Index("Mynerve"), board.Window.OpenPreferences().TranscriptionBox.SelectedIndex);
+
+            Assert.Equal(HandwritingFont.None, (board.Window.Settings with { HandwritingFont = (HandwritingFont)99 }).Sanitized().HandwritingFont);
+            return Task.CompletedTask;
+        });
+
+    [Fact]
     public Task SymbolsAFontLacksAreDrawnWithStix() =>
         BoardDriver.RunAsync(board =>
         {

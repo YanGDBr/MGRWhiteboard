@@ -18,6 +18,8 @@
     <!-- Latin Modern Math (GUST Font License; ver assets/fonts/GUST-FONT-LICENSE.txt) e Fira Math (SIL OFL 1.1; ver assets/fonts/FiraMath-OFL.txt). -->
     <AvaloniaResource Include="..\..\assets\fonts\latinmodern-math.otf" Link="Assets\Fonts\latinmodern-math.otf" />
     <AvaloniaResource Include="..\..\assets\fonts\FiraMath-Regular.otf" Link="Assets\Fonts\FiraMath-Regular.otf" />
+    <!-- Fontes manuscritas da escrita à mão (SIL OFL 1.1; cada licença ao lado do arquivo, em assets/fonts/handwriting). -->
+    <AvaloniaResource Include="..\..\assets\fonts\handwriting\*.ttf" Link="Assets\Fonts\Handwriting\%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>
