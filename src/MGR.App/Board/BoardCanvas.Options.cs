@@ -53,6 +53,7 @@ public sealed partial class BoardCanvas
 {
     private InkLook _inkLook = InkLook.Smooth;
     private double _stabilizer = 0.5;
+    private InkCurve _inkCurve = InkCurve.Automatic;
     private PaperColor _paper = PaperColor.Theme;
     private PatternSize _patternSize = PatternSize.Medium;
 
@@ -65,6 +66,21 @@ public sealed partial class BoardCanvas
             if (_inkLook != value)
             {
                 _inkLook = value;
+                _geometryCache.Clear();
+                InvalidateVisual();
+            }
+        }
+    }
+
+    /// <summary>Técnica da curva que liga os pontos do traço (só a aparência).</summary>
+    public InkCurve InkCurve
+    {
+        get => _inkCurve;
+        set
+        {
+            if (_inkCurve != value)
+            {
+                _inkCurve = value;
                 _geometryCache.Clear();
                 InvalidateVisual();
             }

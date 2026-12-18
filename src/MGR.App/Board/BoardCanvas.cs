@@ -348,7 +348,7 @@ public sealed partial class BoardCanvas : Control
                 // Traço em andamento: contorno liso ainda aberto no fim.
                 StreamGeometry current = Tool == BoardTool.Highlighter
                     ? InkGeometry.Build(_currentPoints, InkGeometry.HighlighterOptions(HighlighterStyle.Width, finished: false))
-                    : InkGeometry.Build(_currentPoints, PenStyle.Width, finished: false, InkLook, Stabilizer);
+                    : InkGeometry.Build(_currentPoints, PenStyle.Width, finished: false, InkLook, Stabilizer, InkCurve);
                 context.DrawGeometry(BrushFor(ActiveStyle), null, current);
             }
         }
@@ -1424,7 +1424,7 @@ public sealed partial class BoardCanvas : Control
         {
             cached = (stroke, stroke.Kind == StrokeKind.Highlighter
                 ? InkGeometry.Build(stroke.Points, InkGeometry.HighlighterOptions(stroke.Style.Width, finished: true))
-                : InkGeometry.Build(stroke.Points, stroke.Style.Width, finished: true, InkLook, Stabilizer));
+                : InkGeometry.Build(stroke.Points, stroke.Style.Width, finished: true, InkLook, Stabilizer, InkCurve));
             _geometryCache[stroke.Id] = cached;
         }
 

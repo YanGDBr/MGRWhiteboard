@@ -19,11 +19,15 @@ public static class StrokeOutline
 
     /// <summary>Calcula a trajetória suavizada, a pressão e as distâncias do traço.</summary>
     public static IReadOnlyList<StrokePoint> Points(IReadOnlyList<InkPoint> input, StrokeOutlineOptions options)
+        => Points(input, options, timestamps: null);
+
+    internal static IReadOnlyList<StrokePoint> Points(
+        IReadOnlyList<InkPoint> input, StrokeOutlineOptions options, List<double>? timestamps)
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(options);
 
-        List<StrokePoint> points = BuildPoints(input, options);
+        List<StrokePoint> points = BuildPoints(input, options, timestamps);
         if (options.SimulatePressure && options.Size > 0 && points.Count > 1)
         {
             SimulatePressures(points, options);
@@ -123,9 +127,11 @@ public static class StrokeOutline
         return left;
     }
 
-    private static List<StrokePoint> BuildPoints(IReadOnlyList<InkPoint> input, StrokeOutlineOptions options)
+    private static List<StrokePoint> BuildPoints(
+        IReadOnlyList<InkPoint> input, StrokeOutlineOptions options, List<double>? timestamps)
     {
         var samples = new List<Point>(input.Count);
+        List<double>? sampleTimes = timestamps is null ? null : new(input.Count);
         for (int i = 0; i < input.Count; i++)
         {
             InkPoint sample = input[i];
@@ -133,6 +139,7 @@ public static class StrokeOutline
             if (samples.Count == 0 || samples[^1] != point)
             {
                 samples.Add(point);
+                sampleTimes?.Add(sample.TimestampMs);
             }
         }
 
@@ -151,9 +158,20 @@ public static class StrokeOutline
             {
                 samples.Add(Lerp(previous, end, i / 4.0));
             }
+
+            if (sampleTimes is not null)
+            {
+                double endTime = sampleTimes[1];
+                sampleTimes.RemoveAt(1);
+                for (int i = 1; i <= 4; i++)
+                {
+                    sampleTimes.Add(CenterlineSample.Mix(sampleTimes[0], endTime, i / 4.0));
+                }
+            }
         }
 
         var points = new List<StrokePoint>(samples.Count) { new(previous.X, previous.Y, 0.25, 0, 0, default) };
+        timestamps?.Add(sampleTimes![0]);
         double runningLength = 0;
         bool reachedMinimumLength = false;
         double weight = 0.15 + ((1 - options.Streamline) * 0.85);
@@ -183,6 +201,7 @@ public static class StrokeOutline
 
             Point vector = (delta.X / distance, delta.Y / distance);
             points.Add(new StrokePoint(point.X, point.Y, 0.5, distance, runningLength, vector));
+            timestamps?.Add(sampleTimes![i]);
             previous = point;
         }
 
@@ -242,7 +261,7 @@ public static class StrokeOutline
         return corner;
     }
 
-    private static double GetRadius(StrokePoint point, StrokeOutlineOptions options, double totalLength)
+    internal static double GetRadius(StrokePoint point, StrokeOutlineOptions options, double totalLength)
     {
         // A pressão modifica o raio base. O afinamento aplica as curvas originais nas pontas.
         double radius = options.Size * (0.5 - (options.Thinning * (0.5 - point.Pressure)));

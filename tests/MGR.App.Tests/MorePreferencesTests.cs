@@ -46,6 +46,44 @@ public sealed class MorePreferencesTests(ITestOutputHelper output)
         });
 
     [Fact]
+    public Task InkAndCurveChoicesReachTheBoardAndAreSaved() =>
+        BoardDriver.RunAsync(board =>
+        {
+            PreferencesWindow preferences = board.Window.OpenPreferences();
+
+            // Cada tinta tem um cartão com prévia, e cada técnica um botão.
+            Assert.Equal(Enum.GetValues<InkLook>().Length, preferences.InkLookBox.ItemCount);
+            Assert.Equal(Enum.GetValues<InkCurve>().Length, preferences.CurveBox.ItemCount);
+
+            preferences.InkLookBox.SelectedIndex = Array.IndexOf(Enum.GetValues<InkLook>(), InkLook.GoogleInk);
+            preferences.CurveBox.SelectedIndex = Array.IndexOf(PreferencesWindow.Curves, InkCurve.BSpline);
+            BoardCanvas canvas = board.Window.Board;
+            Assert.Equal((InkLook.GoogleInk, InkCurve.BSpline), (canvas.InkLook, canvas.InkCurve));
+            Assert.True(preferences.CurveRow.IsEnabled);
+
+            // Na tinta Exata a técnica não muda nada, então a escolha fica desativada.
+            preferences.InkLookBox.SelectedIndex = Array.IndexOf(Enum.GetValues<InkLook>(), InkLook.Exact);
+            Assert.False(preferences.CurveRow.IsEnabled);
+
+            string path = Path.Combine(Path.GetTempPath(), $"mgr-prefs-{Guid.NewGuid():N}.json");
+            try
+            {
+                AppSettingsStore.Save(board.Window.Settings, path);
+                Assert.Equal(InkCurve.BSpline, AppSettingsStore.Load(path).InkCurve);
+
+                // Um valor desconhecido no arquivo volta para a automática.
+                Assert.Equal(InkCurve.Automatic, (board.Window.Settings with { InkCurve = (InkCurve)99 }).Sanitized().InkCurve);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+
+            preferences.Close();
+            return Task.CompletedTask;
+        });
+
+    [Fact]
     public Task PreferencesReachTheBoardAndTheInterface() =>
         BoardDriver.RunAsync(board =>
         {

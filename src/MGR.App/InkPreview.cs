@@ -19,6 +19,17 @@ public sealed class InkPreview : Control
 
     private InkLook _look = InkLook.Smooth;
     private double _stabilizer = 0.5;
+    private InkCurve _curve = InkCurve.Automatic;
+
+    public InkCurve Curve
+    {
+        get => _curve;
+        set
+        {
+            _curve = value;
+            InvalidateVisual();
+        }
+    }
 
     public InkLook Look
     {
@@ -41,15 +52,17 @@ public sealed class InkPreview : Control
     }
 
     protected override Size MeasureOverride(Size availableSize) =>
-        new(double.IsFinite(availableSize.Width) ? availableSize.Width : 420, 70);
+        new(double.IsFinite(availableSize.Width) ? availableSize.Width : 420, double.IsFinite(Height) ? Height : 70);
 
     public override void Render(DrawingContext context)
     {
         IBrush ink = new SolidColorBrush(ActualThemeVariant == ThemeVariant.Dark ? Color.FromRgb(0xE8, 0xEB, 0xF2) : Color.FromRgb(0x1F, 0x24, 0x30));
-        double scale = Math.Min(1.4, Bounds.Width / 330);
-        using (context.PushTransform(Matrix.CreateScale(scale, scale)))
+        // O exemplo ocupa 0..330 × 0..70: cabe na largura e na altura, centrado.
+        double scale = Math.Min(Math.Min(1.4, Bounds.Width / 330), Bounds.Height / 70);
+        double dx = (Bounds.Width - (330 * scale)) / 2, dy = (Bounds.Height - (70 * scale)) / 2;
+        using (context.PushTransform(Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(dx, dy)))
         {
-            context.DrawGeometry(ink, null, InkGeometry.Build(Sample, 3, finished: true, _look, _stabilizer));
+            context.DrawGeometry(ink, null, InkGeometry.Build(Sample, 3, finished: true, _look, _stabilizer, _curve));
         }
     }
 

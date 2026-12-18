@@ -4,136 +4,316 @@
         x:Class="MGR.App.PreferencesWindow"
         Title="{DynamicResource Prefs.Title}"
         Icon="avares://MGRWhiteboard/Assets/mgrwhiteboard.ico"
-        Width="560" Height="780"
+        Width="940" Height="700" MinWidth="760" MinHeight="520"
         Background="{DynamicResource Page.Background}"
         WindowStartupLocation="CenterOwner">
-  <ScrollViewer>
-    <StackPanel Margin="16" Spacing="16">
-      <Border Classes="card" Padding="18,14">
-        <StackPanel Spacing="14">
-          <TextBlock Text="{DynamicResource Prefs.Appearance}" Classes="cardTitle" FontSize="15" />
-
-          <StackPanel Spacing="6">
-            <TextBlock Text="{DynamicResource Prefs.Theme}" />
-            <ComboBox x:Name="ThemeBox" HorizontalAlignment="Stretch" />
-          </StackPanel>
-
-          <StackPanel Spacing="6">
-            <TextBlock Text="{DynamicResource Prefs.HudSize}" />
-            <ComboBox x:Name="HudBox" HorizontalAlignment="Stretch" />
-          </StackPanel>
-
-          <StackPanel Spacing="6">
-            <TextBlock Text="{DynamicResource Prefs.Transcription}" />
-            <ComboBox x:Name="TranscriptionBox" HorizontalAlignment="Stretch" />
-            <Border Padding="14,12" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Floating.Border}"
-                    Background="{DynamicResource Page.Background}">
-              <app:FormulaPreview x:Name="TranscriptionPreview" />
-            </Border>
-            <TextBlock Text="{DynamicResource Prefs.TranscriptionHint}" Classes="hint" TextWrapping="Wrap" />
-          </StackPanel>
-
-          <StackPanel Spacing="6">
-            <TextBlock Text="{DynamicResource Prefs.LetterStyle}" />
-            <ComboBox x:Name="LetterStyleBox" HorizontalAlignment="Stretch" />
-            <Border Padding="14,10" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Floating.Border}"
-                    Background="{DynamicResource Page.Background}">
-              <TextBlock x:Name="LetterPreview" FontFamily="avares://MGRWhiteboard/Assets/Fonts#STIX Two Math" FontSize="26" />
-            </Border>
-            <TextBlock Text="{DynamicResource Prefs.LetterStyleHint}" Classes="hint" TextWrapping="Wrap" />
-            <TextBlock x:Name="LetterStyleTypesetOnly" Text="{DynamicResource Prefs.LetterStyleTypesetOnly}" Classes="hint" TextWrapping="Wrap" />
-          </StackPanel>
+  <Grid ColumnDefinitions="232,*">
+    <!-- Navegação entre as seções. -->
+    <Border Grid.Column="0" Background="{DynamicResource Floating.Background}"
+            BorderBrush="{DynamicResource Floating.Border}" BorderThickness="0,0,1,0">
+      <DockPanel Margin="14,20,14,16">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="6,0,0,18">
+          <Border Width="32" Height="32" CornerRadius="9" Background="{DynamicResource Tool.Checked}">
+            <Path Classes="icon" Data="{StaticResource Icon.Settings}" TextElement.Foreground="{DynamicResource Accent}"
+                  HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6,6,0,0" />
+          </Border>
+          <TextBlock Text="{DynamicResource Prefs.Title}" FontSize="17" FontWeight="SemiBold"
+                     Foreground="{DynamicResource Text.Primary}" VerticalAlignment="Center" />
         </StackPanel>
-      </Border>
+        <TextBlock DockPanel.Dock="Bottom" Text="{DynamicResource Prefs.SavedLive}" Classes="rowHint" Margin="8,0" />
+        <ListBox x:Name="SectionList" Classes="nav" SelectedIndex="0" />
+      </DockPanel>
+    </Border>
 
-      <Border Classes="card" Padding="18,14">
-        <StackPanel Spacing="14">
-          <TextBlock Text="{DynamicResource Prefs.Drawing}" Classes="cardTitle" FontSize="15" />
+    <ScrollViewer x:Name="PageScroll" Grid.Column="1" HorizontalScrollBarVisibility="Disabled">
+      <Panel Margin="36,28,36,36" MaxWidth="760" HorizontalAlignment="Stretch">
 
-          <StackPanel Spacing="6">
-            <TextBlock Text="{DynamicResource Prefs.InkLook}" />
-            <ComboBox x:Name="InkLookBox" HorizontalAlignment="Stretch" />
-            <Border Padding="10,6" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Floating.Border}"
-                    Background="{DynamicResource Page.Background}">
-              <app:InkPreview x:Name="InkLookPreview" />
+        <!-- Aparência -->
+        <StackPanel x:Name="AppearancePage" Spacing="24">
+          <StackPanel Spacing="4">
+            <TextBlock Text="{DynamicResource Prefs.Appearance}" Classes="pageTitle" />
+            <TextBlock Text="{DynamicResource Prefs.Appearance.Subtitle}" Classes="pageSubtitle" />
+          </StackPanel>
+
+          <StackPanel>
+            <TextBlock Text="{DynamicResource Prefs.Theme}" Classes="groupLabel" />
+            <ListBox x:Name="ThemeBox" Classes="gallery" />
+          </StackPanel>
+
+          <StackPanel>
+            <TextBlock Text="{DynamicResource Prefs.Transcription}" Classes="groupLabel" />
+            <Border Classes="settingsGroup">
+              <StackPanel>
+                <Border Classes="settingRow">
+                  <StackPanel Spacing="10">
+                    <app:FormulaPreview x:Name="TranscriptionPreview" Margin="4,6" />
+                    <TextBlock Text="{DynamicResource Prefs.TranscriptionHint}" Classes="rowHint" />
+                  </StackPanel>
+                </Border>
+                <Border Classes="settingRow last" Padding="14,14,4,4">
+                  <ListBox x:Name="TranscriptionBox" Classes="gallery" />
+                </Border>
+              </StackPanel>
             </Border>
           </StackPanel>
 
-          <StackPanel Spacing="6">
-            <TextBlock x:Name="StabilizerLabel" />
-            <Slider x:Name="StabilizerSlider" Minimum="0" Maximum="0.9" TickFrequency="0.1" IsSnapToTickEnabled="True" />
-            <TextBlock Text="{DynamicResource Prefs.InkHint}" Classes="hint" TextWrapping="Wrap" />
+          <StackPanel>
+            <TextBlock Text="{DynamicResource Prefs.Interface}" Classes="groupLabel" />
+            <Border Classes="settingsGroup">
+              <StackPanel>
+                <Border Classes="settingRow">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="{DynamicResource Prefs.HudSize}" Classes="rowTitle" />
+                      <TextBlock Text="{DynamicResource Prefs.HudSize.Hint}" Classes="rowHint" />
+                    </StackPanel>
+                    <ListBox x:Name="HudBox" Grid.Column="1" Classes="segmented" VerticalAlignment="Center" />
+                  </Grid>
+                </Border>
+                <Border Classes="settingRow last">
+                  <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="20" RowSpacing="12">
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="{DynamicResource Prefs.LetterStyle}" Classes="rowTitle" />
+                      <TextBlock Text="{DynamicResource Prefs.LetterStyleHint}" Classes="rowHint" />
+                      <TextBlock x:Name="LetterStyleTypesetOnly" Text="{DynamicResource Prefs.LetterStyleTypesetOnly}" Classes="rowHint" />
+                    </StackPanel>
+                    <ComboBox x:Name="LetterStyleBox" Grid.Column="1" Width="230" VerticalAlignment="Center" />
+                    <Border Grid.Row="1" Grid.ColumnSpan="2" Classes="tilePreview" Padding="14,8">
+                      <TextBlock x:Name="LetterPreview" FontFamily="avares://MGRWhiteboard/Assets/Fonts#STIX Two Math" FontSize="24"
+                                 Foreground="{DynamicResource Text.Primary}" />
+                    </Border>
+                  </Grid>
+                </Border>
+              </StackPanel>
+            </Border>
           </StackPanel>
         </StackPanel>
-      </Border>
 
-      <Border Classes="card" Padding="18,14">
-        <StackPanel Spacing="14">
-          <TextBlock Text="{DynamicResource Prefs.Board}" Classes="cardTitle" FontSize="15" />
-
-          <StackPanel Spacing="6">
-            <TextBlock Text="{DynamicResource Prefs.Background}" />
-            <ComboBox x:Name="BackgroundBox" HorizontalAlignment="Stretch" />
+        <!-- Caneta e tinta -->
+        <StackPanel x:Name="InkPage" Spacing="24" IsVisible="False">
+          <StackPanel Spacing="4">
+            <TextBlock Text="{DynamicResource Prefs.Drawing}" Classes="pageTitle" />
+            <TextBlock Text="{DynamicResource Prefs.Drawing.Subtitle}" Classes="pageSubtitle" />
           </StackPanel>
 
-          <StackPanel Spacing="6">
-            <TextBlock Text="{DynamicResource Prefs.Paper}" />
-            <ComboBox x:Name="PaperBox" HorizontalAlignment="Stretch" />
+          <Border Classes="settingsGroup">
+            <StackPanel>
+              <Border Classes="settingRow" Background="{DynamicResource Page.Background}" CornerRadius="11,11,0,0">
+                <app:InkPreview x:Name="InkLookPreview" Height="110" />
+              </Border>
+              <Border Classes="settingRow last">
+                <StackPanel Spacing="2">
+                  <TextBlock x:Name="InkLookName" Classes="rowTitle" />
+                  <TextBlock x:Name="InkLookDescription" Classes="rowHint" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </Border>
+
+          <StackPanel>
+            <TextBlock Text="{DynamicResource Prefs.InkLook}" Classes="groupLabel" />
+            <ListBox x:Name="InkLookBox" Classes="gallery" />
           </StackPanel>
 
-          <StackPanel Spacing="6">
-            <TextBlock Text="{DynamicResource Prefs.PatternSize}" />
-            <ComboBox x:Name="PatternSizeBox" HorizontalAlignment="Stretch" />
+          <StackPanel>
+            <TextBlock Text="{DynamicResource Prefs.InkTuning}" Classes="groupLabel" />
+            <Border Classes="settingsGroup">
+              <StackPanel>
+                <Border x:Name="CurveRow" Classes="settingRow">
+                  <StackPanel Spacing="10">
+                    <StackPanel>
+                      <TextBlock Text="{DynamicResource Prefs.InkCurve}" Classes="rowTitle" />
+                      <TextBlock x:Name="CurveDescription" Classes="rowHint" />
+                    </StackPanel>
+                    <ListBox x:Name="CurveBox" Classes="segmented" />
+                  </StackPanel>
+                </Border>
+                <Border Classes="settingRow last">
+                  <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="20" RowSpacing="8">
+                    <StackPanel>
+                      <TextBlock Text="{DynamicResource Prefs.StabilizerTitle}" Classes="rowTitle" />
+                      <TextBlock Text="{DynamicResource Prefs.Stabilizer.Hint}" Classes="rowHint" />
+                    </StackPanel>
+                    <TextBlock x:Name="StabilizerLabel" Grid.Column="1" Classes="valueText" />
+                    <Slider x:Name="StabilizerSlider" Grid.Row="1" Grid.ColumnSpan="2" Minimum="0" Maximum="0.9"
+                            TickFrequency="0.1" IsSnapToTickEnabled="True" />
+                  </Grid>
+                </Border>
+              </StackPanel>
+            </Border>
+            <TextBlock Text="{DynamicResource Prefs.InkHint}" Classes="rowHint" Margin="4,10,4,0" />
           </StackPanel>
-
-          <StackPanel Spacing="6">
-            <TextBlock Text="{DynamicResource Prefs.Wheel}" />
-            <ComboBox x:Name="WheelBox" HorizontalAlignment="Stretch" />
-          </StackPanel>
-
-          <StackPanel Spacing="6">
-            <TextBlock Text="{DynamicResource Prefs.WheelSpeed}" />
-            <ComboBox x:Name="WheelSpeedBox" HorizontalAlignment="Stretch" />
-          </StackPanel>
-
-          <CheckBox x:Name="SnapCheck" Content="{DynamicResource Prefs.Snap}" />
-
-          <CheckBox x:Name="ReopenCheck" Content="{DynamicResource Prefs.ReopenLast}" />
         </StackPanel>
-      </Border>
 
-      <Border Classes="card" Padding="18,14">
-        <StackPanel Spacing="10">
-          <TextBlock Text="{DynamicResource Prefs.Shortcuts}" Classes="cardTitle" FontSize="15" />
-          <TextBlock Text="{DynamicResource Prefs.Shortcuts.Hint}" Classes="hint" TextWrapping="Wrap" />
-          <Grid x:Name="ShortcutGrid" ColumnDefinitions="*,Auto" RowSpacing="6" />
-          <TextBlock x:Name="ShortcutMessage" Classes="hint" TextWrapping="Wrap" IsVisible="False" />
-          <Button x:Name="ResetShortcutsButton" Content="{DynamicResource Prefs.Shortcuts.Reset}" HorizontalAlignment="Left" />
-        </StackPanel>
-      </Border>
-
-      <Border Classes="card" Padding="18,14">
-        <StackPanel Spacing="14">
-          <TextBlock Text="{DynamicResource Prefs.Recognition}" Classes="cardTitle" FontSize="15" />
-
-          <StackPanel Spacing="6">
-            <TextBlock Text="{DynamicResource Prefs.Conversion}" />
-            <ComboBox x:Name="ConversionBox" HorizontalAlignment="Stretch" />
+        <!-- Lousa -->
+        <StackPanel x:Name="BoardPage" Spacing="24" IsVisible="False">
+          <StackPanel Spacing="4">
+            <TextBlock Text="{DynamicResource Prefs.Board}" Classes="pageTitle" />
+            <TextBlock Text="{DynamicResource Prefs.Board.Subtitle}" Classes="pageSubtitle" />
           </StackPanel>
 
-          <CheckBox x:Name="AutoConvertCheck" Content="{DynamicResource Prefs.AutoConvert}" />
-          <CheckBox x:Name="MarkDoubtfulSymbolsCheck" Content="{DynamicResource Prefs.MarkDoubtfulSymbols}" />
-          <CheckBox x:Name="SecondOpinionCheck" Content="{DynamicResource Prefs.SecondOpinion}" ToolTip.Tip="{DynamicResource Prefs.SecondOpinion.Tip}" />
-
-          <StackPanel Spacing="6">
-            <TextBlock x:Name="DelayLabel" />
-            <Slider x:Name="DelaySlider" Minimum="0.5" Maximum="4" TickFrequency="0.25" IsSnapToTickEnabled="True" />
+          <StackPanel>
+            <TextBlock Text="{DynamicResource Prefs.Paper.Group}" Classes="groupLabel" />
+            <Border Classes="settingsGroup">
+              <StackPanel>
+                <Border Classes="settingRow">
+                  <StackPanel Spacing="10">
+                    <TextBlock Text="{DynamicResource Prefs.Background}" Classes="rowTitle" />
+                    <ListBox x:Name="BackgroundBox" Classes="segmented" />
+                  </StackPanel>
+                </Border>
+                <Border Classes="settingRow">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+                    <TextBlock Text="{DynamicResource Prefs.Paper}" Classes="rowTitle" VerticalAlignment="Center" />
+                    <ListBox x:Name="PaperBox" Grid.Column="1" Classes="segmented" />
+                  </Grid>
+                </Border>
+                <Border Classes="settingRow last">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+                    <TextBlock Text="{DynamicResource Prefs.PatternSize}" Classes="rowTitle" VerticalAlignment="Center" />
+                    <ListBox x:Name="PatternSizeBox" Grid.Column="1" Classes="segmented" />
+                  </Grid>
+                </Border>
+              </StackPanel>
+            </Border>
           </StackPanel>
 
-          <CheckBox x:Name="ProfileCheck" Content="{DynamicResource Prefs.UseProfile}" />
-          <CheckBox x:Name="LearnCheck" Content="{DynamicResource Prefs.Learn}" />
+          <StackPanel>
+            <TextBlock Text="{DynamicResource Prefs.Navigation.Group}" Classes="groupLabel" />
+            <Border Classes="settingsGroup">
+              <StackPanel>
+                <Border Classes="settingRow">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="{DynamicResource Prefs.Wheel}" Classes="rowTitle" />
+                      <TextBlock Text="{DynamicResource Prefs.Wheel.Hint}" Classes="rowHint" />
+                    </StackPanel>
+                    <ListBox x:Name="WheelBox" Grid.Column="1" Classes="segmented" VerticalAlignment="Center" />
+                  </Grid>
+                </Border>
+                <Border Classes="settingRow">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+                    <TextBlock Text="{DynamicResource Prefs.WheelSpeed}" Classes="rowTitle" VerticalAlignment="Center" />
+                    <ListBox x:Name="WheelSpeedBox" Grid.Column="1" Classes="segmented" />
+                  </Grid>
+                </Border>
+                <Border Classes="settingRow">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="{DynamicResource Prefs.Snap.Title}" Classes="rowTitle" />
+                      <TextBlock Text="{DynamicResource Prefs.Snap.Hint}" Classes="rowHint" />
+                    </StackPanel>
+                    <ToggleSwitch x:Name="SnapCheck" Grid.Column="1" OnContent="" OffContent="" VerticalAlignment="Center" />
+                  </Grid>
+                </Border>
+                <Border Classes="settingRow last">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+                    <TextBlock Text="{DynamicResource Prefs.ReopenLast}" Classes="rowTitle" VerticalAlignment="Center" />
+                    <ToggleSwitch x:Name="ReopenCheck" Grid.Column="1" OnContent="" OffContent="" VerticalAlignment="Center" />
+                  </Grid>
+                </Border>
+              </StackPanel>
+            </Border>
+          </StackPanel>
         </StackPanel>
-      </Border>
-    </StackPanel>
-  </ScrollViewer>
+
+        <!-- Reconhecimento -->
+        <StackPanel x:Name="RecognitionPage" Spacing="24" IsVisible="False">
+          <StackPanel Spacing="4">
+            <TextBlock Text="{DynamicResource Prefs.Recognition}" Classes="pageTitle" />
+            <TextBlock Text="{DynamicResource Prefs.Recognition.Subtitle}" Classes="pageSubtitle" />
+          </StackPanel>
+
+          <StackPanel>
+            <TextBlock Text="{DynamicResource Prefs.Conversion.Group}" Classes="groupLabel" />
+            <Border Classes="settingsGroup">
+              <StackPanel>
+                <Border Classes="settingRow">
+                  <StackPanel Spacing="10">
+                    <StackPanel>
+                      <TextBlock Text="{DynamicResource Prefs.Conversion}" Classes="rowTitle" />
+                      <TextBlock x:Name="ConversionDescription" Classes="rowHint" />
+                    </StackPanel>
+                    <ListBox x:Name="ConversionBox" Classes="segmented" />
+                  </StackPanel>
+                </Border>
+                <Border Classes="settingRow">
+                  <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="20" RowSpacing="8">
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="{DynamicResource Prefs.AutoConvert.Title}" Classes="rowTitle" />
+                      <TextBlock Text="{DynamicResource Prefs.AutoConvert.Hint}" Classes="rowHint" />
+                    </StackPanel>
+                    <ToggleSwitch x:Name="AutoConvertCheck" Grid.Column="1" OnContent="" OffContent="" VerticalAlignment="Center" />
+                    <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                      <Slider x:Name="DelaySlider" Minimum="0.5" Maximum="4" TickFrequency="0.25" IsSnapToTickEnabled="True" />
+                      <TextBlock x:Name="DelayLabel" Grid.Column="1" Classes="valueText" />
+                    </Grid>
+                  </Grid>
+                </Border>
+                <Border Classes="settingRow last">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="{DynamicResource Prefs.MarkDoubtfulSymbols}" Classes="rowTitle" />
+                      <TextBlock Text="{DynamicResource Prefs.MarkDoubtfulSymbols.Hint}" Classes="rowHint" />
+                    </StackPanel>
+                    <ToggleSwitch x:Name="MarkDoubtfulSymbolsCheck" Grid.Column="1" OnContent="" OffContent="" VerticalAlignment="Center" />
+                  </Grid>
+                </Border>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <StackPanel>
+            <TextBlock Text="{DynamicResource Prefs.Reading.Group}" Classes="groupLabel" />
+            <Border Classes="settingsGroup">
+              <StackPanel>
+                <Border Classes="settingRow">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="{DynamicResource Prefs.UseProfile}" Classes="rowTitle" />
+                      <TextBlock Text="{DynamicResource Prefs.UseProfile.Hint}" Classes="rowHint" />
+                    </StackPanel>
+                    <ToggleSwitch x:Name="ProfileCheck" Grid.Column="1" OnContent="" OffContent="" VerticalAlignment="Center" />
+                  </Grid>
+                </Border>
+                <Border Classes="settingRow">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="{DynamicResource Prefs.Learn.Title}" Classes="rowTitle" />
+                      <TextBlock Text="{DynamicResource Prefs.Learn.Hint}" Classes="rowHint" />
+                    </StackPanel>
+                    <ToggleSwitch x:Name="LearnCheck" Grid.Column="1" OnContent="" OffContent="" VerticalAlignment="Center" />
+                  </Grid>
+                </Border>
+                <Border Classes="settingRow last">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="{DynamicResource Prefs.SecondOpinion}" Classes="rowTitle" />
+                      <TextBlock Text="{DynamicResource Prefs.SecondOpinion.Tip}" Classes="rowHint" />
+                    </StackPanel>
+                    <ToggleSwitch x:Name="SecondOpinionCheck" Grid.Column="1" OnContent="" OffContent="" VerticalAlignment="Center" />
+                  </Grid>
+                </Border>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </StackPanel>
+
+        <!-- Atalhos -->
+        <StackPanel x:Name="ShortcutsPage" Spacing="24" IsVisible="False">
+          <StackPanel Spacing="4">
+            <TextBlock Text="{DynamicResource Prefs.Shortcuts}" Classes="pageTitle" />
+            <TextBlock Text="{DynamicResource Prefs.Shortcuts.Hint}" Classes="pageSubtitle" />
+          </StackPanel>
+
+          <Border Classes="settingsGroup">
+            <StackPanel x:Name="ShortcutRows" />
+          </Border>
+          <TextBlock x:Name="ShortcutMessage" Classes="rowHint" IsVisible="False" Margin="4,0" />
+          <Button x:Name="ResetShortcutsButton" Content="{DynamicResource Prefs.Shortcuts.Reset}" HorizontalAlignment="Left"
+                  CornerRadius="8" Padding="14,7" />
+        </StackPanel>
+      </Panel>
+    </ScrollViewer>
+  </Grid>
 </Window>

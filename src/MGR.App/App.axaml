@@ -15,5 +15,6 @@
     <FluentTheme />
     <StyleInclude Source="avares://MGRWhiteboard/Assets/IconStyles.axaml" />
     <StyleInclude Source="avares://MGRWhiteboard/Assets/FloatingStyles.axaml" />
+    <StyleInclude Source="avares://MGRWhiteboard/Assets/SettingsStyles.axaml" />
   </Application.Styles>
 </Application>

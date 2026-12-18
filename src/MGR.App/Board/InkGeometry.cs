@@ -6,105 +6,58 @@ using MGR.Rendering.Ink;
 
 namespace MGR.App.Board;
 
-/// <summary>
-/// Desenho do traço à mão: em vez de uma polilinha com caneta de largura fixa (que mostra o tremor do
-/// mouse e quinas entre os pontos), o traço vira um contorno liso e preenchido, calculado pelo
-/// <see cref="StrokeOutline"/> (algoritmo do perfect-freehand, o mesmo do Excalidraw). Só a aparência
-/// muda: os pontos guardados no documento, usados pelo reconhecimento, continuam os originais.
-/// </summary>
+/// <summary>Converte o desenho do traço em geometria preenchida do Avalonia.</summary>
 internal static class InkGeometry
 {
     /// <summary>Contorno do traço com a largura da caneta. <paramref name="finished"/> falso enquanto a pessoa desenha.</summary>
     public static StreamGeometry Build(IReadOnlyList<InkPoint> points, double width, bool finished, Matrix? transform = null) =>
-        Build(points, Options(width, finished), transform);
+        Build(points, InkStroke.DefaultOptions(width, finished), transform);
 
-    /// <summary>
-    /// Contorno no estilo de traço escolhido. <paramref name="stabilizer"/> (0 a 0,95) segura o tremor do
-    /// mouse: quanto maior, mais liso o traço (e mais ele atrasa atrás do mouse enquanto se desenha).
-    /// </summary>
-    public static StreamGeometry Build(IReadOnlyList<InkPoint> points, double width, bool finished, InkLook look, double stabilizer)
+    /// <summary>Contorno com a tinta, o estabilizador e a técnica de curva escolhidos.</summary>
+    public static StreamGeometry Build(IReadOnlyList<InkPoint> points, double width, bool finished, InkLook look, double stabilizer,
+        InkCurve curve = InkCurve.Automatic)
     {
-        double streamline = Math.Clamp(stabilizer, 0, 0.95);
-        return look switch
-        {
-            InkLook.Uniform => Build(points, Options(width, finished) with { Thinning = 0, SimulatePressure = false, Streamline = streamline }),
-            InkLook.Exact => Build(points, Options(width, finished) with { Thinning = 0, SimulatePressure = false, Smoothing = 0, Streamline = 0 }),
-            InkLook.Brush => Build(points, Options(width * 1.3, finished) with
-            {
-                Thinning = 0.65,
-                Smoothing = 0.6,
-                Streamline = streamline,
-                TaperStart = width * 2.5,
-                TaperEnd = width * 3,
-            }),
-            InkLook.Calligraphy when points.Count > 1 => Quads(CalligraphyQuads(points, width, streamline)),
-            _ => Build(points, Options(width, finished) with { Streamline = streamline }),
-        };
-    }
-
-    /// <summary>
-    /// Pena chanfrada a 40°: o traço é a área varrida pelo bico, então sai fino andando na direção do bico e
-    /// grosso andando de través, como uma caneta de caligrafia. Cada trecho vira um quadrilátero, todos no
-    /// mesmo sentido, para as voltas que cruzam o traço não abrirem buracos.
-    /// </summary>
-    internal static IReadOnlyList<(double X, double Y)[]> CalligraphyQuads(IReadOnlyList<InkPoint> points, double width, double stabilizer)
-    {
-        IReadOnlyList<StrokePoint> path = StrokeOutline.Points(points, new StrokeOutlineOptions
-        {
-            Size = width,
-            Streamline = stabilizer,
-            SimulatePressure = false,
-        });
-        double half = width * 0.95;
-        double nx = half * Math.Cos(40 * Math.PI / 180), ny = -half * Math.Sin(40 * Math.PI / 180);
-        var quads = new List<(double X, double Y)[]>(path.Count);
-        for (int i = 1; i < path.Count; i++)
-        {
-            StrokePoint a = path[i - 1], b = path[i];
-            (double X, double Y)[] quad = [(a.X + nx, a.Y + ny), (b.X + nx, b.Y + ny), (b.X - nx, b.Y - ny), (a.X - nx, a.Y - ny)];
-            if (SignedArea(quad) < 0)
-            {
-                Array.Reverse(quad);
-            }
-
-            quads.Add(quad);
-        }
-
-        return quads;
-    }
-
-    internal static double SignedArea(IReadOnlyList<(double X, double Y)> polygon)
-    {
-        double sum = 0;
-        for (int i = 0; i < polygon.Count; i++)
-        {
-            (double x1, double y1) = polygon[i];
-            (double x2, double y2) = polygon[(i + 1) % polygon.Count];
-            sum += (x1 * y2) - (x2 * y1);
-        }
-
-        return sum / 2;
-    }
-
-    /// <summary>Quadriláteros preenchidos juntos (regra não nula: onde se sobrepõem, continua pintado).</summary>
-    private static StreamGeometry Quads(IReadOnlyList<(double X, double Y)[]> quads)
-    {
+        InkShape shape = InkStroke.Build(points, width, finished, look, stabilizer, curve);
         var geometry = new StreamGeometry();
+        if (shape.SmoothOutline.Count < 3 && shape.Quads.Count == 0 && shape.Disks.Count == 0)
+        {
+            return geometry;
+        }
+
         using StreamGeometryContext g = geometry.Open();
         g.SetFillRule(FillRule.NonZero);
-        foreach ((double X, double Y)[] quad in quads)
+        if (shape.SmoothOutline.Count >= 3)
         {
-            g.BeginFigure(new Point(quad[0].X, quad[0].Y), true);
-            for (int i = 1; i < quad.Length; i++)
-            {
-                g.LineTo(new Point(quad[i].X, quad[i].Y));
-            }
+            AddOutline(g, shape.SmoothOutline, Matrix.Identity);
+        }
 
+        foreach (InkQuad quad in shape.Quads)
+        {
+            g.BeginFigure(new Point(quad.A.X, quad.A.Y), true);
+            g.LineTo(new Point(quad.B.X, quad.B.Y));
+            g.LineTo(new Point(quad.C.X, quad.C.Y));
+            g.LineTo(new Point(quad.D.X, quad.D.Y));
+            g.EndFigure(true);
+        }
+
+        foreach (InkDisk disk in shape.Disks)
+        {
+            var size = new Size(disk.Radius, disk.Radius);
+            var right = new Point(disk.Center.X + disk.Radius, disk.Center.Y);
+            var left = new Point(disk.Center.X - disk.Radius, disk.Center.Y);
+            g.BeginFigure(right, true);
+            g.ArcTo(left, size, 0, false, SweepDirection.Clockwise);
+            g.ArcTo(right, size, 0, false, SweepDirection.Clockwise);
             g.EndFigure(true);
         }
 
         return geometry;
     }
+
+    internal static IReadOnlyList<(double X, double Y)[]> CalligraphyQuads(IReadOnlyList<InkPoint> points, double width, double stabilizer) =>
+        InkStroke.CalligraphyQuads(points, width, stabilizer).Select(quad => new[] { quad.A, quad.B, quad.C, quad.D }).ToArray();
+
+    internal static double SignedArea(IReadOnlyList<(double X, double Y)> polygon) => InkStroke.SignedArea(polygon);
 
     /// <summary>Contorno com opções próprias (a escrita à mão caprichada usa pontas afinadas e mais variação de pressão).</summary>
     public static StreamGeometry Build(IReadOnlyList<InkPoint> points, StrokeOutlineOptions options, Matrix? transform = null)
@@ -116,25 +69,11 @@ internal static class InkGeometry
             return geometry;
         }
 
-        Matrix m = transform ?? Matrix.Identity;
-        Point At(int i) => m.Transform(new Point(outline[i % outline.Count].X, outline[i % outline.Count].Y));
-        Point Mid(int i) => (At(i) + At(i + 1)) / 2;
-
-        // Curvas quadráticas com os pontos do contorno como controle e os pontos médios como passagem:
-        // o contorno fica liso, sem quinas, e fecha onde começou.
         using StreamGeometryContext g = geometry.Open();
 
-        // O contorno se cruza quando o traço passa de novo por onde já passou (ir e voltar sem soltar,
-        // fechar um laço). Com a regra par-ímpar, padrão do StreamGeometry, a parte sobreposta vira
-        // buraco e parece apagada; com a regra não nula ela continua pintada (como no SVG do Excalidraw).
+        // A parte sobreposta fica preenchida quando o contorno se cruza.
         g.SetFillRule(FillRule.NonZero);
-        g.BeginFigure(Mid(0), true);
-        for (int i = 1; i <= outline.Count; i++)
-        {
-            g.QuadraticBezierTo(At(i), Mid(i));
-        }
-
-        g.EndFigure(true);
+        AddOutline(g, outline, transform ?? Matrix.Identity);
         return geometry;
     }
 
@@ -149,17 +88,18 @@ internal static class InkGeometry
         Last = finished,
     };
 
-    /// <summary>
-    /// Traço de largura quase constante (afinamento leve pela velocidade), trajetória e contorno
-    /// suavizados e pontas redondas, parecido com AFFiNE e Excalidraw.
-    /// </summary>
-    private static StrokeOutlineOptions Options(double width, bool finished) => new()
+    private static void AddOutline(StreamGeometryContext g, IReadOnlyList<(double X, double Y)> outline, Matrix transform)
     {
-        Size = width,
-        Thinning = 0.1,
-        Smoothing = 0.5,
-        Streamline = 0.5,
-        SimulatePressure = true,
-        Last = finished,
-    };
+        Point At(int i) => transform.Transform(new Point(outline[i % outline.Count].X, outline[i % outline.Count].Y));
+        Point Mid(int i) => (At(i) + At(i + 1)) / 2;
+
+        // Curvas quadráticas com os vértices no controle e os pontos médios na passagem.
+        g.BeginFigure(Mid(0), true);
+        for (int i = 1; i <= outline.Count; i++)
+        {
+            g.QuadraticBezierTo(At(i), Mid(i));
+        }
+
+        g.EndFigure(true);
+    }
 }

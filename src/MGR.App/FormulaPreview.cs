@@ -15,7 +15,6 @@ namespace MGR.App;
 /// </summary>
 public sealed class FormulaPreview : Control
 {
-    private const double FontSize = 30;
     private const double Gap = 34;
     private const double LineGap = 14;
 
@@ -23,6 +22,22 @@ public sealed class FormulaPreview : Control
     private static readonly string[] Samples = ["x^2 + 2x = 3", "v = Δs/Δt", "N_2 + 3H_2 <=> 2NH_3"];
 
     private FormulaPainter _painter = new(TranscriptionLook.Default);
+    private string[] _formulas = Samples;
+    private double _formulaSize = 30;
+
+    /// <summary>Fórmulas mostradas (as três de exemplo, se não for definido). Valem a partir do próximo <see cref="Show"/>.</summary>
+    public string[] Formulas
+    {
+        get => _formulas;
+        set => _formulas = value is { Length: > 0 } ? value : Samples;
+    }
+
+    /// <summary>Tamanho da letra das fórmulas. Vale a partir do próximo <see cref="Show"/>.</summary>
+    public double FormulaSize
+    {
+        get => _formulaSize;
+        set => _formulaSize = value > 0 ? value : 30;
+    }
     private IReadOnlyList<MathLayout> _layouts = [];
 
     public FormulaPreview() => Show(TranscriptionLook.Default);
@@ -36,7 +51,7 @@ public sealed class FormulaPreview : Control
     public void Show(TranscriptionLook look)
     {
         _painter = new FormulaPainter(look);
-        _layouts = [.. Samples.Select(sample => _painter.Layout(sample, FontSize))];
+        _layouts = [.. _formulas.Select(sample => _painter.Layout(sample, _formulaSize))];
         InvalidateMeasure();
         InvalidateVisual();
     }

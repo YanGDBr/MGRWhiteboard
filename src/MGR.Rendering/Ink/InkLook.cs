@@ -20,4 +20,16 @@ public enum InkLook
 
     /// <summary>Pincel: bem mais grosso devagar, fino depressa, com as pontas afinadas.</summary>
     Brush,
+
+    /// <summary>Curva Bézier com largura pela velocidade filtrada, como na Signature Pad.</summary>
+    SignaturePad,
+
+    /// <summary>Posição suavizada e descarga de tinta adaptativa, como no Atrament.</summary>
+    Atrament,
+
+    /// <summary>Ponta com massa, mola e pressão simulada, como no Google Ink.</summary>
+    GoogleInk,
+
+    /// <summary>Catmull-Rom, como o WILL da Wacom.</summary>
+    CatmullRom,
 }

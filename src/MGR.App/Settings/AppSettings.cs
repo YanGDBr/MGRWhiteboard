@@ -92,6 +92,9 @@ public sealed record AppSettings
     /// <summary>Estabilizador do traço, de 0 a 0,9.</summary>
     public double Stabilizer { get; init; } = 0.5;
 
+    /// <summary>Técnica da curva que liga os pontos do traço (automática: a de cada tinta).</summary>
+    public MGR.Rendering.Ink.InkCurve InkCurve { get; init; } = MGR.Rendering.Ink.InkCurve.Automatic;
+
     /// <summary>Converter sozinho depois do tempo parado (desligado: só com Enter ou o botão Converter).</summary>
     public bool AutoConvert { get; init; } = true;
 
@@ -174,6 +177,7 @@ public sealed record AppSettings
         WheelAction = Enum.IsDefined(WheelAction) ? WheelAction : Default.WheelAction,
         InkLook = Enum.IsDefined(InkLook) ? InkLook : Default.InkLook,
         Stabilizer = double.IsFinite(Stabilizer) ? Math.Clamp(Stabilizer, 0, 0.9) : Default.Stabilizer,
+        InkCurve = Enum.IsDefined(InkCurve) ? InkCurve : Default.InkCurve,
         Paper = Enum.IsDefined(Paper) ? Paper : Default.Paper,
         PatternSize = Enum.IsDefined(PatternSize) ? PatternSize : Default.PatternSize,
         WheelSpeed = Enum.IsDefined(WheelSpeed) ? WheelSpeed : Default.WheelSpeed,

@@ -35,6 +35,7 @@ public partial class PreferencesWindow : Window
     ];
     private static readonly WheelAction[] WheelActions = [WheelAction.Scroll, WheelAction.Zoom];
     private static readonly MGR.Rendering.Ink.InkLook[] InkLooks = Enum.GetValues<MGR.Rendering.Ink.InkLook>();
+    internal static readonly MGR.Rendering.Ink.InkCurve[] Curves = Enum.GetValues<MGR.Rendering.Ink.InkCurve>();
     private static readonly PaperColor[] Papers = Enum.GetValues<PaperColor>();
     private static readonly PatternSize[] PatternSizes = Enum.GetValues<PatternSize>();
     private static readonly WheelSpeed[] WheelSpeeds = Enum.GetValues<WheelSpeed>();
@@ -46,6 +47,7 @@ public partial class PreferencesWindow : Window
     private static readonly ConversionMode[] Conversions = [ConversionMode.Direct, ConversionMode.AskWhenUnsure];
 
     private readonly Dictionary<BoardTool, Button> _shortcutButtons = [];
+    private readonly List<InkPreview> _inkTilePreviews = [];
     private AppSettings _settings;
     private bool _loading;
 
@@ -63,19 +65,21 @@ public partial class PreferencesWindow : Window
         InitializeComponent();
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
 
-        ThemeBox.ItemsSource = Themes.Select(t => Text($"Prefs.Theme.{t}")).ToList();
-        // A lista segue a ordem de Transcriptions (o índice escolhido é a posição nela).
-        TranscriptionBox.ItemsSource = Transcriptions.Select(t => Text($"Prefs.Transcription.{t.Key}")).ToList();
+        BuildSections();
+        ThemeBox.ItemsSource = Themes.Select(ThemeTile).ToList();
+        // As listas seguem a ordem dos arrays (o índice escolhido é a posição neles).
+        TranscriptionBox.ItemsSource = Transcriptions.Select(TranscriptionTile).ToList();
         BuildShortcutRows();
         BackgroundBox.ItemsSource = Backgrounds.Select(b => Text($"Background.{b}")).ToList();
-        WheelBox.ItemsSource = WheelActions.Select(w => Text($"Prefs.Wheel.{w}")).ToList();
-        InkLookBox.ItemsSource = InkLooks.Select(l => Text($"Prefs.InkLook.{l}")).ToList();
-        PaperBox.ItemsSource = Papers.Select(p => Text($"Prefs.Paper.{p}")).ToList();
-        PatternSizeBox.ItemsSource = PatternSizes.Select(p => Text($"Prefs.PatternSize.{p}")).ToList();
+        WheelBox.ItemsSource = WheelActions.Select(w => Text($"Prefs.Wheel.{w}.Short")).ToList();
+        InkLookBox.ItemsSource = InkLooks.Select(InkTile).ToList();
+        PaperBox.ItemsSource = Papers.Select(p => Text($"Prefs.Paper.{p}.Short")).ToList();
+        PatternSizeBox.ItemsSource = PatternSizes.Select(p => Text($"Prefs.PatternSize.{p}.Short")).ToList();
         WheelSpeedBox.ItemsSource = WheelSpeeds.Select(w => Text($"Prefs.WheelSpeed.{w}")).ToList();
-        HudBox.ItemsSource = HudSizes.Select(h => Text($"Prefs.HudSize.{h}")).ToList();
+        HudBox.ItemsSource = HudSizes.Select(h => Text($"Prefs.HudSize.{h}.Short")).ToList();
         LetterStyleBox.ItemsSource = LetterStyles.Select(s => Text($"Prefs.LetterStyle.{s}")).ToList();
         ConversionBox.ItemsSource = Conversions.Select(c => Text($"Prefs.Conversion.{c}")).ToList();
+        CurveBox.ItemsSource = Curves.Select(c => Text($"Prefs.Curve.{c}")).ToList();
         ShowSettings(settings);
 
         ThemeBox.SelectionChanged += (_, _) => Change(s => s with { Theme = Themes[Math.Max(0, ThemeBox.SelectedIndex)] });
@@ -91,6 +95,7 @@ public partial class PreferencesWindow : Window
         WheelBox.SelectionChanged += (_, _) => Change(s => s with { WheelAction = WheelActions[Math.Max(0, WheelBox.SelectedIndex)] });
         InkLookBox.SelectionChanged += (_, _) => Change(s => s with { InkLook = InkLooks[Math.Max(0, InkLookBox.SelectedIndex)] });
         StabilizerSlider.ValueChanged += (_, _) => Change(s => s with { Stabilizer = StabilizerSlider.Value });
+        CurveBox.SelectionChanged += (_, _) => Change(s => s with { InkCurve = Curves[Math.Max(0, CurveBox.SelectedIndex)] });
         PaperBox.SelectionChanged += (_, _) => Change(s => s with { Paper = Papers[Math.Max(0, PaperBox.SelectedIndex)] });
         PatternSizeBox.SelectionChanged += (_, _) => Change(s => s with { PatternSize = PatternSizes[Math.Max(0, PatternSizeBox.SelectedIndex)] });
         WheelSpeedBox.SelectionChanged += (_, _) => Change(s => s with { WheelSpeed = WheelSpeeds[Math.Max(0, WheelSpeedBox.SelectedIndex)] });
@@ -121,6 +126,7 @@ public partial class PreferencesWindow : Window
         WheelBox.SelectedIndex = Array.IndexOf(WheelActions, settings.WheelAction);
         InkLookBox.SelectedIndex = Array.IndexOf(InkLooks, settings.InkLook);
         StabilizerSlider.Value = settings.Stabilizer;
+        CurveBox.SelectedIndex = Array.IndexOf(Curves, settings.InkCurve);
         PaperBox.SelectedIndex = Array.IndexOf(Papers, settings.Paper);
         PatternSizeBox.SelectedIndex = Array.IndexOf(PatternSizes, settings.PatternSize);
         WheelSpeedBox.SelectedIndex = Array.IndexOf(WheelSpeeds, settings.WheelSpeed);
@@ -153,11 +159,24 @@ public partial class PreferencesWindow : Window
 
     private void UpdateLabels()
     {
-        DelayLabel.Text = Format("Prefs.Delay", _settings.ConvertAfterSeconds);
+        DelayLabel.Text = Format("Prefs.Delay.Value", _settings.ConvertAfterSeconds);
         DelaySlider.IsEnabled = _settings.AutoConvert;
-        StabilizerLabel.Text = Format("Prefs.Stabilizer", Math.Round(_settings.Stabilizer * 100));
+        StabilizerLabel.Text = Format("Prefs.Stabilizer.Value", Math.Round(_settings.Stabilizer * 100));
         InkLookPreview.Look = _settings.InkLook;
         InkLookPreview.Stabilizer = _settings.Stabilizer;
+        InkLookPreview.Curve = _settings.InkCurve;
+        CurveDescription.Text = Text($"Prefs.Curve.{_settings.InkCurve}.Hint");
+
+        // A tinta Exata liga os pontos sempre com retas: a técnica não muda nada nela.
+        CurveRow.IsEnabled = _settings.InkLook != MGR.Rendering.Ink.InkLook.Exact;
+        InkLookName.Text = Text($"Prefs.Ink.{_settings.InkLook}");
+        InkLookDescription.Text = Text($"Prefs.Ink.{_settings.InkLook}.Description");
+        ConversionDescription.Text = Text($"Prefs.Conversion.{_settings.Conversion}.Hint");
+        foreach (InkPreview tile in _inkTilePreviews)
+        {
+            tile.Stabilizer = _settings.Stabilizer;
+            tile.Curve = _settings.InkCurve;
+        }
         LetterPreview.Text = Preview(_settings.LetterStyle);
         TranscriptionPreview.Show(_settings.Look);
         UpdateShortcutButtons();
@@ -180,23 +199,28 @@ public partial class PreferencesWindow : Window
         Math.Max(0, Array.FindIndex(Transcriptions, t => t.Style == settings.Transcription &&
             (t.Style == TranscriptionStyle.Handwriting ? t.Pen == settings.HandwritingPen : t.Font == settings.TypesetFont)));
 
-    /// <summary>Uma linha por ferramenta: o nome e o botão com a tecla dela.</summary>
+    /// <summary>Uma linha por ferramenta: o nome e a tecla dela, desenhada como uma tecla.</summary>
     private void BuildShortcutRows()
     {
-        int row = 0;
-        foreach (BoardTool tool in ToolShortcuts.Tools)
+        BoardTool[] tools = [.. ToolShortcuts.Tools];
+        for (int i = 0; i < tools.Length; i++)
         {
-            ShortcutGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            BoardTool tool = tools[i];
             var name = new TextBlock { Text = Text($"Command.{tool}"), VerticalAlignment = VerticalAlignment.Center };
-            var button = new Button { MinWidth = 88, HorizontalContentAlignment = HorizontalAlignment.Center };
+            name.Classes.Add("rowTitle");
+            var button = new Button { VerticalAlignment = VerticalAlignment.Center };
+            button.Classes.Add("keycap");
             button.Click += (_, _) => StartCapture(tool);
-            Grid.SetRow(name, row);
-            Grid.SetRow(button, row);
             Grid.SetColumn(button, 1);
-            ShortcutGrid.Children.Add(name);
-            ShortcutGrid.Children.Add(button);
+            var row = new Border { Padding = new Avalonia.Thickness(18, 9), Child = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { name, button } } };
+            row.Classes.Add("settingRow");
+            if (i == tools.Length - 1)
+            {
+                row.Classes.Add("last");
+            }
+
+            ShortcutRows.Children.Add(row);
             _shortcutButtons[tool] = button;
-            row++;
         }
     }
 
@@ -216,6 +240,7 @@ public partial class PreferencesWindow : Window
         {
             string label = ToolShortcuts.Label(_settings.ToolKeys.TryGetValue(tool, out Key key) ? key : Key.None);
             button.Content = tool == _capturing ? Text("Prefs.Shortcuts.Press") : label.Length > 0 ? label : Text("Prefs.Shortcuts.None");
+            button.Classes.Set("capturing", tool == _capturing);
         }
     }
 

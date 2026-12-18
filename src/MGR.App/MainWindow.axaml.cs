@@ -548,6 +548,7 @@ public partial class MainWindow : Window
         Board.WheelAction = _settings.WheelAction;
         Board.InkLook = _settings.InkLook;
         Board.Stabilizer = _settings.Stabilizer;
+        Board.InkCurve = _settings.InkCurve;
         Board.SnapToGuides = _settings.SnapToGuides;
         Board.Paper = _settings.Paper;
         Board.PatternSize = _settings.PatternSize;
