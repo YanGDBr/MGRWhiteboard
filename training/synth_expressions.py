@@ -157,6 +157,19 @@ SPACED = False
 VARIED = False
 
 
+def curved_x(rng):
+    """O "x" de duas curvas de costas uma para a outra, ")(", que se encostam ou quase (comum fora da escrita de risco)."""
+    t = np.linspace(0, 1, 24)
+    bulge, lean = rng.uniform(0.2, 0.38), rng.uniform(-0.05, 0.12)
+    gap = rng.uniform(-0.04, 0.12) if rng.random() < 0.7 else rng.uniform(-0.12, -0.04)
+    left = np.stack([bulge * np.sin(math.pi * t) ** rng.uniform(0.7, 1.2) - bulge - gap / 2 + lean * (0.5 - t), t * rng.uniform(0.9, 1.05)], 1)
+    right = np.stack([bulge + gap / 2 - bulge * rng.uniform(0.85, 1.1) * np.sin(math.pi * t) + lean * (0.5 - t), t * rng.uniform(0.9, 1.05) + rng.gauss(0, 0.04)], 1)
+    if rng.random() < 0.3:
+        right = right[::-1]
+    wobble = lambda: np.cumsum(np.array([[rng.gauss(0, 0.004), rng.gauss(0, 0.004)] for _ in t]), 0)
+    return [left + wobble(), right + wobble()]
+
+
 def loosen(strokes, amount, rng):
     """Afasta um pouco os traços de um símbolo uns dos outros (barra do F longe da haste, riscos do "=" mais abertos)."""
     if len(strokes) < 2 or rng.random() > 0.5:
@@ -222,6 +235,8 @@ def place(strokes, label, style: Style, rng: random.Random):
 def layout(node, style: Style, ink: Ink, rng: random.Random):
     """Monta a tinta de um nó: ("sym", rótulo), ("row", [nós]), ("sup", base, row), ("sub", base, row), ("frac", num, den)."""
     kind = node[0]
+    if kind == "sym" and VARIED and node[1] == "x" and rng.random() < 0.35:
+        return place(curved_x(rng), "x", style, rng)
     if kind == "sym" and (real := ink.real_size(node[1])) is not None:
         if VARIED:
             real = loosen(real, style.loose, rng)

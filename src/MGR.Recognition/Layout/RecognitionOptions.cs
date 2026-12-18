@@ -132,11 +132,13 @@ public sealed record RecognitionOptions
     public bool RestrictLooseGroups { get; init; } = true;
 
     /// <summary>
-    /// Experimento: juntar os traços só pela distância (<see cref="Layout.DistanceGrouping"/>). 0 desliga e usa o
-    /// agrupamento pela leitura; 1 usa um limite único; 2 usa um limite por posição; 3 mistura: a leitura decide, e a
-    /// distância por posição libera grupos de partes soltas que o agrupamento atual recusa.
+    /// Experimento: peso do modelo de grupo (<see cref="GroupModel"/>) na escolha de quais traços formam cada símbolo, por
+    /// traço do grupo. Zero desliga e usa o modelo de pares e as regras de partes soltas.
     /// </summary>
-    public int DistanceGrouping { get; init; }
+    public double GroupModelWeight { get; init; }
+
+    /// <summary>Com o modelo de grupo: peso da leitura do classificador no mesmo custo (0 = só o modelo de grupo).</summary>
+    public double GroupReadingWeight { get; init; } = 0.5;
 
     /// <summary>
     /// Quantas formas de juntar os traços são analisadas como fórmula inteira (R22); 1 decide só pelo agrupamento. Fica

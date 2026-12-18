@@ -121,6 +121,21 @@ public sealed class StrokeGrouperTests
     private static Stroke Dense(double x1, double y1, double x2, double y2, long time) =>
         Stroke.Create([.. Enumerable.Range(0, 21).Select(i => new InkPoint(x1 + ((x2 - x1) * i / 20), y1 + ((y2 - y1) * i / 20), time + i))], StrokeKind.Formula);
 
+    [Fact]
+    public void ReadingsKeptInMemoryHaveALimit()
+    {
+        // Cada traço novo cria chaves novas; numa lousa aberta por horas, o cache não pode só crescer.
+        ShapeCandidate[] any = [new ShapeCandidate("1", 0.1, false)];
+        var grouper = new StrokeGrouper(new ByStrokeCount(any, any));
+        for (int i = 0; i < StrokeGrouper.MaxCachedReadings + 500; i++)
+        {
+            var stroke = new Stroke(StrokeId.New(), [new InkPoint(0, 0, 0), new InkPoint(0, 10, 10)], StrokeStyle.Default, StrokeKind.Formula);
+            Assert.Single(grouper.Group([stroke], []));
+        }
+
+        Assert.InRange(grouper.CachedReadings, 1, StrokeGrouper.MaxCachedReadings + 1);
+    }
+
     private sealed class ByStrokeCount(ShapeCandidate[] single, ShapeCandidate[] pair) : ISymbolClassifier
     {
         public IReadOnlyList<System.Collections.Immutable.ImmutableArray<ShapeCandidate>> ClassifyBatch(

@@ -20,6 +20,13 @@ public sealed class StrokeGrouper
     private const int MaxStrokesPerSearch = 60;
     private const int MaxCandidateGroups = 4096;
     private const int MaxPartitionSteps = 1 << 18;
+    private const int MaxCoverStates = 4000;
+
+    /// <summary>
+    /// Leituras guardadas antes de esvaziar o cache: cada versão de cada traço cria chaves novas, e sem limite a memória
+    /// crescia enquanto a lousa ficasse aberta. Sobra para reler as fórmulas em edição.
+    /// </summary>
+    internal const int MaxCachedReadings = 4000;
 
     private readonly ISymbolClassifier _classifier;
     private readonly RecognitionOptions _options;
@@ -45,6 +52,10 @@ public sealed class StrokeGrouper
     {
         ArgumentNullException.ThrowIfNull(strokes);
         ArgumentNullException.ThrowIfNull(decisions);
+        if (_cache.Count > MaxCachedReadings)
+        {
+            _cache.Clear();
+        }
 
         var byId = strokes.ToDictionary(s => s.Id);
         var result = new List<SymbolHypothesis>();
@@ -62,22 +73,16 @@ public sealed class StrokeGrouper
             result.Add(new SymbolHypothesis(members, Classify(members), decision.Kind == SymbolDecisionKind.Label ? decision.Label : null));
         }
 
+        if (_options.GroupModelWeight > 0 && GroupModel.Default is { } model)
+        {
+            result.AddRange(GroupWithModel(model, [.. strokes.Where(s => !fixedStrokes.Contains(s.Id)).OrderBy(s => s.StartTimeMs)]));
+            return [(result, 0)];
+        }
+
         Prepared prepared = Prepare([.. strokes.Where(s => !fixedStrokes.Contains(s.Id))]);
         foreach (Stroke dot in prepared.Dots)
         {
             result.Add(new SymbolHypothesis([dot], [new ShapeCandidate(ShapeClasses.Dot, 0, false)]));
-        }
-
-        if (_options.DistanceGrouping is 1 or 2)
-        {
-            // Experimento: cada ilha de traços ligados pela distância é um símbolo; a leitura não opina.
-            foreach (int[] island in ConnectedComponents(DistanceLinks(prepared, byPosition: _options.DistanceGrouping == 2)))
-            {
-                ImmutableArray<Stroke> ink = [.. island.Select(i => prepared.Free[i])];
-                result.Add(WithoutTallDot(new SymbolHypothesis(ink, Classify(ink)), prepared.Typical));
-            }
-
-            return [(result, 0)];
         }
 
         (Stroke[] free, HashSet<int>[] neighbors, HashSet<int>[] strong, double typical) = (prepared.Free, prepared.Neighbors, prepared.Strong, prepared.Typical);
@@ -111,22 +116,109 @@ public sealed class StrokeGrouper
         ];
     }
 
-    private static HashSet<int>[] DistanceLinks(Prepared prepared, bool byPosition)
+    /// <summary>
+    /// Escolhe a divisão dos traços pela nota do modelo de grupo somada à leitura do classificador. Aqui um grupo não
+    /// precisa encostar: o modelo vê a distância, o que há em volta e se falta um pedaço.
+    /// </summary>
+    private List<SymbolHypothesis> GroupWithModel(GroupModel model, Stroke[] strokes)
     {
-        HashSet<int>[] links = [.. prepared.Free.Select(_ => new HashSet<int>())];
-        for (int a = 0; a < links.Length; a++)
+        var result = new List<SymbolHypothesis>();
+        if (strokes.Length == 0)
         {
-            for (int b = a + 1; b < links.Length; b++)
+            return result;
+        }
+
+        var region = new GroupRegion(strokes);
+        double[] sizes = [.. strokes.Select(s => Math.Max(s.Bounds.Width, s.Bounds.Height)).Order()];
+        double typical = sizes[sizes.Length / 2];
+        foreach (int[] component in ConnectedComponents(region.Neighbors))
+        {
+            ulong[] groups = component.Length <= MaxStrokesPerSearch
+                ? [.. CandidateGroups(component, region.Neighbors).Take(MaxCandidateGroups + 1)] : [];
+            if (groups.Length is 0 or > MaxCandidateGroups)
             {
-                if (DistanceGrouping.SameSymbol(prepared.Free[a], prepared.Free[b], prepared.Order[b] - prepared.Order[a], prepared.Typical, byPosition))
+                // Sem uma busca confiável, o trecho fica manuscrito.
+                result.Add(new SymbolHypothesis([.. component.Select(i => strokes[i])], []));
+                continue;
+            }
+
+            int[][] members = [.. groups.Select(g => Enumerable.Range(0, component.Length).Where(k => (g & (1UL << k)) != 0).Select(k => component[k]).ToArray())];
+            double[] shape = model.Costs(region, members);
+            double[] cost = [.. shape.Select((c, i) => _options.GroupModelWeight * c * members[i].Length)];
+            if (_options.GroupReadingWeight > 0)
+            {
+                ClassifyMany(members.Select(m => ImmutableArray.CreateRange(m.Select(i => strokes[i]))));
+                for (int i = 0; i < cost.Length; i++)
                 {
-                    links[a].Add(b);
-                    links[b].Add(a);
+                    ImmutableArray<Stroke> ink = [.. members[i].Select(k => strokes[k])];
+                    cost[i] += _options.GroupReadingWeight * GroupCost(new SymbolHypothesis(ink, Classify(ink)));
+                }
+            }
+
+            foreach (int i in CheapestCover(groups, cost, component.Length))
+            {
+                ImmutableArray<Stroke> ink = [.. members[i].Select(k => strokes[k])];
+                bool dot = strokes.Length > 1 && ink.Length == 1 && Math.Max(ink[0].Bounds.Width, ink[0].Bounds.Height) < _options.DotSizeRatio * typical;
+                result.Add(dot ? new SymbolHypothesis(ink, [new ShapeCandidate(ShapeClasses.Dot, 0, false)])
+                    : WithoutTallDot(new SymbolHypothesis(ink, Classify(ink)), typical));
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Grupos que cobrem todos os traços uma vez só pelo menor custo. Cobre sempre o primeiro traço livre; guarda no
+    /// máximo <see cref="MaxCoverStates"/> estados por passo, o que só corta alguma coisa em regiões enormes e coladas.
+    /// </summary>
+    private static List<int> CheapestCover(ulong[] groups, double[] cost, int count)
+    {
+        ILookup<int, int> starting = Enumerable.Range(0, groups.Length).ToLookup(i => BitOperations.TrailingZeroCount(groups[i]));
+        ulong all = count == 64 ? ulong.MaxValue : (1UL << count) - 1;
+        var best = new Dictionary<ulong, (double Cost, ulong From, int Group)> { [0] = (0, 0, -1) };
+        var layers = new SortedDictionary<int, HashSet<ulong>> { [0] = [0] };
+        while (layers.Count > 0)
+        {
+            (int first, HashSet<ulong> states) = layers.First();
+            layers.Remove(first);
+            if (first >= count)
+            {
+                break;
+            }
+
+            foreach (ulong state in states.OrderBy(s => best[s].Cost).Take(MaxCoverStates))
+            {
+                foreach (int i in starting[first])
+                {
+                    if ((groups[i] & state) != 0)
+                    {
+                        continue;
+                    }
+
+                    ulong next = state | groups[i];
+                    double total = best[state].Cost + cost[i];
+                    if (!best.TryGetValue(next, out var old) || total < old.Cost)
+                    {
+                        best[next] = (total, state, i);
+                        int free = next == all ? count : BitOperations.TrailingZeroCount(~next);
+                        if (!layers.TryGetValue(free, out HashSet<ulong>? layer))
+                        {
+                            layers[free] = layer = [];
+                        }
+
+                        layer.Add(next);
+                    }
                 }
             }
         }
 
-        return links;
+        var chosen = new List<int>();
+        for (ulong state = all; state != 0; state = best[state].From)
+        {
+            chosen.Add(best[state].Group);
+        }
+
+        return chosen;
     }
 
     private static double ReadingCost(SymbolHypothesis symbol) =>
@@ -181,18 +273,7 @@ public sealed class StrokeGrouper
         // Posição de cada traço livre na ordem de tempo de todos (os pontos também contam como traços no meio).
         int[] order = [.. Enumerable.Range(0, candidates.Length).Where(i => !dot[i])];
         (HashSet<int>[] neighbors, HashSet<int>[] strong) = BuildProximityGraph(free);
-        var prepared = new Prepared(free, [.. candidates.Where((_, i) => dot[i])], order, neighbors, strong, typical);
-        if (_options.DistanceGrouping == 3)
-        {
-            HashSet<int>[] links = DistanceLinks(prepared, byPosition: true);
-            for (int i = 0; i < links.Length; i++)
-            {
-                neighbors[i].UnionWith(links[i]);
-                strong[i].UnionWith(links[i]);
-            }
-        }
-
-        return prepared;
+        return new Prepared(free, [.. candidates.Where((_, i) => dot[i])], order, neighbors, strong, typical);
     }
 
     /// <summary>
@@ -264,8 +345,14 @@ public sealed class StrokeGrouper
 
     internal ImmutableArray<ShapeCandidate> Classify(ImmutableArray<Stroke> strokes)
     {
-        ClassifyMany([strokes]);
-        return _cache[CacheKey(strokes)];
+        string key = CacheKey(strokes);
+        ImmutableArray<ShapeCandidate> reading;
+        while (!_cache.TryGetValue(key, out reading))
+        {
+            ClassifyMany([strokes]); // outra análise pode ter acabado de esvaziar o cache
+        }
+
+        return reading;
     }
 
     /// <summary>Classifica num único lote os grupos ainda fora do cache (o modelo neural é muito mais rápido em lote).</summary>
@@ -293,6 +380,8 @@ public sealed class StrokeGrouper
             _cache[pending[i].Key] = results[i];
         }
     }
+
+    internal int CachedReadings => _cache.Count;
 
     private static string CacheKey(ImmutableArray<Stroke> strokes) =>
         string.Join('|', strokes.Select(s => $"{s.Id.Value:N}:{s.Version}").Order(StringComparer.Ordinal));
