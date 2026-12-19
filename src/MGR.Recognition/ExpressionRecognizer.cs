@@ -55,20 +55,23 @@ public sealed class ExpressionRecognizer
     private readonly ISymbolClassifier _shapes;
     private readonly IReadOnlyList<IFormulaReader> _secondOpinions;
     private readonly IFormulaReader? _primary;
+    private readonly IReadOnlyList<IFormulaReader> _jury;
 
     /// <param name="secondOpinions">Leitores externos da fórmula inteira (segunda opinião); vazio desliga.</param>
     /// <param name="primary">
     /// Motor principal externo: a leitura dele vale quando o app consegue alinhá-la aos traços; senão fica a do app.
     /// Nulo usa só o app.
     /// </param>
+    /// <param name="jury">Leitores externos do modo combinado, que votam com o app em cada fórmula; vazio desliga.</param>
     public ExpressionRecognizer(ISymbolClassifier shapes, RecognitionOptions? options = null, IReadOnlyList<IFormulaReader>? secondOpinions = null,
-        IFormulaReader? primary = null)
+        IFormulaReader? primary = null, IReadOnlyList<IFormulaReader>? jury = null)
     {
         ArgumentNullException.ThrowIfNull(shapes);
         Options = options ?? RecognitionOptions.Default;
         _shapes = shapes;
         _secondOpinions = secondOpinions ?? [];
         _primary = primary;
+        _jury = jury ?? [];
         _grouper = new StrokeGrouper(shapes, Options);
     }
 
@@ -92,7 +95,11 @@ public sealed class ExpressionRecognizer
 
         // O que a pessoa juntou ou separou à mão não passa pelos leitores externos.
         ImmutableArray<RecognizedExpression> expressions = best.Expressions;
-        if (snapshot.Decisions.IsEmpty && _primary is not null)
+        if (snapshot.Decisions.IsEmpty && _jury.Count > 0)
+        {
+            expressions = [.. expressions.Select(WithJury)];
+        }
+        else if (snapshot.Decisions.IsEmpty && _primary is not null)
         {
             expressions = [.. expressions.Select(WithPrimary)];
         }
@@ -124,6 +131,31 @@ public sealed class ExpressionRecognizer
         }
 
         return SecondOpinionJudge.Adopt(expression, reading, _shapes, Options) ?? expression;
+    }
+
+    /// <summary>No modo combinado, os leitores externos leem em paralelo e votam com o app em cada fórmula.</summary>
+    private RecognizedExpression WithJury(RecognizedExpression expression)
+    {
+        if (expression.Symbols.IsEmpty || expression.Symbols.Sum(s => s.Strokes.Length) > 40 || expression.Root is SystemNode)
+        {
+            return expression;
+        }
+
+        IReadOnlyList<InkPoint>[] ink = Ink(expression);
+        var readings = new IReadOnlyList<FormulaReading>[_jury.Count];
+        Parallel.For(0, _jury.Count, i =>
+        {
+            try
+            {
+                readings[i] = _jury[i].ReadCandidates(ink);
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                // Leitor externo com problema: fica sem o voto dele.
+                readings[i] = [];
+            }
+        });
+        return SecondOpinionJudge.Combine(expression, readings, _shapes, Options) ?? expression;
     }
 
     private static IReadOnlyList<InkPoint>[] Ink(RecognizedExpression expression) =>

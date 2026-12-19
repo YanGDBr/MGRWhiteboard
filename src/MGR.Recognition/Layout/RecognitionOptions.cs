@@ -140,6 +140,12 @@ public sealed record RecognitionOptions
     /// </summary>
     public double GroupModelWeight { get; init; }
 
+    /// <summary>
+    /// Modo combinado: peso da semelhança dos traços com os símbolos de cada leitura (classificador com Minha
+    /// caligrafia) contra os votos dos leitores.
+    /// </summary>
+    public double CombinedFitWeight { get; init; } = 1.0;
+
     /// <summary>Teto da nota do modelo de grupo (em −log da chance): ele desempata, sem passar por cima de uma leitura clara.</summary>
     public double GroupModelLimit { get; init; } = 6;
 

@@ -86,6 +86,80 @@ public static class SecondOpinionJudge
     }
 
     /// <summary>
+    /// Modo combinado: cada leitura diferente (a do app e as dos leitores externos) recebe os votos dos leitores, com a
+    /// certeza de cada um, e a semelhança dos traços com os símbolos dela segundo o classificador, que já conhece Minha
+    /// caligrafia. Vence a de maior nota; nulo mantém a do app. Uma vitória apertada aparece como dúvida.
+    /// </summary>
+    public static RecognizedExpression? Combine(RecognizedExpression expression, IReadOnlyList<IReadOnlyList<FormulaReading>> readers,
+        ISymbolClassifier classifier, RecognitionOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(expression);
+        ArgumentNullException.ThrowIfNull(readers);
+        ArgumentNullException.ThrowIfNull(classifier);
+        ArgumentNullException.ThrowIfNull(options);
+        if (expression.Symbols.Any(s => s.ForcedLabel is not null))
+        {
+            return null;
+        }
+
+        // O app vota com peso de um leitor seguro.
+        string app = MathText.Format(expression.Root);
+        var votes = new Dictionary<string, (MathNode Root, double Votes)>(StringComparer.Ordinal) { [app] = (expression.Root, 1) };
+        foreach (IReadOnlyList<FormulaReading> reader in readers)
+        {
+            foreach (FormulaReading reading in reader)
+            {
+                if (LatexReading.TryParse(reading.Latex) is { } parsed)
+                {
+                    string text = MathText.Format(parsed);
+                    (MathNode root, double v) = votes.GetValueOrDefault(text, (parsed, 0));
+                    votes[text] = (root, v + Math.Clamp(reading.Confidence, 0, 1));
+                }
+            }
+        }
+
+        if (votes.Count == 1)
+        {
+            return null;
+        }
+
+        Stroke[] strokes = [.. expression.Symbols.SelectMany(s => s.Strokes)];
+        int voters = readers.Count + 1;
+        var scores = new List<(string Text, MathNode Root, double Score)>();
+        foreach ((string text, (MathNode root, double v)) in votes)
+        {
+            double fit = text == app ? Fit(expression) : FormulaAlignment.Align(root, strokes, classifier) is { } aligned
+                && aligned.Symbols.Sum(s => s.Strokes.Length) == strokes.Length ? Fit(aligned) : 0;
+            if (fit > 0)
+            {
+                scores.Add((text, root, Math.Log(v / voters) + (options.CombinedFitWeight * Math.Log(fit))));
+            }
+        }
+
+        (string best, MathNode bestRoot, double top) = scores.MaxBy(s => s.Score);
+        if (best == app)
+        {
+            return null;
+        }
+
+        // Parte da vencedora entre as notas: perto de 1 quando ganha com folga.
+        double share = 1 / scores.Sum(s => Math.Exp(s.Score - top));
+        return Rebuild(expression, bestRoot, best, classifier, options, share);
+    }
+
+    /// <summary>Menor semelhança de um símbolo: um símbolo que não combina pesa muito, mas não zera a leitura toda.</summary>
+    private const double MinFit = 1e-3;
+
+    /// <summary>A semelhança da leitura do app, na mesma medida do alinhamento: a média geométrica de √p de cada símbolo.</summary>
+    private static double Fit(RecognizedExpression expression) =>
+        Math.Exp(expression.Symbols.Average(s => Math.Log(Math.Max(MinFit,
+            Math.Sqrt(s.Candidates.FirstOrDefault(c => c.HasProbability && !c.IsJunk).Probability)))));
+
+    /// <summary>A semelhança de uma leitura externa alinhada: a média geométrica da confiança de cada símbolo.</summary>
+    private static double Fit(FormulaAlignmentResult aligned) =>
+        Math.Exp(aligned.Symbols.Average(s => Math.Log(Math.Max(MinFit, s.Confidence))));
+
+    /// <summary>
     /// A leitura externa alinhada aos traços e montada pelo analisador do app, ou nulo se não cobrir todos os traços,
     /// se mais da metade dos símbolos não se parecer com o que o classificador vê ou se a árvore montada for outra.
     /// </summary>

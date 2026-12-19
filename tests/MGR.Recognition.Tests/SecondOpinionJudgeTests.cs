@@ -115,6 +115,44 @@ public sealed class SecondOpinionJudgeTests
         Assert.Equal("2+3", MathText.Format(Single(new ExpressionRecognizer(classifier, primary: new Broken()), ink.Strokes).Root));
     }
 
+    [Fact]
+    public void TheCombinedModeWeighsTheVotesAgainstHowTheStrokesLook()
+    {
+        ISymbolClassifier classifier = Classifier();
+        Handwriting ink = new Handwriting()
+            .Write(ShapeClasses.Digit(2), 0, 0, 30)
+            .Write(ShapeClasses.Plus, 28, 6, 18)
+            .Write(ShapeClasses.Digit(3), 56, 0, 30);
+        IFormulaReader[] jury = [new Fixed("2+5"), new Fixed("2+5")];
+
+        // Só os votos: os dois leitores ganham do app, com cada símbolo nos seus traços.
+        RecognizedExpression votes = Single(new ExpressionRecognizer(classifier, MGR.Recognition.Layout.RecognitionOptions.Default with { CombinedFitWeight = 0 }, jury: jury), ink.Strokes);
+        Assert.Equal("2+5", MathText.Format(votes.Root));
+        Assert.True(ink.Strokes.Select(s => s.Id).ToHashSet().SetEquals(votes.Symbols.SelectMany(s => s.StrokeIds)));
+
+        // Com a semelhança pesando muito, o "3" bem desenhado vence os votos.
+        RecognizedExpression looks = Single(new ExpressionRecognizer(classifier, MGR.Recognition.Layout.RecognitionOptions.Default with { CombinedFitWeight = 20 }, jury: jury), ink.Strokes);
+        Assert.Equal("2+3", MathText.Format(looks.Root));
+        Assert.Equal(ExpressionStatus.Confident, looks.Status);
+    }
+
+    [Theory]
+    [InlineData("2+3")]
+    [InlineData("2+35+7")]
+    [InlineData(null)]
+    public void TheCombinedModeKeepsTheAppWhenTheReadersAgreeFailOrDoNotFit(string? latex)
+    {
+        ISymbolClassifier classifier = Classifier();
+        Handwriting ink = new Handwriting()
+            .Write(ShapeClasses.Digit(2), 0, 0, 30)
+            .Write(ShapeClasses.Plus, 28, 6, 18)
+            .Write(ShapeClasses.Digit(3), 56, 0, 30);
+
+        RecognizedExpression read = Single(new ExpressionRecognizer(classifier, jury: [new Fixed(latex), new Broken()]), ink.Strokes);
+        Assert.Equal("2+3", MathText.Format(read.Root));
+        Assert.Equal(ExpressionStatus.Confident, read.Status);
+    }
+
     private static ISymbolClassifier Classifier() =>
         (ISymbolClassifier?)NeuralShapeClassifier.CreateDefault() ?? new ShapeRecognizer(DefaultTemplates.Create());
 

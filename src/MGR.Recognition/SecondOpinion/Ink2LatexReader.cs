@@ -27,7 +27,11 @@ public sealed class Ink2LatexReader : IDisposable
 
     public SecondOpinionResult Read(IReadOnlyList<IReadOnlyList<InkPoint>> strokes) => Read(strokes, beamWidth: 1);
 
-    public SecondOpinionResult Read(IReadOnlyList<IReadOnlyList<InkPoint>> strokes, int beamWidth)
+    public SecondOpinionResult Read(IReadOnlyList<IReadOnlyList<InkPoint>> strokes, int beamWidth) =>
+        ReadAll(strokes, beamWidth) is [var best, ..] ? best : SecondOpinionResult.Empty;
+
+    /// <summary>As leituras que sobraram na busca, da mais provável para a menos (uma só com <paramref name="beamWidth"/> 1).</summary>
+    public IReadOnlyList<SecondOpinionResult> ReadAll(IReadOnlyList<IReadOnlyList<InkPoint>> strokes, int beamWidth)
     {
         ArgumentNullException.ThrowIfNull(strokes);
         if (beamWidth is not (1 or 5))
@@ -41,7 +45,7 @@ public sealed class Ink2LatexReader : IDisposable
             float[] features = Ink2LatexFeatures.Create(strokes);
             if (features.Length == 0)
             {
-                return SecondOpinionResult.Empty;
+                return [];
             }
 
             int count = features.Length / Ink2LatexFeatures.Channels;
@@ -57,7 +61,7 @@ public sealed class Ink2LatexReader : IDisposable
 
     public void Dispose() => _model.Dispose();
 
-    private SecondOpinionResult Decode(RunOptions options, OrtValue memory, OrtValue memoryMask, int beamWidth)
+    private List<SecondOpinionResult> Decode(RunOptions options, OrtValue memory, OrtValue memoryMask, int beamWidth)
     {
         int vocabularySize = _model.Vocabulary.Length;
         Beam[] beams = [new Beam([Start], 0)];
@@ -94,15 +98,17 @@ public sealed class Ink2LatexReader : IDisposable
             }
         }
 
-        Beam best = beams[0];
-        int length = best.Ids.Length - (best.Ended ? 2 : 1);
-        var tokens = new string[length];
-        for (int i = 0; i < length; i++)
+        return [.. beams.Select(beam =>
         {
-            tokens[i] = _model.Vocabulary[best.Ids[i + 1]];
-        }
+            int length = beam.Ids.Length - (beam.Ended ? 2 : 1);
+            var tokens = new string[length];
+            for (int i = 0; i < length; i++)
+            {
+                tokens[i] = _model.Vocabulary[beam.Ids[i + 1]];
+            }
 
-        return new SecondOpinionResult(SecondOpinionModel.JoinLatex(tokens), best.Score, Array.AsReadOnly(tokens));
+            return new SecondOpinionResult(SecondOpinionModel.JoinLatex(tokens), beam.Score, Array.AsReadOnly(tokens));
+        })];
     }
 
     private sealed record Beam(long[] Ids, double Score)

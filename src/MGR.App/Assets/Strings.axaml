@@ -664,6 +664,8 @@
   <sys:String x:Key="Prefs.Engine.App">MGRWhiteboard</sys:String>
   <sys:String x:Key="Prefs.Engine.Ink2Latex">ink2latex r3</sys:String>
   <sys:String x:Key="Prefs.Engine.Screen2Tex">screen2tex</sys:String>
+  <sys:String x:Key="Prefs.Engine.Combined">Combinado</sys:String>
+  <sys:String x:Key="Prefs.Engine.Combined.Hint">O app, o ink2latex r3 e o screen2tex leem cada fórmula. Onde divergem, vence a leitura com mais votos e que mais se parece com a sua letra em Minha caligrafia; uma vitória apertada fica marcada como dúvida. Mais lento que um motor sozinho. Modelos de uso não comercial.</sys:String>
   <sys:String x:Key="Prefs.Engine.App.Hint">O modelo do próprio app lê cada símbolo, com Minha caligrafia e o contexto da matéria.</sys:String>
   <sys:String x:Key="Prefs.Engine.Ink2Latex.Hint">O ink2latex r3 lê a fórmula inteira a partir dos traços. Quando ele não lê ou o app não consegue ligar a leitura aos seus traços (o equilíbrio químico, um símbolo que só você ensinou), vale o modelo do app. Modelo de uso não comercial.</sys:String>
   <sys:String x:Key="Prefs.Engine.Screen2Tex.Hint">O screen2tex lê a fórmula inteira a partir da imagem dos traços. Quando ele não lê ou o app não consegue ligar a leitura aos seus traços, vale o modelo do app. Modelo de uso não comercial.</sys:String>

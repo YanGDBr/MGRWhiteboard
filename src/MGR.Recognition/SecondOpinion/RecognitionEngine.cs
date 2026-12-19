@@ -15,4 +15,10 @@ public enum RecognitionEngine
 
     /// <summary>screen2tex, que lê a imagem dos traços (CC BY-NC-SA 4.0).</summary>
     Screen2Tex,
+
+    /// <summary>
+    /// Os três juntos: o app, as melhores leituras do r3 e a do screen2tex. Onde divergem, vence a leitura com mais votos
+    /// e que mais se parece, símbolo a símbolo, com o que o classificador vê (com Minha caligrafia).
+    /// </summary>
+    Combined,
 }

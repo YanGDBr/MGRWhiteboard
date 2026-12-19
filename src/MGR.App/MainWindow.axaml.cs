@@ -345,7 +345,8 @@ public partial class MainWindow : Window
         ? _settings.RecognitionOptions with { UppercaseThresholds = CaseSizes.Thresholds(_profile.Cases), PersonalPairs = _profile.Pairs }
         : _settings.RecognitionOptions,
         _settings.UseSecondOpinion ? SecondOpinionReaders.Default : [],
-        SecondOpinionReaders.For(_settings.Engine));
+        SecondOpinionReaders.For(_settings.Engine),
+        SecondOpinionReaders.JuryFor(_settings.Engine));
 
     /// <summary>Abre "Minha caligrafia"; opcionalmente já com um símbolo e um desenho para ensinar.</summary>
     internal void OpenHandwritingProfile(string? shapeClass = null, IReadOnlyList<IReadOnlyList<MGR.Core.Geometry.InkPoint>>? strokes = null)

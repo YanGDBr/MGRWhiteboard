@@ -55,9 +55,14 @@ for (int i = 0; i + 1 < args.Length; i++)
     }
 }
 
-// --motor ink2latex|screen2tex: mede com um motor principal externo (a leitura dele quando o app a alinha aos traços).
+// --motor ink2latex|screen2tex|combinado: mede com um motor principal externo (a leitura dele quando o app a alinha aos
+// traços) ou com os três votando (peso da semelhança: --opcao CombinedFitWeight=N).
 int engineAt = Array.IndexOf(args, "--motor");
-MGR.Recognition.SecondOpinion.IFormulaReader? primary = engineAt < 0 ? null : MGR.Recognition.SecondOpinion.SecondOpinionReaders.Create(
+bool combined = engineAt >= 0 && args[engineAt + 1] == "combinado";
+IReadOnlyList<MGR.Recognition.SecondOpinion.IFormulaReader> jury = combined
+    ? MGR.Recognition.SecondOpinion.SecondOpinionReaders.Load(Path.Combine(root, "assets", "models", "second-opinion"))
+    : [];
+MGR.Recognition.SecondOpinion.IFormulaReader? primary = engineAt < 0 || combined ? null : MGR.Recognition.SecondOpinion.SecondOpinionReaders.Create(
     args[engineAt + 1] == "screen2tex" ? MGR.Recognition.SecondOpinion.RecognitionEngine.Screen2Tex : MGR.Recognition.SecondOpinion.RecognitionEngine.Ink2Latex,
     Path.Combine(root, "assets", "models", "second-opinion")) ?? throw new InvalidOperationException("Motor não encontrado em assets/models/second-opinion.");
 // --segunda: mede com a segunda opinião ligada, como no app (os dois leitores externos precisam concordar).
@@ -334,7 +339,7 @@ var lines = samples.Select(s => new List<string> { s.Expected }).ToList();
 var summary = new List<string>();
 foreach ((string name, ISymbolClassifier classifier) in configurations)
 {
-    var recognizer = new ExpressionRecognizer(classifier, options, second, primary);
+    var recognizer = new ExpressionRecognizer(classifier, options, second, primary, jury);
     int correct = 0, convertedRight = 0, convertedWrong = 0;
     var clock = Stopwatch.StartNew();
     for (int i = 0; i < samples.Count; i++)

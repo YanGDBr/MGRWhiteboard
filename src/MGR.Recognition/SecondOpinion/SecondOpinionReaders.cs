@@ -23,6 +23,10 @@ public static class SecondOpinionReaders
         _ => null,
     };
 
+    /// <summary>Os leitores que votam no modo combinado; vazio nos outros motores ou se faltar algum modelo.</summary>
+    public static IReadOnlyList<IFormulaReader> JuryFor(RecognitionEngine engine) =>
+        engine == RecognitionEngine.Combined ? Default : [];
+
     /// <summary>Se o modelo do motor está na pasta do app (sem carregá-lo).</summary>
     public static bool IsAvailable(RecognitionEngine engine)
     {
@@ -31,6 +35,7 @@ public static class SecondOpinionReaders
         {
             RecognitionEngine.Ink2Latex => File.Exists(Path.Combine(folder, "ink2latex-r3", "encoder.onnx")),
             RecognitionEngine.Screen2Tex => File.Exists(Path.Combine(folder, "screen2tex", "encoder.int8.onnx")),
+            RecognitionEngine.Combined => IsAvailable(RecognitionEngine.Ink2Latex) && IsAvailable(RecognitionEngine.Screen2Tex),
             _ => true,
         };
     }
@@ -41,7 +46,8 @@ public static class SecondOpinionReaders
     /// <summary>O leitor de um motor, carregado da pasta dos modelos da segunda opinião; nulo se faltar ou não abrir.</summary>
     public static IFormulaReader? Create(RecognitionEngine engine, string folder) => engine switch
     {
-        RecognitionEngine.Ink2Latex => Try(() => Ink2LatexReader.TryCreate(Path.Combine(folder, "ink2latex-r3")) is { } reader ? new Reader(reader.Read) : null),
+        RecognitionEngine.Ink2Latex => Try(() => Ink2LatexReader.TryCreate(Path.Combine(folder, "ink2latex-r3")) is { } reader
+            ? new Reader(reader.Read, strokes => reader.ReadAll(strokes, 5)) : null),
         RecognitionEngine.Screen2Tex => Try(() => Screen2TexReader.TryCreate(Path.Combine(folder, "screen2tex")) is { } reader ? new Reader(reader.Read) : null),
         _ => null,
     };
@@ -63,8 +69,31 @@ public static class SecondOpinionReaders
         }
     }
 
-    private sealed class Reader(Func<IReadOnlyList<IReadOnlyList<InkPoint>>, SecondOpinionResult> read) : IFormulaReader
+    private sealed class Reader(Func<IReadOnlyList<IReadOnlyList<InkPoint>>, SecondOpinionResult> read,
+        Func<IReadOnlyList<IReadOnlyList<InkPoint>>, IReadOnlyList<SecondOpinionResult>>? readAll = null) : IFormulaReader
     {
+        /// <summary>
+        /// Com a busca de vários feixes, cada leitura recebe a parte dela na soma das probabilidades das leituras
+        /// encontradas; sem ela, a média geométrica da probabilidade de cada parte.
+        /// </summary>
+        public IReadOnlyList<FormulaReading> ReadCandidates(IReadOnlyList<IReadOnlyList<InkPoint>> strokes)
+        {
+            if (readAll is null)
+            {
+                return ReadFormula(strokes) is { } single ? [single] : [];
+            }
+
+            SecondOpinionResult[] results = [.. readAll(strokes).Where(r => r.Latex.Length > 0)];
+            if (results.Length == 0)
+            {
+                return [];
+            }
+
+            double top = results.Max(r => r.Score);
+            double total = results.Sum(r => Math.Exp(r.Score - top));
+            return [.. results.Select(r => new FormulaReading(r.Latex, Math.Exp(r.Score - top) / total))];
+        }
+
         public string? ReadLatex(IReadOnlyList<IReadOnlyList<InkPoint>> strokes) => ReadFormula(strokes)?.Latex;
 
         public FormulaReading? ReadFormula(IReadOnlyList<IReadOnlyList<InkPoint>> strokes)
