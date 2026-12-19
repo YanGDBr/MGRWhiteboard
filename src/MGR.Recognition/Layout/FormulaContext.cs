@@ -198,6 +198,7 @@ public sealed class FormulaContext
         items.Add(Item.Fixed(End));
         double[][] emission = [.. items.Select(i => i.Alternatives.Select(a => Emission(a, i.Hypothesis, options)).ToArray())];
         int[] best = Viterbi(items, emission, options.ContextWeight);
+        CloseOrRead(items, best);
 
         // Símbolos que não entram na escolha (rabisco, forma sem leitura) contam pela própria leitura.
         double score = items.Select((item, i) => emission[i][best[i]]).Sum()
@@ -247,6 +248,36 @@ public sealed class FormulaContext
             : null, score);
     }
 
+    /// <summary>
+    /// Um "(" que nada fecha depois dele é quase sempre a letra que o classificador também via ("C" em "NaCl", "CaCO₃"):
+    /// o contexto olha só os dois vizinhos anteriores e não percebe o parêntese sem par.
+    /// </summary>
+    private static void CloseOrRead(List<Item> items, int[] best)
+    {
+        for (int i = 0; i < items.Count; i++)
+        {
+            if (items[i].Hypothesis is null || items[i].Alternatives[best[i]].Token != "(")
+            {
+                continue;
+            }
+
+            int depth = 0;
+            bool closed = false;
+            for (int j = i + 1; j < items.Count && !closed; j++)
+            {
+                string token = items[j].Alternatives[best[j]].Token;
+                depth += token == "(" ? 1 : 0;
+                closed = token == ")" && depth-- == 0;
+            }
+
+            int letter = items[i].Alternatives.FindIndex(a => a.Token is "C" or "c");
+            if (!closed && letter >= 0)
+            {
+                best[i] = letter;
+            }
+        }
+    }
+
     /// <summary>As letras que o app junta a este símbolo (l, I e O), com a parte delas na certeza.</summary>
     private static void AddVariants(List<Alternative> alternatives, ShapeCandidate candidate, RecognitionOptions options, bool letters)
     {
@@ -266,6 +297,18 @@ public sealed class FormulaContext
     /// </summary>
     private static IReadOnlyList<SymbolHypothesis>? LoneWithSubject(SymbolHypothesis lone, IReadOnlyList<SymbolHypothesis> symbols, RecognitionOptions options)
     {
+        // Um "(" sozinho não é fórmula: vale a letra que o classificador também via.
+        if (lone.Candidates.FirstOrDefault(c => !c.IsJunk) is { ShapeClass: "(" }
+            && lone.Candidates.FirstOrDefault(c => c.ShapeClass is "C" or "c" && c.HasProbability && c.Probability >= options.ContextMinProbability) is { ShapeClass: not null } letter)
+        {
+            return [.. symbols.Select(s => ReferenceEquals(s, lone)
+                ? new SymbolHypothesis(lone.Strokes, [letter, .. lone.Candidates.Where(c => c.ShapeClass != letter.ShapeClass)], lone.ForcedLabel)
+                {
+                    UppercaseThreshold = lone.UppercaseThreshold,
+                }
+                : s)];
+        }
+
         if (options.Subject == Subject.General || IsClear(lone))
         {
             return null;

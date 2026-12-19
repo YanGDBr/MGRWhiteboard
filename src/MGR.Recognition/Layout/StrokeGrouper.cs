@@ -203,6 +203,9 @@ public sealed class StrokeGrouper
     /// Traços soltos (ligados só pela folga maior) não entram: para eles valem as regras do símbolo ensinado e das
     /// partes soltas (π, Δ, %). Um par cuja união é lida como rabisco fica sem custo.
     /// </summary>
+    /// <summary>Fração do rabisco que a melhor leitura de verdade precisa ter para dois traços cruzados contarem como símbolo.</summary>
+    private const double CrossingReadShare = 0.75;
+
     private double[,] PairCosts(Prepared prepared, bool[] corrected)
     {
         Stroke[] strokes = prepared.Free;
@@ -228,14 +231,19 @@ public sealed class StrokeGrouper
             }
 
             ImmutableArray<ShapeCandidate> union = Classify([strokes[a], strokes[b]]);
-            if (union is not [{ HasProbability: true }, ..] || (union[0].IsJunk && personal <= 0))
+            bool crossing = CrossThroughMiddle(strokes[a], strokes[b]);
+            // Traços que se cruzam pelo meio continuam caros de separar quando o rabisco só ganha por pouco de uma
+            // leitura de verdade (o "t" de haste curva: rabisco 0,43, "t" 0,41).
+            bool nearlyRead = crossing && union.FirstOrDefault(c => !c.IsJunk) is { HasProbability: true } real
+                && real.Probability >= CrossingReadShare * union[0].Probability;
+            if (union is not [{ HasProbability: true }, ..] || (union[0].IsJunk && personal <= 0 && !nearlyRead))
             {
                 continue;
             }
 
             double p = Math.Clamp(StrokePairs.SameSymbol(features), 1e-4, 1 - 1e-4);
             double cost = Math.Clamp(_options.PairModelWeight * Math.Log(p / (1 - p)), -_options.PairModelLimit, _options.PairModelLimit);
-            if (CrossThroughMiddle(strokes[a], strokes[b]))
+            if (crossing)
             {
                 cost = Math.Max(cost, _options.NeuralCrossingBonus);
             }

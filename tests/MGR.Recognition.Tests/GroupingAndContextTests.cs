@@ -93,6 +93,29 @@ public sealed class GroupingAndContextTests
     }
 
     [Fact]
+    public void AParenthesisThatNothingClosesIsTheLetterC()
+    {
+        Assert.NotNull(FormulaContext.Default);
+
+        // "NaCl": o "C" lido como "(" e nada fecha depois dele.
+        List<SymbolHypothesis> symbols =
+        [
+            Read(0, 0, 20, 40, ("N", 0.99)),
+            Read(24, 18, 40, 40, ("a", 0.99)),
+            Read(46, 0, 64, 40, ("(", 0.60), ("C", 0.35)),
+            Read(70, 0, 74, 40, ("l", 0.90)),
+        ];
+        IReadOnlyList<SymbolHypothesis> reranked = FormulaContext.Default.Rerank(LayoutParser.Parse(symbols), symbols, RecognitionOptions.Default)
+            ?? symbols;
+        Assert.Equal("NaCl", MathText.Format(LayoutParser.Parse(reranked)));
+
+        // Sozinho, um "(" também não é fórmula.
+        List<SymbolHypothesis> lone = [Read(0, 0, 18, 40, ("(", 0.60), ("C", 0.35))];
+        IReadOnlyList<SymbolHypothesis> read = FormulaContext.Default.Rerank(LayoutParser.Parse(lone), lone, RecognitionOptions.Default) ?? lone;
+        Assert.Equal("C", read[0].BestShape);
+    }
+
+    [Fact]
     public void ASymbolAloneKeepsTheReadingOfTheClassifier()
     {
         List<SymbolHypothesis> symbols = [Read(0, 0, 10, 20, ("q", 0.55), ("9", 0.44))];

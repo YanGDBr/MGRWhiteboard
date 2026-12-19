@@ -458,8 +458,9 @@ public static partial class LayoutParser
             }
 
             Bounds[] tall = [.. items.Where(o => o != item && IsTallReference(o.Unit)).Select(o => o.Unit.Bounds)];
-            Bounds[] small = [.. items.Where(o => o != item && IsSmallReference(o.Unit)).Select(o => o.Unit.Bounds)];
-            bool? upper = letter is 'p' or 'y' ? AboveBaseline(unit.Bounds, tall, small, unit.UppercaseThreshold) : null;
+            Bounds[] small = [.. items.Where(o => o != item && IsSmallReference(o.Unit, forHeight: true)).Select(o => o.Unit.Bounds)];
+            Bounds[] baseline = [.. items.Where(o => o != item && IsSmallReference(o.Unit, forHeight: false)).Select(o => o.Unit.Bounds)];
+            bool? upper = letter is 'p' or 'y' ? AboveBaseline(unit.Bounds, tall, baseline, unit.UppercaseThreshold) : null;
             if (letter == 'y')
             {
                 // O modelo já separa o y do Y pelo desenho: a linha de base só corrige o "Y" que desce abaixo dela.
@@ -500,12 +501,20 @@ public static partial class LayoutParser
     // Algarismos, maiúsculas e minúsculas com haste: altura de maiúscula. O Δ fica de fora (é escrito pequeno), e o
     // "f" também: muita gente o faz descendo abaixo da linha.
     private static bool IsTallReference(Unit unit) => unit.Node is null && (unit.ForcedLabel ?? unit.Shape) is { Length: 1 } s
-        && (char.IsAsciiDigit(s[0]) || char.IsAsciiLetterUpper(s[0]) || "bdhlt".Contains(s[0]))
+        && IsTallShape(s[0])
         && (unit.ForcedLabel is not null || !CaseBySizeLetters.Contains(char.ToLowerInvariant(s[0])) && s[0] != 'Y');
 
-    // Minúsculas sem haste nem perna: altura de x.
-    private static bool IsSmallReference(Unit unit) => unit.Node is null && (unit.ForcedLabel ?? unit.Shape) is { Length: 1 } s
-        && "acemnorsuvwxz".Contains(s[0]);
+    /// <summary>
+    /// Algarismos, maiúsculas e as minúsculas de haste alta (não as gregas: o Δ costuma sair pequeno). O "t" fica de fora: a haste dele é curta
+    /// em muita letra (na da pessoa, mais baixa que o "v" ao lado).
+    /// </summary>
+    internal static bool IsTallShape(char c) => char.IsAsciiDigit(c) || char.IsAsciiLetterUpper(c) || "bdhl".Contains(c);
+
+    // Minúsculas sem haste nem perna: altura de x e linha de base. Para a altura, as que mudam de caixa pelo tamanho
+    // (c, s, u, v, w, z) não servem de régua: a caixa delas é justamente o que está em dúvida. A linha de base não muda
+    // com a caixa, então para ela servem todas.
+    private static bool IsSmallReference(Unit unit, bool forHeight) => unit.Node is null && (unit.ForcedLabel ?? unit.Shape) is { Length: 1 } s
+        && (forHeight ? "aemnorx" : "acemnorsuvwxz").Contains(s[0]);
 
     private const double UppercaseOfSmall = 1.45;
     private const double UppercaseOfScript = 2.0;

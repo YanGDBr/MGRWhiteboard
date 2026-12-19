@@ -91,7 +91,7 @@ public static class CaseSizes
 
         Bounds[] tall =
         [
-            .. row.Where(s => !ReferenceEquals(s, self) && s.Value is [var c] && (char.IsAsciiDigit(c) || char.IsAsciiLetterUpper(c) || "bdhlt".Contains(c)))
+            .. row.Where(s => !ReferenceEquals(s, self) && s.Value is [var c] && Layout.LayoutParser.IsTallShape(c))
                 .Select(box).OfType<Bounds>().Where(b => b.Height > 0),
         ];
         if (tall.Length == 0)

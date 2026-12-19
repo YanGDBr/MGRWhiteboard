@@ -121,6 +121,28 @@ public sealed class LayoutParserTests
             Neural("s", 28, 2, 50, 40)));
 
     [Fact]
+    public void LettersWhoseCaseIsInDoubtAreNotTheRulerOfEachOther()
+    {
+        // "V=V+a": o primeiro "V", que o modelo lê como "v", não serve de altura de minúscula para o segundo; o "a" sim.
+        Assert.Equal("V=V+a", Parse(
+            Neural("v", 0, 0, 30, 64),
+            Neural("=", 36, 24, 56, 38),
+            Neural("v", 62, 2, 92, 64),
+            Neural("+", 98, 22, 124, 48),
+            Neural("a", 130, 30, 156, 64)));
+
+        // "s=s+v·t" com o "t" de haste curta: ele não é régua de letra alta, e as letras ficam como o modelo leu.
+        Assert.Equal("s=s+v·t", Parse(
+            Neural("s", 0, 0, 30, 58),
+            Neural("=", 36, 20, 56, 34),
+            Neural("s", 62, 4, 92, 56),
+            Neural("+", 98, 18, 124, 44),
+            Neural("v", 130, 6, 160, 52),
+            Neural("·", 166, 26, 169, 29),
+            Neural("t", 176, 10, 200, 50)));
+    }
+
+    [Fact]
     public void LettersThatDescendBelowTheLineAreLowercase()
     {
         // "2p" e "2P" com a mesma altura: só o "p" desce abaixo da linha.
