@@ -7,6 +7,7 @@ using Avalonia.Input;
 using MGR.App.Board;
 using MGR.Core.Ink;
 using MGR.Recognition.Layout;
+using MGR.Recognition.SecondOpinion;
 using MGR.Rendering;
 using MGR.Rendering.Handwriting;
 
@@ -57,6 +58,12 @@ public sealed record AppSettings
     /// na pasta do app.
     /// </summary>
     public bool UseSecondOpinion { get; init; } = true;
+
+    /// <summary>
+    /// Motor principal do reconhecimento: o app ou um modelo externo que lê a fórmula inteira (a leitura dele vale quando
+    /// o app consegue alinhá-la aos traços; senão fica a do app). Sem o modelo na pasta, vale o app.
+    /// </summary>
+    public RecognitionEngine Engine { get; init; } = RecognitionEngine.App;
 
     /// <summary>Tempo parado até converter a escrita, em segundos.</summary>
     public double ConvertAfterSeconds { get; init; } = 1.5;
@@ -172,6 +179,7 @@ public sealed record AppSettings
         Theme = Enum.IsDefined(Theme) ? Theme : Default.Theme,
         Conversion = Enum.IsDefined(Conversion) ? Conversion : Default.Conversion,
         Subject = Enum.IsDefined(Subject) ? Subject : Default.Subject,
+        Engine = Enum.IsDefined(Engine) ? Engine : Default.Engine,
         LetterStyle = Enum.IsDefined(LetterStyle) ? LetterStyle : Default.LetterStyle,
         Transcription = Enum.IsDefined(Transcription) ? Transcription : Default.Transcription,
         HandwritingPen = Enum.IsDefined(HandwritingPen) ? HandwritingPen : Default.HandwritingPen,

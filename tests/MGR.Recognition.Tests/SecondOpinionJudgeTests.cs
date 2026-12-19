@@ -79,6 +79,42 @@ public sealed class SecondOpinionJudgeTests
         Assert.Equal("2+3", MathText.Format(revised.Root));
     }
 
+    [Fact]
+    public void APrimaryEngineReadingIsUsedAloneAndKeepsTheStrokes()
+    {
+        ISymbolClassifier classifier = Classifier();
+        Handwriting ink = new Handwriting()
+            .Write(ShapeClasses.Digit(2), 0, 0, 30)
+            .Write(ShapeClasses.Plus, 28, 6, 18)
+            .Write(ShapeClasses.Digit(3), 56, 0, 30);
+
+        // Um leitor só: vale a leitura dele, sem precisar de outro que concorde, com cada símbolo nos seus traços. O
+        // classificador lia "3" com certeza, então o "5" aparece como dúvida, mesmo com o leitor seguro.
+        RecognizedExpression sure = Single(new ExpressionRecognizer(classifier, primary: new Fixed("2+5", 0.95)), ink.Strokes);
+        Assert.Equal("2+5", MathText.Format(sure.Root));
+        Assert.Equal(ExpressionStatus.Uncertain, sure.Status);
+        Assert.True(ink.Strokes.Select(s => s.Id).ToHashSet().SetEquals(sure.Symbols.SelectMany(s => s.StrokeIds)));
+        Assert.Equal(0.95, sure.Symbols.Single(s => s.BestShape == "5").Candidates[0].Probability, 3);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(@"rac{a}{")]
+    [InlineData("2+35+7")]
+    public void WithoutAReadingThatFitsTheStrokesThePrimaryEngineKeepsTheApp(string? latex)
+    {
+        ISymbolClassifier classifier = Classifier();
+        Handwriting ink = new Handwriting()
+            .Write(ShapeClasses.Digit(2), 0, 0, 30)
+            .Write(ShapeClasses.Plus, 28, 6, 18)
+            .Write(ShapeClasses.Digit(3), 56, 0, 30);
+
+        RecognizedExpression read = Single(new ExpressionRecognizer(classifier, primary: new Fixed(latex)), ink.Strokes);
+        Assert.Equal("2+3", MathText.Format(read.Root));
+        Assert.Equal(ExpressionStatus.Confident, read.Status);
+        Assert.Equal("2+3", MathText.Format(Single(new ExpressionRecognizer(classifier, primary: new Broken()), ink.Strokes).Root));
+    }
+
     private static ISymbolClassifier Classifier() =>
         (ISymbolClassifier?)NeuralShapeClassifier.CreateDefault() ?? new ShapeRecognizer(DefaultTemplates.Create());
 
@@ -94,9 +130,12 @@ public sealed class SecondOpinionJudgeTests
         return Assert.Single(recognizer.Recognize(RegionSnapshot.Capture(document, new Bounds(-10_000, -10_000, 10_000, 10_000))).Expressions);
     }
 
-    private sealed class Fixed(string? latex) : IFormulaReader
+    private sealed class Fixed(string? latex, double confidence = 1) : IFormulaReader
     {
         public string? ReadLatex(IReadOnlyList<IReadOnlyList<InkPoint>> strokes) => latex;
+
+        public FormulaReading? ReadFormula(IReadOnlyList<IReadOnlyList<InkPoint>> strokes) =>
+            latex is null ? null : new FormulaReading(latex, confidence);
     }
 
     private sealed class Broken : IFormulaReader

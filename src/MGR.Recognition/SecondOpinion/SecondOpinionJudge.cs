@@ -56,17 +56,53 @@ public static class SecondOpinionJudge
             return null;
         }
 
+        return Rebuild(expression, parsed[0]!, agreed, classifier, options, ExternalProbability);
+    }
+
+    /// <summary>
+    /// Motor principal externo: a leitura dele vale sempre que pode ser alinhada aos traços e o analisador do app monta
+    /// a mesma árvore. Nulo mantém a leitura do app: o leitor não leu, leu algo que o app não monta (ou o que ele não
+    /// conhece) ou a pessoa corrigiu algum símbolo à mão. Os símbolos trocados ficam com a certeza do leitor, então uma
+    /// leitura insegura aparece como dúvida.
+    /// </summary>
+    public static RecognizedExpression? Adopt(RecognizedExpression expression, FormulaReading? reading,
+        ISymbolClassifier classifier, RecognitionOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(expression);
+        ArgumentNullException.ThrowIfNull(classifier);
+        ArgumentNullException.ThrowIfNull(options);
+        if (reading is null || expression.Symbols.Any(s => s.ForcedLabel is not null) || LatexReading.TryParse(reading.Latex) is not { } parsed)
+        {
+            return null;
+        }
+
+        string read = MathText.Format(parsed);
+        if (read == MathText.Format(expression.Root))
+        {
+            return null;
+        }
+
+        return Rebuild(expression, parsed, read, classifier, options, reading.Confidence);
+    }
+
+    /// <summary>
+    /// A leitura externa alinhada aos traços e montada pelo analisador do app, ou nulo se não cobrir todos os traços,
+    /// se mais da metade dos símbolos não se parecer com o que o classificador vê ou se a árvore montada for outra.
+    /// </summary>
+    private static RecognizedExpression? Rebuild(RecognizedExpression expression, MathNode parsed, string expected,
+        ISymbolClassifier classifier, RecognitionOptions options, double probability)
+    {
         Stroke[] strokes = [.. expression.Symbols.SelectMany(s => s.Strokes)];
-        if (FormulaAlignment.Align(parsed[0]!, strokes, classifier) is not { } alignment
+        if (FormulaAlignment.Align(parsed, strokes, classifier) is not { } alignment
             || alignment.Symbols.Sum(s => s.Strokes.Length) != strokes.Length
             || 2 * alignment.Symbols.Count(s => s.Confidence < MinAlignment) > alignment.Symbols.Length)
         {
             return null;
         }
 
-        List<SymbolHypothesis> symbols = [.. alignment.Symbols.Select(s => Hypothesis(s, expression.Symbols))];
+        List<SymbolHypothesis> symbols = [.. alignment.Symbols.Select(s => Hypothesis(s, expression.Symbols, probability))];
         MathNode root = LayoutParser.Parse(symbols, options.Subject);
-        if (MathText.Format(root) != agreed)
+        if (MathText.Format(root) != expected)
         {
             return null;
         }
@@ -78,19 +114,22 @@ public static class SecondOpinionJudge
 
     /// <summary>
     /// O símbolo lido de fora, com os candidatos do classificador para os mesmos traços (se o app os juntou igual). A
-    /// leitura externa vai para o topo; a probabilidade dela é a do classificador, ou <see cref="ExternalProbability"/>
-    /// se ele achava menos.
+    /// leitura externa vai para o topo; a probabilidade dela é a do classificador, ou a do leitor externo se o
+    /// classificador achava menos.
     /// </summary>
-    private static SymbolHypothesis Hypothesis(AlignedFormulaSymbol aligned, ImmutableArray<SymbolHypothesis> original)
+    private static SymbolHypothesis Hypothesis(AlignedFormulaSymbol aligned, ImmutableArray<SymbolHypothesis> original, double external)
     {
         string value = aligned.Expected.Value;
         string shape = ShapeMeanings.ShapeOf(value) ?? NeuralShapeClassifier.Canonical(value);
         SymbolHypothesis? same = original.FirstOrDefault(s => s.Strokes.Length == aligned.Strokes.Length
             && s.Strokes.All(stroke => aligned.Strokes.Any(a => a.Id == stroke.Id)));
         ImmutableArray<ShapeCandidate> others = same?.Candidates ?? [];
-        double probability = Math.Max(ExternalProbability,
+        double probability = Math.Max(external,
             others.Where(c => c.ShapeClass == shape && c.HasProbability).Select(c => c.Probability).DefaultIfEmpty(0).Max());
         ShapeCandidate top = new(shape, -Math.Log(probability), false, probability);
+        // Quando o classificador lia outra coisa com mais certeza, a troca aparece como dúvida: em 18/12/2026, deixar a
+        // leitura do motor principal mandar sozinha convertia mais certo nas gravações da pessoa (37 → 43), mas também
+        // mais errado sem perguntar (9 → 15).
         return new SymbolHypothesis(aligned.Strokes, [top, .. others.Where(c => c.ShapeClass != shape)])
         {
             UppercaseThreshold = same?.UppercaseThreshold,

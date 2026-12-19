@@ -3,43 +3,81 @@ using MGR.Core.Geometry;
 namespace MGR.Recognition.SecondOpinion;
 
 /// <summary>
-/// Os dois leitores da segunda opinião (ink2latex r3 e screen2tex), carregados uma vez da pasta do app. Sem os arquivos,
-/// a lista fica vazia e o reconhecimento segue só com o app.
+/// Os dois leitores externos (ink2latex r3 e screen2tex), carregados uma vez da pasta do app. Servem de segunda opinião
+/// (os dois juntos) ou de motor principal (um deles). Sem os arquivos, ficam nulos e o reconhecimento segue só com o app.
 /// </summary>
 public static class SecondOpinionReaders
 {
-    private static readonly Lazy<IReadOnlyList<IFormulaReader>> s_default = new(() =>
-        Load(Path.Combine(AppContext.BaseDirectory, "assets", "models", "second-opinion")));
+    private static readonly Lazy<(IFormulaReader? Ink, IFormulaReader? Image)> s_loaded = new(() =>
+        LoadEach(Path.Combine(AppContext.BaseDirectory, "assets", "models", "second-opinion")));
 
-    /// <summary>Leitores da pasta do app; vazio se faltar algum (a regra precisa dos dois).</summary>
-    public static IReadOnlyList<IFormulaReader> Default => s_default.Value;
+    /// <summary>Leitores da pasta do app; vazio se faltar algum (a regra da segunda opinião precisa dos dois).</summary>
+    public static IReadOnlyList<IFormulaReader> Default =>
+        s_loaded.Value is ({ } ink, { } image) ? [ink, image] : [];
 
-    public static IReadOnlyList<IFormulaReader> Load(string folder)
+    /// <summary>O leitor de um motor principal externo, ou nulo para o app ou se o modelo não estiver na pasta.</summary>
+    public static IFormulaReader? For(RecognitionEngine engine) => engine switch
+    {
+        RecognitionEngine.Ink2Latex => s_loaded.Value.Ink,
+        RecognitionEngine.Screen2Tex => s_loaded.Value.Image,
+        _ => null,
+    };
+
+    /// <summary>Se o modelo do motor está na pasta do app (sem carregá-lo).</summary>
+    public static bool IsAvailable(RecognitionEngine engine)
+    {
+        string folder = Path.Combine(AppContext.BaseDirectory, "assets", "models", "second-opinion");
+        return engine switch
+        {
+            RecognitionEngine.Ink2Latex => File.Exists(Path.Combine(folder, "ink2latex-r3", "encoder.onnx")),
+            RecognitionEngine.Screen2Tex => File.Exists(Path.Combine(folder, "screen2tex", "encoder.int8.onnx")),
+            _ => true,
+        };
+    }
+
+    public static IReadOnlyList<IFormulaReader> Load(string folder) =>
+        LoadEach(folder) is ({ } ink, { } image) ? [ink, image] : [];
+
+    /// <summary>O leitor de um motor, carregado da pasta dos modelos da segunda opinião; nulo se faltar ou não abrir.</summary>
+    public static IFormulaReader? Create(RecognitionEngine engine, string folder) => engine switch
+    {
+        RecognitionEngine.Ink2Latex => Try(() => Ink2LatexReader.TryCreate(Path.Combine(folder, "ink2latex-r3")) is { } reader ? new Reader(reader.Read) : null),
+        RecognitionEngine.Screen2Tex => Try(() => Screen2TexReader.TryCreate(Path.Combine(folder, "screen2tex")) is { } reader ? new Reader(reader.Read) : null),
+        _ => null,
+    };
+
+    private static (IFormulaReader? Ink, IFormulaReader? Image) LoadEach(string folder) =>
+        (Create(RecognitionEngine.Ink2Latex, folder), Create(RecognitionEngine.Screen2Tex, folder));
+
+    private static IFormulaReader? Try(Func<IFormulaReader?> load)
     {
         try
         {
-            Ink2LatexReader? ink = Ink2LatexReader.TryCreate(Path.Combine(folder, "ink2latex-r3"));
-            Screen2TexReader? image = Screen2TexReader.TryCreate(Path.Combine(folder, "screen2tex"));
-            if (ink is null || image is null)
-            {
-                ink?.Dispose();
-                image?.Dispose();
-                return [];
-            }
-
-            return [new Reader(ink.Read), new Reader(image.Read)];
+            return load();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException
             or Microsoft.ML.OnnxRuntime.OnnxRuntimeException or System.Text.Json.JsonException)
         {
-            // Modelo corrompido ou ilegível: o app segue sem a segunda opinião.
-            return [];
+            // Modelo corrompido ou ilegível: o app segue sem ele.
+            return null;
         }
     }
 
     private sealed class Reader(Func<IReadOnlyList<IReadOnlyList<InkPoint>>, SecondOpinionResult> read) : IFormulaReader
     {
-        public string? ReadLatex(IReadOnlyList<IReadOnlyList<InkPoint>> strokes) =>
-            read(strokes) is { Latex: { Length: > 0 } latex } ? latex : null;
+        public string? ReadLatex(IReadOnlyList<IReadOnlyList<InkPoint>> strokes) => ReadFormula(strokes)?.Latex;
+
+        public FormulaReading? ReadFormula(IReadOnlyList<IReadOnlyList<InkPoint>> strokes)
+        {
+            SecondOpinionResult result = read(strokes);
+            if (result.Latex.Length == 0)
+            {
+                return null;
+            }
+
+            // Média geométrica da probabilidade de cada parte gerada (o fim conta como mais uma).
+            double confidence = Math.Exp(result.Score / Math.Max(1, result.Tokens.Count + 1));
+            return new FormulaReading(result.Latex, Math.Clamp(confidence, 0, 1));
+        }
     }
 }

@@ -659,6 +659,14 @@
   <sys:String x:Key="Prefs.Snap.Title">Encaixar nas guias e na grade</sys:String>
   <sys:String x:Key="Prefs.Snap.Hint">Ao mover e ao desenhar formas. Segurar Alt desliga na hora.</sys:String>
   <sys:String x:Key="Prefs.Recognition.Subtitle">Quando e como a escrita vira notação.</sys:String>
+  <sys:String x:Key="Prefs.Engine.Group">Motor de reconhecimento</sys:String>
+  <sys:String x:Key="Prefs.Engine">Motor principal</sys:String>
+  <sys:String x:Key="Prefs.Engine.App">MGRWhiteboard</sys:String>
+  <sys:String x:Key="Prefs.Engine.Ink2Latex">ink2latex r3</sys:String>
+  <sys:String x:Key="Prefs.Engine.Screen2Tex">screen2tex</sys:String>
+  <sys:String x:Key="Prefs.Engine.App.Hint">O modelo do próprio app lê cada símbolo, com Minha caligrafia e o contexto da matéria.</sys:String>
+  <sys:String x:Key="Prefs.Engine.Ink2Latex.Hint">O ink2latex r3 lê a fórmula inteira a partir dos traços. Quando ele não lê ou o app não consegue ligar a leitura aos seus traços (o equilíbrio químico, um símbolo que só você ensinou), vale o modelo do app. Modelo de uso não comercial.</sys:String>
+  <sys:String x:Key="Prefs.Engine.Screen2Tex.Hint">O screen2tex lê a fórmula inteira a partir da imagem dos traços. Quando ele não lê ou o app não consegue ligar a leitura aos seus traços, vale o modelo do app. Modelo de uso não comercial.</sys:String>
   <sys:String x:Key="Prefs.Conversion.Group">Conversão</sys:String>
   <sys:String x:Key="Prefs.Conversion.Direct.Hint">Converte sempre; um símbolo em dúvida aparece marcado e se corrige com um clique.</sys:String>
   <sys:String x:Key="Prefs.Conversion.AskWhenUnsure.Hint">Com dúvida, a escrita fica como está e o app mostra a leitura como sugestão.</sys:String>

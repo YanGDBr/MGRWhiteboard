@@ -344,7 +344,8 @@ public partial class MainWindow : Window
     private ExpressionRecognizer CreateRecognizer() => new(_shapes, _settings.UsePersonalProfile
         ? _settings.RecognitionOptions with { UppercaseThresholds = CaseSizes.Thresholds(_profile.Cases), PersonalPairs = _profile.Pairs }
         : _settings.RecognitionOptions,
-        _settings.UseSecondOpinion ? SecondOpinionReaders.Default : []);
+        _settings.UseSecondOpinion ? SecondOpinionReaders.Default : [],
+        SecondOpinionReaders.For(_settings.Engine));
 
     /// <summary>Abre "Minha caligrafia"; opcionalmente já com um símbolo e um desenho para ensinar.</summary>
     internal void OpenHandwritingProfile(string? shapeClass = null, IReadOnlyList<IReadOnlyList<MGR.Core.Geometry.InkPoint>>? strokes = null)
@@ -521,7 +522,8 @@ public partial class MainWindow : Window
         _recognition.AutoConvert = _settings.AutoConvert;
         _recognition.ConvertWithDoubt = ShouldConvertWithDoubt;
         if (previous.UsePersonalProfile != _settings.UsePersonalProfile || previous.Conversion != _settings.Conversion
-            || previous.Subject != _settings.Subject || previous.UseSecondOpinion != _settings.UseSecondOpinion)
+            || previous.Subject != _settings.Subject || previous.UseSecondOpinion != _settings.UseSecondOpinion
+            || previous.Engine != _settings.Engine)
         {
             UseProfile(_profile);
         }

@@ -55,7 +55,26 @@ for (int i = 0; i + 1 < args.Length; i++)
     }
 }
 
-string[] paths = [.. args.Where((a, i) => !a.StartsWith("--", StringComparison.Ordinal) && (i == 0 || args[i - 1] is not ("--opcao" or "--modelo")))];
+// --motor ink2latex|screen2tex: mede com um motor principal externo (a leitura dele quando o app a alinha aos traços).
+int engineAt = Array.IndexOf(args, "--motor");
+MGR.Recognition.SecondOpinion.IFormulaReader? primary = engineAt < 0 ? null : MGR.Recognition.SecondOpinion.SecondOpinionReaders.Create(
+    args[engineAt + 1] == "screen2tex" ? MGR.Recognition.SecondOpinion.RecognitionEngine.Screen2Tex : MGR.Recognition.SecondOpinion.RecognitionEngine.Ink2Latex,
+    Path.Combine(root, "assets", "models", "second-opinion")) ?? throw new InvalidOperationException("Motor não encontrado em assets/models/second-opinion.");
+// --segunda: mede com a segunda opinião ligada, como no app (os dois leitores externos precisam concordar).
+IReadOnlyList<MGR.Recognition.SecondOpinion.IFormulaReader> second = args.Contains("--segunda")
+    ? MGR.Recognition.SecondOpinion.SecondOpinionReaders.Load(Path.Combine(root, "assets", "models", "second-opinion"))
+    : [];
+if (second.Count > 0)
+{
+    Console.WriteLine("segunda opinião ligada");
+}
+
+if (primary is not null)
+{
+    Console.WriteLine($"motor principal: {args[engineAt + 1]}");
+}
+
+string[] paths = [.. args.Where((a, i) => !a.StartsWith("--", StringComparison.Ordinal) && (i == 0 || args[i - 1] is not ("--opcao" or "--modelo" or "--motor")))];
 string directory = paths.Length > 0 ? paths[0] : Path.Combine(root, "data", "samples", "train");
 var detailLines = new List<string>();
 List<InkSample> samples = [.. InkSampleStore.LoadAll(directory).Where(s => s.Expected.Length > 0)];
@@ -160,6 +179,63 @@ if (args.Contains("--calibrar"))
     return;
 }
 
+// --r3: quanto o ink2latex r3 acerta sozinho (busca simples e com 5 feixes) e quanto sobra dele como motor principal do app.
+if (args.Contains("--r3"))
+{
+    using var r3 = MGR.Recognition.SecondOpinion.Ink2LatexReader.TryCreate(Path.Combine(root, "assets", "models", "second-opinion", "ink2latex-r3"))
+        ?? throw new InvalidOperationException("r3 não encontrado");
+    var asPrimary = new ExpressionRecognizer(neural.WithProfile(profile), options,
+        primary: MGR.Recognition.SecondOpinion.SecondOpinionReaders.Create(MGR.Recognition.SecondOpinion.RecognitionEngine.Ink2Latex, Path.Combine(root, "assets", "models", "second-opinion")));
+    var appOnly = new ExpressionRecognizer(neural.WithProfile(profile), options);
+    int greedyOk = 0, beamOk = 0, primaryOk = 0, appOk = 0;
+    var reasons = new Dictionary<string, int>(StringComparer.Ordinal);
+    foreach (InkSample sample in samples)
+    {
+        IReadOnlyList<InkPoint>[] ink = [.. sample.Strokes.OrderBy(x => x.Points[0].TimestampMs).Select(x => (IReadOnlyList<InkPoint>)x.Points)];
+        string expected = Normalize(sample.Expected);
+        string greedy = Normalize(MGR.Recognition.SecondOpinion.LatexReading.Canonical(r3.Read(ink, 1).Latex) ?? "");
+        string beam = Normalize(MGR.Recognition.SecondOpinion.LatexReading.Canonical(r3.Read(ink, 5).Latex) ?? "");
+        RegionRecognition primaryRead = asPrimary.Recognize(Snapshot(sample));
+        string viaApp = Normalize(string.Join(" ", primaryRead.Expressions.OrderBy(e => e.InkBounds.Left).Select(e => MathText.Format(e.Root))));
+        string app = Normalize(string.Join(" ", appOnly.Recognize(Snapshot(sample)).Expressions.OrderBy(e => e.InkBounds.Left).Select(e => MathText.Format(e.Root))));
+        greedyOk += greedy == expected ? 1 : 0;
+        beamOk += beam == expected ? 1 : 0;
+        primaryOk += viaApp == expected ? 1 : 0;
+        appOk += app == expected ? 1 : 0;
+        if (greedy == expected && viaApp != expected)
+        {
+            // Por que o app descartou a leitura certa do r3.
+            string reason;
+            if (primaryRead.Expressions.Length != 1)
+            {
+                reason = $"app dividiu em {primaryRead.Expressions.Length} fórmulas";
+            }
+            else
+            {
+                RecognizedExpression e = primaryRead.Expressions[0];
+                Stroke[] all = [.. e.Symbols.SelectMany(x => x.Strokes)];
+                MathNode parsed = MGR.Recognition.SecondOpinion.LatexReading.TryParse(r3.Read(ink, 1).Latex)!;
+                FormulaAlignmentResult? aligned = FormulaAlignment.Align(parsed, all, neural.WithProfile(profile));
+                reason = aligned is null ? "não alinhou"
+                    : aligned.Symbols.Sum(x => x.Strokes.Length) != all.Length ? "alinhou sem cobrir todos os traços"
+                    : 2 * aligned.Symbols.Count(x => x.Confidence < MGR.Recognition.SecondOpinion.SecondOpinionJudge.MinAlignment) > aligned.Symbols.Length ? "alinhamento fraco"
+                    : "o analisador montou outra árvore";
+            }
+
+            reasons[reason] = reasons.GetValueOrDefault(reason) + 1;
+            Console.WriteLine($"  {sample.Expected}: r3 {greedy} | app com r3 {viaApp} ({reason})");
+        }
+    }
+
+    Console.WriteLine($"{samples.Count} amostras: r3 sozinho {greedyOk} (5 feixes: {beamOk}); app com r3 principal {primaryOk}; app sozinho {appOk}");
+    foreach ((string reason, int n) in reasons.OrderByDescending(r => r.Value))
+    {
+        Console.WriteLine($"  descartes: {reason}: {n}");
+    }
+
+    return;
+}
+
 // --alinhar: alinhamento forçado da calibração (FormulaAlignment) com a anotação como gabarito, por faixa de confiança.
 if (args.Contains("--alinhar"))
 {
@@ -258,7 +334,7 @@ var lines = samples.Select(s => new List<string> { s.Expected }).ToList();
 var summary = new List<string>();
 foreach ((string name, ISymbolClassifier classifier) in configurations)
 {
-    var recognizer = new ExpressionRecognizer(classifier, options);
+    var recognizer = new ExpressionRecognizer(classifier, options, second, primary);
     int correct = 0, convertedRight = 0, convertedWrong = 0;
     var clock = Stopwatch.StartNew();
     for (int i = 0; i < samples.Count; i++)

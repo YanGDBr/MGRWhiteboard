@@ -10,6 +10,7 @@ using MGR.Core.Commands;
 using MGR.Core.Geometry;
 using MGR.Core.Ink;
 using MGR.Core.Items;
+using MGR.Recognition.SecondOpinion;
 using MGR.Recognition.Shapes;
 using MGR.Rendering.Ink;
 
@@ -73,6 +74,35 @@ public sealed class MorePreferencesTests(ITestOutputHelper output)
 
                 // Um valor desconhecido no arquivo volta para a automática.
                 Assert.Equal(InkCurve.Automatic, (board.Window.Settings with { InkCurve = (InkCurve)99 }).Sanitized().InkCurve);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+
+            preferences.Close();
+            return Task.CompletedTask;
+        });
+
+    [Fact]
+    public Task TheMainRecognitionEngineCanBeChosenAndIsSaved() =>
+        BoardDriver.RunAsync(board =>
+        {
+            PreferencesWindow preferences = board.Window.OpenPreferences();
+            Assert.Equal(Enum.GetValues<RecognitionEngine>().Length, preferences.EngineBox.ItemCount);
+            Assert.Equal(RecognitionEngine.App, board.Window.Settings.Engine);
+
+            preferences.EngineBox.SelectedIndex = Array.IndexOf(PreferencesWindow.Engines, RecognitionEngine.Ink2Latex);
+            Assert.Equal(RecognitionEngine.Ink2Latex, board.Window.Settings.Engine);
+
+            string path = Path.Combine(Path.GetTempPath(), $"mgr-prefs-{Guid.NewGuid():N}.json");
+            try
+            {
+                AppSettingsStore.Save(board.Window.Settings, path);
+                Assert.Equal(RecognitionEngine.Ink2Latex, AppSettingsStore.Load(path).Engine);
+
+                // Um valor desconhecido no arquivo volta para o motor do app.
+                Assert.Equal(RecognitionEngine.App, (board.Window.Settings with { Engine = (RecognitionEngine)99 }).Sanitized().Engine);
             }
             finally
             {

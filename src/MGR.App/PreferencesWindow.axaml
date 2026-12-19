@@ -225,6 +225,21 @@
           </StackPanel>
 
           <StackPanel>
+            <TextBlock Text="{DynamicResource Prefs.Engine.Group}" Classes="groupLabel" />
+            <Border Classes="settingsGroup">
+              <Border Classes="settingRow last">
+                <StackPanel Spacing="10">
+                  <StackPanel>
+                    <TextBlock Text="{DynamicResource Prefs.Engine}" Classes="rowTitle" />
+                    <TextBlock x:Name="EngineDescription" Classes="rowHint" />
+                  </StackPanel>
+                  <ListBox x:Name="EngineBox" Classes="segmented" />
+                </StackPanel>
+              </Border>
+            </Border>
+          </StackPanel>
+
+          <StackPanel>
             <TextBlock Text="{DynamicResource Prefs.Conversion.Group}" Classes="groupLabel" />
             <Border Classes="settingsGroup">
               <StackPanel>

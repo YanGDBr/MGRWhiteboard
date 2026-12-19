@@ -6,4 +6,14 @@ namespace MGR.Recognition.SecondOpinion;
 public interface IFormulaReader
 {
     string? ReadLatex(IReadOnlyList<IReadOnlyList<InkPoint>> strokes);
+
+    /// <summary>
+    /// A leitura com a certeza do leitor, entre 0 e 1 (a média geométrica da probabilidade de cada parte que ele
+    /// escreveu). Quem não sabe a própria certeza responde 1.
+    /// </summary>
+    FormulaReading? ReadFormula(IReadOnlyList<IReadOnlyList<InkPoint>> strokes) =>
+        ReadLatex(strokes) is { } latex ? new FormulaReading(latex, 1) : null;
 }
+
+/// <summary>LaTeX lido por um leitor externo e a certeza dele.</summary>
+public sealed record FormulaReading(string Latex, double Confidence);

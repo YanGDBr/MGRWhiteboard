@@ -52,6 +52,7 @@ public partial class PreferencesWindow : Window
     private static readonly MGR.Rendering.Ink.InkLook[] InkLooks = Enum.GetValues<MGR.Rendering.Ink.InkLook>();
     internal static readonly MGR.Rendering.Ink.InkCurve[] Curves = Enum.GetValues<MGR.Rendering.Ink.InkCurve>();
     private static readonly PaperColor[] Papers = Enum.GetValues<PaperColor>();
+    internal static readonly MGR.Recognition.SecondOpinion.RecognitionEngine[] Engines = Enum.GetValues<MGR.Recognition.SecondOpinion.RecognitionEngine>();
     private static readonly PatternSize[] PatternSizes = Enum.GetValues<PatternSize>();
     private static readonly WheelSpeed[] WheelSpeeds = Enum.GetValues<WheelSpeed>();
     private static readonly HudSize[] HudSizes = Enum.GetValues<HudSize>();
@@ -94,6 +95,12 @@ public partial class PreferencesWindow : Window
         HudBox.ItemsSource = HudSizes.Select(h => Text($"Prefs.HudSize.{h}.Short")).ToList();
         LetterStyleBox.ItemsSource = LetterStyles.Select(s => Text($"Prefs.LetterStyle.{s}")).ToList();
         ConversionBox.ItemsSource = Conversions.Select(c => Text($"Prefs.Conversion.{c}")).ToList();
+        // Um motor sem o modelo na pasta do app aparece, mas não pode ser escolhido.
+        EngineBox.ItemsSource = Engines.Select(e => new ListBoxItem
+        {
+            Content = Text($"Prefs.Engine.{e}"),
+            IsEnabled = MGR.Recognition.SecondOpinion.SecondOpinionReaders.IsAvailable(e),
+        }).ToList();
         CurveBox.ItemsSource = Curves.Select(c => Text($"Prefs.Curve.{c}")).ToList();
         ShowSettings(settings);
 
@@ -121,6 +128,7 @@ public partial class PreferencesWindow : Window
         SecondOpinionCheck.IsCheckedChanged += (_, _) => Change(s => s with { UseSecondOpinion = SecondOpinionCheck.IsChecked == true });
         ReopenCheck.IsCheckedChanged += (_, _) => Change(s => s with { ReopenLastBoard = ReopenCheck.IsChecked == true });
         LetterStyleBox.SelectionChanged += (_, _) => Change(s => s with { LetterStyle = LetterStyles[Math.Max(0, LetterStyleBox.SelectedIndex)] });
+        EngineBox.SelectionChanged += (_, _) => Change(s => s with { Engine = Engines[Math.Max(0, EngineBox.SelectedIndex)] });
         ConversionBox.SelectionChanged += (_, _) => Change(s => s with { Conversion = Conversions[Math.Max(0, ConversionBox.SelectedIndex)] });
         DelaySlider.ValueChanged += (_, _) => Change(s => s with { ConvertAfterSeconds = DelaySlider.Value });
         ProfileCheck.IsCheckedChanged += (_, _) => Change(s => s with { UsePersonalProfile = ProfileCheck.IsChecked == true });
@@ -153,6 +161,7 @@ public partial class PreferencesWindow : Window
         ReopenCheck.IsChecked = settings.ReopenLastBoard;
         LetterStyleBox.SelectedIndex = Array.IndexOf(LetterStyles, settings.LetterStyle);
         ConversionBox.SelectedIndex = Array.IndexOf(Conversions, settings.Conversion);
+        EngineBox.SelectedIndex = Array.IndexOf(Engines, settings.Engine);
         DelaySlider.Value = settings.ConvertAfterSeconds;
         ProfileCheck.IsChecked = settings.UsePersonalProfile;
         LearnCheck.IsChecked = settings.LearnFromCorrections;
@@ -187,6 +196,7 @@ public partial class PreferencesWindow : Window
         InkLookName.Text = Text($"Prefs.Ink.{_settings.InkLook}");
         InkLookDescription.Text = Text($"Prefs.Ink.{_settings.InkLook}.Description");
         ConversionDescription.Text = Text($"Prefs.Conversion.{_settings.Conversion}.Hint");
+        EngineDescription.Text = Text($"Prefs.Engine.{_settings.Engine}.Hint");
         foreach (InkPreview tile in _inkTilePreviews)
         {
             tile.Stabilizer = _settings.Stabilizer;

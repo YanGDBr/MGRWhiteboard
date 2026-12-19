@@ -54,14 +54,21 @@ public sealed class ExpressionRecognizer
     private readonly StrokeGrouper _grouper;
     private readonly ISymbolClassifier _shapes;
     private readonly IReadOnlyList<IFormulaReader> _secondOpinions;
+    private readonly IFormulaReader? _primary;
 
     /// <param name="secondOpinions">Leitores externos da fórmula inteira (segunda opinião); vazio desliga.</param>
-    public ExpressionRecognizer(ISymbolClassifier shapes, RecognitionOptions? options = null, IReadOnlyList<IFormulaReader>? secondOpinions = null)
+    /// <param name="primary">
+    /// Motor principal externo: a leitura dele vale quando o app consegue alinhá-la aos traços; senão fica a do app.
+    /// Nulo usa só o app.
+    /// </param>
+    public ExpressionRecognizer(ISymbolClassifier shapes, RecognitionOptions? options = null, IReadOnlyList<IFormulaReader>? secondOpinions = null,
+        IFormulaReader? primary = null)
     {
         ArgumentNullException.ThrowIfNull(shapes);
         Options = options ?? RecognitionOptions.Default;
         _shapes = shapes;
         _secondOpinions = secondOpinions ?? [];
+        _primary = primary;
         _grouper = new StrokeGrouper(shapes, Options);
     }
 
@@ -83,11 +90,44 @@ public sealed class ExpressionRecognizer
             }
         }
 
-        ImmutableArray<RecognizedExpression> expressions = _secondOpinions.Count < 2 || !snapshot.Decisions.IsEmpty
-            ? best.Expressions
-            : [.. best.Expressions.Select(WithSecondOpinion)];
+        // O que a pessoa juntou ou separou à mão não passa pelos leitores externos.
+        ImmutableArray<RecognizedExpression> expressions = best.Expressions;
+        if (snapshot.Decisions.IsEmpty && _primary is not null)
+        {
+            expressions = [.. expressions.Select(WithPrimary)];
+        }
+        else if (snapshot.Decisions.IsEmpty && _secondOpinions.Count >= 2)
+        {
+            expressions = [.. expressions.Select(WithSecondOpinion)];
+        }
+
         return new RegionRecognition(snapshot, expressions);
     }
+
+    /// <summary>Com um motor principal externo, cada fórmula de até 40 traços é lida por ele.</summary>
+    private RecognizedExpression WithPrimary(RecognizedExpression expression)
+    {
+        if (expression.Symbols.IsEmpty || expression.Symbols.Sum(s => s.Strokes.Length) > 40 || expression.Root is SystemNode)
+        {
+            return expression;
+        }
+
+        FormulaReading? reading;
+        try
+        {
+            reading = _primary!.ReadFormula(Ink(expression));
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            // Leitor externo com problema: fica a leitura do app.
+            return expression;
+        }
+
+        return SecondOpinionJudge.Adopt(expression, reading, _shapes, Options) ?? expression;
+    }
+
+    private static IReadOnlyList<InkPoint>[] Ink(RecognizedExpression expression) =>
+        [.. expression.Symbols.SelectMany(s => s.Strokes).OrderBy(s => s.StartTimeMs).Select(s => (IReadOnlyList<InkPoint>)s.Points)];
 
     /// <summary>Fórmulas com pelo menos dois símbolos e até 40 traços são lidas também pelos leitores externos.</summary>
     private RecognizedExpression WithSecondOpinion(RecognizedExpression expression)
@@ -98,7 +138,7 @@ public sealed class ExpressionRecognizer
             return expression;
         }
 
-        IReadOnlyList<InkPoint>[] ink = [.. expression.Symbols.SelectMany(s => s.Strokes).OrderBy(s => s.StartTimeMs).Select(s => (IReadOnlyList<InkPoint>)s.Points)];
+        IReadOnlyList<InkPoint>[] ink = Ink(expression);
         string?[] readings = [.. _secondOpinions.Select(reader =>
         {
             try
