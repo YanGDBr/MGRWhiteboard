@@ -86,9 +86,12 @@ public partial class MainWindow
         return true;
     }
 
+    /// <summary>A ferramenta de seleção a usar: a que já está ativa, ou Selecionar.</summary>
+    private BoardTool SelectionTool => Board.Tool.IsSelecting() ? Board.Tool : BoardTool.Select;
+
     internal void SelectAllOnBoard()
     {
-        SelectTool(BoardTool.Lasso);
+        SelectTool(SelectionTool);
         Board.SelectAll();
     }
 
@@ -106,7 +109,7 @@ public partial class MainWindow
             _recognition.MarkPending(loose);
         }
 
-        SelectTool(BoardTool.Lasso);
+        SelectTool(SelectionTool);
         Board.Select(pasted.Strokes, pasted.Items);
     }
 

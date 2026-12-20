@@ -56,10 +56,10 @@ public sealed partial class BoardCanvas
         return null;
     }
 
-    /// <summary>Cadeado pequeno no canto de cima à direita dos itens travados (só com o laço).</summary>
+    /// <summary>Cadeado pequeno no canto de cima à direita dos itens travados (só com o laço ou Selecionar).</summary>
     private void DrawLockBadges(DrawingContext context, BoardDocument document)
     {
-        if (Tool != BoardTool.Lasso || document.LockedItems.Count == 0)
+        if (!Tool.IsSelecting() || document.LockedItems.Count == 0)
         {
             return;
         }

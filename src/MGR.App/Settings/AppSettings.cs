@@ -77,8 +77,8 @@ public sealed record AppSettings
     /// </summary>
     public int DefaultsVersion { get; init; } = CurrentDefaults;
 
-    /// <summary>Versão atual dos padrões (1: motor combinado e reconhecimento experimental).</summary>
-    public const int CurrentDefaults = 1;
+    /// <summary>Versão atual dos padrões (1: motor combinado e experimental; 2: V para Selecionar, Y para Física).</summary>
+    public const int CurrentDefaults = 2;
 
     /// <summary>Tempo parado até converter a escrita, em segundos.</summary>
     public double ConvertAfterSeconds { get; init; } = 1.5;
@@ -276,6 +276,17 @@ public static class AppSettingsStore
         if (stored < 1)
         {
             settings = settings with { Engine = RecognitionEngine.Combined, ExperimentalRecognition = true };
+        }
+
+        // A tecla V passou da Física para a ferramenta Selecionar, que é nova.
+        if (stored < 2 && settings.ToolKeys.GetValueOrDefault(BoardTool.Physics) == Key.V
+            && settings.ToolKeys.GetValueOrDefault(BoardTool.Select) == Key.None)
+        {
+            bool yFree = !settings.ToolKeys.ContainsValue(Key.Y);
+            settings = settings with
+            {
+                ToolKeys = settings.ToolKeys.SetItem(BoardTool.Physics, yFree ? Key.Y : Key.None).SetItem(BoardTool.Select, Key.V),
+            };
         }
 
         return settings with { DefaultsVersion = AppSettings.CurrentDefaults };

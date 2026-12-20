@@ -12,7 +12,7 @@ public sealed class PhysicsUiTests(ITestOutputHelper output)
     public Task VectorsAnglesAndTheInclinedPlaneAreDrawnFromTheShapesPanel() =>
         BoardDriver.RunAsync(board =>
         {
-            board.Key(Key.V);
+            board.Key(Key.Y);
             Assert.Equal(MGR.App.Board.BoardTool.Physics, board.Window.Board.Tool);
             board.Window.SetPhysicsChoice(MGR.App.Board.PhysicsChoice.InclinedPlane);
             board.DragOnBoard(new Point(80, 340), new Point(360, 180));

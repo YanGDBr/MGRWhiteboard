@@ -26,6 +26,7 @@ public partial class MainWindow
     {
         var commands = new List<AppCommand>
         {
+            new(Text("Command.Select"), KeyLabel(BoardTool.Select), () => SelectTool(BoardTool.Select)),
             new(Text("Command.Hand"), string.Join(" · ", new[] { KeyLabel(BoardTool.Hand), Text("Command.Hand.Keys") }.Where(k => k.Length > 0)), () => SelectTool(BoardTool.Hand)),
             new(Text("Command.Laser"), KeyLabel(BoardTool.Laser), () => SelectTool(BoardTool.Laser)),
             new(Text("Command.Circuit"), KeyLabel(BoardTool.Circuit), () => SelectTool(BoardTool.Circuit)),

@@ -97,6 +97,12 @@ public sealed class MorePreferencesTests(ITestOutputHelper output)
             Assert.True(migrated.ExperimentalRecognition);
             Assert.Equal(3, migrated.PenWidth);
 
+            // A tecla V da Física vai para Selecionar; a Física fica com o Y.
+            File.WriteAllText(path, """{ "toolKeys": { "physics": "V", "eraser": "E" } }""");
+            AppSettings keys = AppSettingsStore.Load(path);
+            Assert.Equal(Avalonia.Input.Key.V, keys.ToolKeys[BoardTool.Select]);
+            Assert.Equal(Avalonia.Input.Key.Y, keys.ToolKeys[BoardTool.Physics]);
+
             // Depois de gravado com a versão nova, a escolha da pessoa vale.
             AppSettingsStore.Save(migrated with { Engine = RecognitionEngine.App, ExperimentalRecognition = false }, path);
             AppSettings chosen = AppSettingsStore.Load(path);

@@ -28,7 +28,7 @@ public sealed class QuickFeatureTests
             Assert.Single(board.Window.History.Document.Expressions);
 
             board.Key(Key.A, RawInputModifiers.Control);
-            Assert.Equal(BoardTool.Lasso, board.Window.Board.Tool);
+            Assert.Equal(BoardTool.Select, board.Window.Board.Tool);
             Assert.True(await board.Window.CopyAsync());
             Assert.True(await board.Window.PasteAnythingAsync());
 

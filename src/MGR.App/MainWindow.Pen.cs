@@ -184,7 +184,7 @@ public partial class MainWindow
     }
 
     /// <summary>Com o laço e algo selecionado, o painel muda a seleção em vez da caneta.</summary>
-    private bool RestylingSelection => Board.Tool == BoardTool.Lasso && Board.HasAnySelection;
+    private bool RestylingSelection => Board.Tool.IsSelecting() && Board.HasAnySelection;
 
     private void ChoosePenColor(uint argb)
     {
@@ -276,7 +276,7 @@ public partial class MainWindow
     /// </summary>
     private void UpdatePenPanel(BoardTool tool)
     {
-        bool selection = tool == BoardTool.Lasso && Board.HasAnySelection;
+        bool selection = tool.IsSelecting() && Board.HasAnySelection;
         // Linha de estilo (cor, espessura, preenchimento) só com o que desenha; as variantes do grupo, sempre.
         bool styles = selection || tool is BoardTool.FreePen or BoardTool.FormulaPen or BoardTool.Shapes or BoardTool.Highlighter or BoardTool.Eraser or BoardTool.Solids or BoardTool.Circuit or BoardTool.Chemistry or BoardTool.Physics;
         PhysicsOptions.IsVisible = tool == BoardTool.Physics;

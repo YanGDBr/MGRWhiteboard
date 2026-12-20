@@ -73,6 +73,9 @@
   <sys:String x:Key="Paste.Invalid">A imagem copiada não pôde ser lida.</sys:String>
   <sys:String x:Key="Tool.Shapes">Formas: escolha a forma no painel e arraste na lousa, ou use o desenho livre e o app reconhece a forma</sys:String>
   <sys:String x:Key="Tool.Hand">Mão: arraste para mover a lousa em qualquer direção (com qualquer ferramenta, segure Espaço)</sys:String>
+  <sys:String x:Key="Command.Select">Selecionar</sys:String>
+  <sys:String x:Key="Tool.Select">Selecionar: clique num objeto, Shift + clique soma, arrastar no vazio seleciona uma área</sys:String>
+  <sys:String x:Key="Variant.Select">Selecionar</sys:String>
   <sys:String x:Key="Command.Hand">Mão (mover a lousa)</sys:String>
   <sys:String x:Key="Command.Hand.Keys">Espaço (segurar)</sys:String>
   <sys:String x:Key="Prefs.Wheel">Roda do mouse</sys:String>
@@ -611,7 +614,7 @@
   <sys:String x:Key="Gesture.Straight">Reta perfeita (presa a 15°)</sys:String>
   <sys:String x:Key="Gesture.Straight.Keys">Shift enquanto desenha</sys:String>
   <sys:String x:Key="Gesture.ClickSelect">Selecionar um objeto (Shift: somar)</sys:String>
-  <sys:String x:Key="Gesture.ClickSelect.Keys">Clique com o laço</sys:String>
+  <sys:String x:Key="Gesture.ClickSelect.Keys">Clique com Selecionar ou o laço</sys:String>
   <sys:String x:Key="Gesture.Correct">Corrigir um símbolo convertido</sys:String>
   <sys:String x:Key="Gesture.Correct.Keys">Clique direito</sys:String>
   <sys:String x:Key="Action.Menu">Arquivo</sys:String>

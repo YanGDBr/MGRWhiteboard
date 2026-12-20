@@ -60,7 +60,7 @@ public sealed partial class BoardCanvas
         var click = _doubtClick;
         _doubtClick = null;
         return click is { } pending && pending.Pointer == e.Pointer
-            && e.InitialPressMouseButton == MouseButton.Left && Tool is BoardTool.Lasso or BoardTool.Hand
+            && e.InitialPressMouseButton == MouseButton.Left && Tool is BoardTool.Lasso or BoardTool.Select or BoardTool.Hand
             ? pending.Target
             : null;
     }

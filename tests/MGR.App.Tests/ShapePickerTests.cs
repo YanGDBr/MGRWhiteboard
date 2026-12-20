@@ -72,9 +72,9 @@ public sealed class ShapePickerTests
             Assert.Equal(penColor, board.Window.Settings.PenColor);
             Assert.Equal(FillStyle.None, board.Window.Settings.ShapeFill);
 
-            // Sem seleção, o painel do laço some.
+            // Sem seleção, somem a cor e a espessura (ficam só as variantes de Selecionar, Mão e laser).
             board.Window.Board.ClearSelection();
-            Assert.False(board.Window.PenPanel.IsVisible);
+            Assert.False(board.Window.StyleRow.IsVisible);
             return Task.CompletedTask;
         });
 

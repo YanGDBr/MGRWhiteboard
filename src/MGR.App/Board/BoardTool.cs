@@ -33,6 +33,12 @@ public enum BoardTool
     /// <summary>Laço: seleciona traços e expressões para mover ou apagar.</summary>
     Lasso,
 
+    /// <summary>
+    /// Selecionar: um clique seleciona o objeto embaixo (Shift soma), arrastar no vazio seleciona num retângulo e
+    /// arrastar a seleção a move. É o laço com retângulo no lugar do contorno livre.
+    /// </summary>
+    Select,
+
     /// <summary>Formas: o esboço vira reta, seta, elipse, retângulo ou triângulo regular (na dúvida, fica livre).</summary>
     Shapes,
 
@@ -44,4 +50,11 @@ public enum BoardTool
 
     /// <summary>Fórmula digitada: como o texto, mas o que se digita ("x^2 + 1") vira notação matemática.</summary>
     TypedFormula,
+}
+
+/// <summary>Perguntas comuns sobre as ferramentas.</summary>
+public static class BoardTools
+{
+    /// <summary>Ferramenta que seleciona (laço ou Selecionar): clique, Shift + clique, mover e redimensionar.</summary>
+    public static bool IsSelecting(this BoardTool tool) => tool is BoardTool.Lasso or BoardTool.Select;
 }

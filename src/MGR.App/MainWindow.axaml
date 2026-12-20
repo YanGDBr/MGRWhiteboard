@@ -95,6 +95,12 @@
         <StackPanel Spacing="4">
           <!-- Variantes do grupo da ferramenta ativa (Mão, Canetas, Desenhar, Inserir), com nome. -->
           <StackPanel x:Name="NavVariants" Orientation="Horizontal" Spacing="2" IsVisible="False" HorizontalAlignment="Center">
+            <ToggleButton x:Name="SelectButton" Classes="tool variant">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Path Classes="icon" Data="{StaticResource Icon.Select}" />
+                <TextBlock Classes="toolText" Text="{DynamicResource Variant.Select}" />
+              </StackPanel>
+            </ToggleButton>
             <ToggleButton x:Name="HandButton" Classes="tool variant">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <Path Classes="icon" Data="{StaticResource Icon.Hand}" />

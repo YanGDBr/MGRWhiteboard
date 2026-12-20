@@ -46,6 +46,39 @@ public sealed class ClickSelectionTests
         });
 
     [Fact]
+    public Task TheSelectToolClicksAndSelectsAnAreaWithARectangle() =>
+        BoardDriver.RunAsync(board =>
+        {
+            board.Key(Key.P);
+            board.DragOnBoard(new Point(100, 100), new Point(220, 100));
+            board.DragOnBoard(new Point(100, 300), new Point(220, 300));
+            var shape = new ShapeItem(ItemId.New(), ShapeKind.Rectangle, [(400, 80), (520, 80), (520, 180), (400, 180)], StrokeStyle.Default);
+            board.Window.History.Execute(DocumentCommands.AddItem(shape));
+            Stroke top = board.Window.History.Document.Strokes.OrderBy(s => s.Bounds.Top).First();
+
+            // V escolhe Selecionar, que fica no grupo da Mão.
+            board.Key(Key.V);
+            Assert.Equal(BoardTool.Select, board.Window.Board.Tool);
+            Assert.True(board.Window.NavGroupButton.IsChecked);
+            Assert.True(board.Window.SelectButton.IsChecked);
+
+            // Clique seleciona o que está embaixo, como no laço.
+            board.ClickOnBoard(ToScreen(board, 160, 101));
+            Assert.Equal([top.Id], board.Window.Board.Selection);
+
+            // Arrastar no vazio seleciona o que fica dentro do retângulo (o traço de cima e a forma, não o de baixo).
+            board.DragOnBoard(ToScreen(board, 80, 60), ToScreen(board, 300, 120), ToScreen(board, 560, 200));
+            Assert.Equal([top.Id], board.Window.Board.Selection);
+            Assert.Equal([shape.Id], board.Window.Board.SelectedItems);
+
+            // Trocar para uma caneta limpa a seleção; a Física ficou com o Y.
+            board.Key(Key.Y);
+            Assert.Equal(BoardTool.Physics, board.Window.Board.Tool);
+            Assert.False(board.Window.Board.HasAnySelection);
+            return Task.CompletedTask;
+        });
+
+    [Fact]
     public Task PressingOnAnObjectAndDraggingMovesIt() =>
         BoardDriver.RunAsync(board =>
         {

@@ -76,6 +76,7 @@ public partial class MainWindow : Window
         FormulaPenButton.Click += (_, _) => SelectTool(BoardTool.FormulaPen);
         EraserButton.Click += (_, _) => SelectTool(BoardTool.Eraser);
         LassoButton.Click += (_, _) => SelectTool(BoardTool.Lasso);
+        SelectButton.Click += (_, _) => SelectTool(BoardTool.Select);
         HandButton.Click += (_, _) => SelectTool(BoardTool.Hand);
         LaserButton.Click += (_, _) => SelectTool(BoardTool.Laser);
         ShapesButton.Click += (_, _) => SelectTool(BoardTool.Shapes);
@@ -281,6 +282,7 @@ public partial class MainWindow : Window
         FormulaPenButton.IsChecked = tool == BoardTool.FormulaPen;
         EraserButton.IsChecked = tool == BoardTool.Eraser;
         LassoButton.IsChecked = tool == BoardTool.Lasso;
+        SelectButton.IsChecked = tool == BoardTool.Select;
         HandButton.IsChecked = tool == BoardTool.Hand;
         LaserButton.IsChecked = tool == BoardTool.Laser;
         ShapesButton.IsChecked = tool == BoardTool.Shapes;
@@ -297,7 +299,7 @@ public partial class MainWindow : Window
         {
             CancelTextEditing();
         }
-        if (tool != BoardTool.Lasso)
+        if (!tool.IsSelecting())
         {
             Board.ClearSelection();
         }
@@ -605,7 +607,7 @@ public partial class MainWindow : Window
     {
         (Control Button, BoardTool Tool, string Resource)[] buttons =
         [
-            (HandButton, BoardTool.Hand, "Tool.Hand"), (LaserButton, BoardTool.Laser, "Tool.Laser"), (LassoButton, BoardTool.Lasso, "Tool.Lasso"),
+            (SelectButton, BoardTool.Select, "Tool.Select"), (HandButton, BoardTool.Hand, "Tool.Hand"), (LaserButton, BoardTool.Laser, "Tool.Laser"), (LassoButton, BoardTool.Lasso, "Tool.Lasso"),
             (FormulaPenButton, BoardTool.FormulaPen, "Tool.FormulaPen"), (FreePenButton, BoardTool.FreePen, "Tool.FreePen"),
             (HighlighterButton, BoardTool.Highlighter, "Tool.Highlighter"), (ShapesButton, BoardTool.Shapes, "Tool.Shapes"),
             (SolidsButton, BoardTool.Solids, "Tool.Solids"), (CircuitButton, BoardTool.Circuit, "Tool.Circuit"), (ChemistryButton, BoardTool.Chemistry, "Tool.Chemistry"), (PhysicsButton, BoardTool.Physics, "Tool.Physics"), (EraserButton, BoardTool.Eraser, "Tool.Eraser"),

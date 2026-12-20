@@ -17,7 +17,7 @@ public partial class MainWindow
     /// <summary>Grupos da barra, na ordem, com a ferramenta que cada um mostra no começo.</summary>
     internal static readonly (string Key, BoardTool[] Tools)[] ToolGroups =
     [
-        ("Nav", [BoardTool.Hand, BoardTool.Laser]),
+        ("Nav", [BoardTool.Select, BoardTool.Hand, BoardTool.Laser]),
         ("Pens", [BoardTool.FormulaPen, BoardTool.FreePen, BoardTool.Highlighter]),
         ("Draw", [BoardTool.Shapes, BoardTool.Solids, BoardTool.Physics, BoardTool.Chemistry, BoardTool.Circuit]),
         ("Insert", [BoardTool.TypedFormula, BoardTool.Text]),
@@ -64,6 +64,7 @@ public partial class MainWindow
 
     private static string IconOf(BoardTool tool) => tool switch
     {
+        BoardTool.Select => "Icon.Select",
         BoardTool.Hand => "Icon.Hand",
         BoardTool.Laser => "Icon.Laser",
         BoardTool.FormulaPen => "Icon.PenFormula",

@@ -23,7 +23,7 @@ public sealed class DiagramAndPeriodicTests(ITestOutputHelper output)
             // As formas de física saíram do painel de Formas.
             Assert.Equal(Enum.GetValues<ShapePreset>().Length - 3, board.Window.ShapeOptions.Children.Count);
 
-            board.Key(Key.V);
+            board.Key(Key.Y);
             board.Window.ChooseDiagramSize(DiagramSize.Large);
             Assert.Equal(DiagramSize.Large, board.Window.Settings.DiagramSize);
             board.Window.SetPhysicsChoice(PhysicsChoice.Vector);

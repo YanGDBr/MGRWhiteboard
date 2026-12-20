@@ -443,7 +443,7 @@ public sealed partial class BoardCanvas : Control
             return;
         }
 
-        if (Tool == BoardTool.Lasso)
+        if (Tool.IsSelecting())
         {
             Bounds selected = SelectionBounds();
             bool additive = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
@@ -593,7 +593,18 @@ public sealed partial class BoardCanvas : Control
         Point board = _viewport.ToBoard(screen);
         if (_lassoing)
         {
-            _lasso.Add(board);
+            if (Tool == BoardTool.Select)
+            {
+                // Selecionar: o contorno é o retângulo entre o ponto inicial e o atual.
+                Point start = _lasso[0];
+                _lasso.Clear();
+                _lasso.AddRange([start, new Point(board.X, start.Y), board, new Point(start.X, board.Y)]);
+            }
+            else
+            {
+                _lasso.Add(board);
+            }
+
             InvalidateVisual();
             return;
         }

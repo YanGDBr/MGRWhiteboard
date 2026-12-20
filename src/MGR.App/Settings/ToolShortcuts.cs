@@ -17,13 +17,14 @@ public static class ToolShortcuts
     /// <summary>Ferramentas que podem ter tecla, na ordem em que aparecem nas Preferências.</summary>
     public static ImmutableArray<BoardTool> Tools { get; } =
     [
-        BoardTool.Hand, BoardTool.Laser, BoardTool.Lasso, BoardTool.FormulaPen, BoardTool.FreePen, BoardTool.Highlighter,
+        BoardTool.Select, BoardTool.Hand, BoardTool.Laser, BoardTool.Lasso, BoardTool.FormulaPen, BoardTool.FreePen, BoardTool.Highlighter,
         BoardTool.Shapes, BoardTool.Solids, BoardTool.Physics, BoardTool.Chemistry, BoardTool.Circuit, BoardTool.Eraser, BoardTool.TypedFormula, BoardTool.Text,
     ];
 
     /// <summary>Teclas de fábrica. A Mão começa sem tecla: Espaço segurado já faz o papel dela.</summary>
     public static ImmutableDictionary<BoardTool, Key> Default { get; } = new Dictionary<BoardTool, Key>
     {
+        [BoardTool.Select] = Key.V,
         [BoardTool.Hand] = Key.None,
         [BoardTool.Laser] = Key.K,
         [BoardTool.Lasso] = Key.L,
@@ -34,7 +35,7 @@ public static class ToolShortcuts
         [BoardTool.Solids] = Key.S,
         [BoardTool.Circuit] = Key.C,
         [BoardTool.Chemistry] = Key.Q,
-        [BoardTool.Physics] = Key.V,
+        [BoardTool.Physics] = Key.Y,
         [BoardTool.Eraser] = Key.E,
         [BoardTool.TypedFormula] = Key.M,
         [BoardTool.Text] = Key.T,

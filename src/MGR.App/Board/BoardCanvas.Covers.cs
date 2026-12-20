@@ -62,7 +62,7 @@ public sealed partial class BoardCanvas
                 return true;
             }
 
-            bool drawingTool = Tool is not (BoardTool.Lasso or BoardTool.Eraser or BoardTool.Hand);
+            bool drawingTool = Tool is not (BoardTool.Lasso or BoardTool.Select or BoardTool.Eraser or BoardTool.Hand);
             if (drawingTool && !IsRevealed(cover.Id) && cover.Placement.Contains(board.X, board.Y))
             {
                 ToggleCover(cover.Id);
