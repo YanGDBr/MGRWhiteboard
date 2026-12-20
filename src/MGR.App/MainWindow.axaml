@@ -65,13 +65,6 @@
 
     <Border x:Name="TopRightPanel" Classes="floating" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12">
       <StackPanel Orientation="Horizontal" Spacing="2">
-        <Button x:Name="ContextButton" Classes="tool" Padding="10,0" ToolTip.Tip="{DynamicResource ContextMode.Tip}">
-          <TextBlock x:Name="ContextText" Classes="toolText" VerticalAlignment="Center" />
-          <Button.Flyout>
-            <MenuFlyout Placement="BottomEdgeAlignedRight" />
-          </Button.Flyout>
-        </Button>
-        <Border Classes="separator" />
         <Button x:Name="CommandsButton" Classes="tool" ToolTip.Tip="{DynamicResource Action.Commands}">
           <Path Classes="icon" Data="{StaticResource Icon.Commands}" />
         </Button>
@@ -205,6 +198,18 @@
 
       <Border Classes="floating" HorizontalAlignment="Center">
         <StackPanel Orientation="Horizontal" Spacing="2">
+          <!-- Modo de contexto: a matéria ativa, sempre à vista no começo da barra. -->
+          <Button x:Name="ContextButton" Classes="tool" Padding="8,0" ToolTip.Tip="{DynamicResource ContextMode.Tip}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Path Classes="icon" Data="{StaticResource Icon.Diagrams}" />
+              <TextBlock x:Name="ContextText" Classes="toolText" VerticalAlignment="Center" />
+              <Path Classes="groupMark" Data="M 0 0 L 6 0 L 3 4 Z" VerticalAlignment="Center" />
+            </StackPanel>
+            <Button.Flyout>
+              <MenuFlyout Placement="TopEdgeAlignedLeft" />
+            </Button.Flyout>
+          </Button>
+          <Border Classes="separator" />
           <ToggleButton x:Name="LassoButton" Classes="tool">
             <Path Classes="icon" Data="{StaticResource Icon.Lasso}" />
           </ToggleButton>

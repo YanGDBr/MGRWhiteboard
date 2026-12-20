@@ -5,7 +5,7 @@ using MGR.Core.Expressions;
 namespace MGR.App;
 
 /// <summary>
-/// Modo de contexto: o botão no alto mostra a matéria ativa e troca entre Geral, Matemática, Física e Química. A escolha
+/// Modo de contexto: o botão no começo da barra de baixo mostra a matéria ativa e troca entre Geral, Matemática, Física e Química. A escolha
 /// fica nas preferências e vale para tudo o que for escrito, em qualquer lousa.
 /// </summary>
 public partial class MainWindow
