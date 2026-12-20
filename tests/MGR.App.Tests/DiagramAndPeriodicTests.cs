@@ -72,7 +72,13 @@ public sealed class DiagramAndPeriodicTests(ITestOutputHelper output)
     public Task ToolbarButtonOffersTheDrawingsAndTheSubjects() =>
         BoardDriver.RunAsync(board =>
         {
-            // O botão da barra de baixo abre as matérias, a consulta e "Marcar assunto".
+            // Desligados na interface (o código fica): nem o botão, nem o menu, nem a paleta os mostram.
+            Assert.False(board.Window.DiagramsButton.IsVisible);
+            Assert.False(board.Window.DiagramMenuItem.IsVisible);
+            Assert.False(board.Window.TemplateMenuItem.IsVisible);
+            Assert.DoesNotContain(board.Window.BuildCommands(), c => c.Title.StartsWith("Desenho:", StringComparison.Ordinal) || c.Title.StartsWith("Modelo", StringComparison.Ordinal));
+
+            // O botão continua montado por baixo: as matérias, a consulta e "Marcar assunto".
             var flyout = Assert.IsType<MenuFlyout>(board.Window.DiagramsButton.Flyout);
             var menus = Assert.IsAssignableFrom<IEnumerable<Control>>(flyout.ItemsSource).OfType<MenuItem>().ToList();
             Assert.Equal(["Matemática", "Física", "Química", "Consulta (formulários e tabelas)", "Marcar assunto"], menus.Select(m => m.Header));

@@ -89,8 +89,7 @@ public partial class MainWindow
         int gestures = commands.FindIndex(c => c.Run is null);
         commands.InsertRange(gestures < 0 ? commands.Count : gestures, PlaceCommands());
         gestures = commands.FindIndex(c => c.Run is null);
-        commands.InsertRange(gestures < 0 ? commands.Count : gestures, Enum.GetValues<PageTemplate>()
-            .Select(t => new AppCommand(Format("Command.Template", Text($"Template.{t}")), string.Empty, () => InsertTemplate(t))));
+        commands.InsertRange(gestures < 0 ? commands.Count : gestures, TemplateCommands());
         gestures = commands.FindIndex(c => c.Run is null);
         commands.InsertRange(gestures < 0 ? commands.Count : gestures, DiagramCommands());
         gestures = commands.FindIndex(c => c.Run is null);

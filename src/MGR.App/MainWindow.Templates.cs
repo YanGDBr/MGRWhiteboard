@@ -10,10 +10,18 @@ namespace MGR.App;
 /// <summary>Inserir um modelo de página (menu e paleta): no meio da área visível, agrupado e selecionado.</summary>
 public partial class MainWindow
 {
-    private void SetUpTemplates() =>
+    private void SetUpTemplates()
+    {
         TemplateMenuItem.ItemsSource = Enum.GetValues<PageTemplate>()
             .Select(t => Item(Text($"Template.{t}"), () => InsertTemplate(t)))
             .ToList();
+        TemplateMenuItem.IsVisible = FeatureFlags.PageTemplates;
+    }
+
+    /// <summary>Comandos da paleta para os modelos de página (nenhum enquanto estiverem desligados).</summary>
+    private IEnumerable<AppCommand> TemplateCommands() => !FeatureFlags.PageTemplates ? [] :
+        Enum.GetValues<PageTemplate>()
+            .Select(t => new AppCommand(Format("Command.Template", Text($"Template.{t}")), string.Empty, () => InsertTemplate(t)));
 
     /// <summary>Insere o modelo num passo só de desfazer e seleciona o grupo, para poder movê-lo.</summary>
     internal List<BoardItem> InsertTemplate(PageTemplate template)

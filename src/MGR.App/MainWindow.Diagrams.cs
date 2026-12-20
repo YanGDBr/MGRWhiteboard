@@ -24,6 +24,8 @@ public partial class MainWindow
             Placement = PlacementMode.TopEdgeAlignedLeft,
             ItemsSource = new List<Control>([.. DiagramSubjectMenus(), new Separator(), new MenuItem { Header = Text("Menu.Subject"), ItemsSource = SubjectMenus() }]),
         };
+        DiagramMenuItem.IsVisible = FeatureFlags.Diagrams;
+        DiagramsButton.IsVisible = FeatureFlags.Diagrams;
     }
 
     /// <summary>Um submenu por matéria (um controle só pode estar num menu, então cada menu ganha os seus).</summary>
@@ -39,7 +41,9 @@ public partial class MainWindow
             .ToList();
 
     /// <summary>Comandos da paleta para os desenhos prontos.</summary>
-    private IEnumerable<AppCommand> DiagramCommands() =>
+    private static IEnumerable<AppCommand> NoCommands => [];
+
+    private IEnumerable<AppCommand> DiagramCommands() => !FeatureFlags.Diagrams ? NoCommands :
         Enum.GetValues<Diagram>().Select(d => new AppCommand(Format("Command.Diagram", Text($"Diagram.{d}")), string.Empty, () => InsertDiagram(d)));
 
     private StrokeStyle DiagramStyle => StrokeStyle.Default with { ColorArgb = Board.PenStyle.ColorArgb };
