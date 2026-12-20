@@ -72,6 +72,7 @@
               </MenuItem>
               <MenuItem x:Name="SaveAsMenuItem" Header="{DynamicResource Menu.SaveAs}" InputGesture="Ctrl+Shift+S" />
               <MenuItem x:Name="RecentMenuItem" Header="{DynamicResource Menu.Recent}" />
+              <MenuItem x:Name="InsertDocumentMenuItem" Header="{DynamicResource Menu.InsertDocument}" />
               <Separator />
               <MenuItem x:Name="BackgroundMenuItem" Header="{DynamicResource Menu.Background}" />
               <MenuItem x:Name="TemplateMenuItem" Header="{DynamicResource Menu.Template}" />

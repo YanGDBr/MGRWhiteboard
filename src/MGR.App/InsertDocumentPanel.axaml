@@ -1,0 +1,31 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="MGR.App.InsertDocumentPanel"
+             Background="{DynamicResource Floating.Background}" Width="480">
+  <!-- Inserir PDF ou imagem: como fundo (travado, para escrever por cima) ou como item comum, e quais páginas. -->
+  <StackPanel Margin="24,20" Spacing="12">
+    <TextBlock Text="{DynamicResource Insert.Title}" Classes="cardTitle" FontSize="17" />
+    <TextBlock x:Name="FileText" Classes="hint" TextWrapping="Wrap" />
+    <RadioButton x:Name="BackgroundOption" GroupName="mode" IsChecked="True">
+      <StackPanel Spacing="2">
+        <TextBlock Text="{DynamicResource Insert.Background}" FontWeight="SemiBold" />
+        <TextBlock Text="{DynamicResource Insert.Background.Hint}" Classes="hint" TextWrapping="Wrap" />
+      </StackPanel>
+    </RadioButton>
+    <RadioButton x:Name="ItemOption" GroupName="mode">
+      <StackPanel Spacing="2">
+        <TextBlock Text="{DynamicResource Insert.Item}" FontWeight="SemiBold" />
+        <TextBlock Text="{DynamicResource Insert.Item.Hint}" Classes="hint" TextWrapping="Wrap" />
+      </StackPanel>
+    </RadioButton>
+    <StackPanel x:Name="PagesRow" Spacing="4">
+      <TextBlock Text="{DynamicResource Insert.Pages}" />
+      <TextBox x:Name="PagesBox" PlaceholderText="{DynamicResource Insert.Pages.Placeholder}" />
+      <TextBlock x:Name="PagesWarning" TextWrapping="Wrap" Foreground="#C77A12" />
+    </StackPanel>
+    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,8,0,0">
+      <Button x:Name="CancelButton" Content="{DynamicResource Insert.Cancel}" />
+      <Button x:Name="InsertButton" Classes="accent" Content="{DynamicResource Insert.Confirm}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

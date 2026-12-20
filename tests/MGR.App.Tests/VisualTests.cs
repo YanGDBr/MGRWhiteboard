@@ -235,6 +235,29 @@ public sealed class VisualTests
             _output.WriteLine(board.Snapshot("library.png"));
         });
 
+    [Fact]
+    public Task InsertPanelRenders() =>
+        BoardDriver.RunAsync(board =>
+        {
+            string png = Path.Combine(Path.GetTempPath(), $"mgr-visual-{Guid.NewGuid():N}.png");
+            try
+            {
+                using (var bitmap = new RenderTargetBitmap(new PixelSize(20, 20)))
+                {
+                    bitmap.Save(png, PngBitmapEncoderOptions.Default);
+                }
+
+                Assert.NotNull(board.Window.OpenInsertPanel(png));
+                _output.WriteLine(board.Snapshot("insert-panel.png"));
+            }
+            finally
+            {
+                File.Delete(png);
+            }
+
+            return Task.CompletedTask;
+        });
+
     private static string Render(Avalonia.Controls.Window window, string name)
     {
         window.UpdateLayout();

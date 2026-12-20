@@ -42,6 +42,11 @@ public partial class MainWindow
         CloseOverlay();
         CloseDoubtPanel();
         _closeOverlay = close;
+
+        // Painel com largura própria (uma escolha rápida) fica no tamanho dele, no meio; os grandes ocupam o cartão.
+        bool compact = !double.IsNaN(content.Width);
+        OverlayCard.HorizontalAlignment = compact ? Avalonia.Layout.HorizontalAlignment.Center : Avalonia.Layout.HorizontalAlignment.Stretch;
+        OverlayCard.VerticalAlignment = compact ? Avalonia.Layout.VerticalAlignment.Center : Avalonia.Layout.VerticalAlignment.Stretch;
         OverlayCard.Child = content;
         OverlayLayer.IsVisible = true;
         content.Focusable = true;

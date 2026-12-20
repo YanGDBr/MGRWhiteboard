@@ -397,6 +397,24 @@ public static class DocumentCommands
         return new(toFront ? "Trazer para frente" : "Enviar para trás", operations);
     }
 
+    /// <summary>
+    /// Páginas de um PDF ou uma imagem, num passo só. Como fundo, elas vão para trás de tudo e ficam travadas: não são
+    /// selecionadas pelo laço nem pelo clique, e a escrita fica por cima.
+    /// </summary>
+    public static DocumentCommand AddPages(IReadOnlyList<(ImageItem Page, byte[] Content)> pages, bool background)
+    {
+        ArgumentNullException.ThrowIfNull(pages);
+        List<DocumentOperation> operations = [.. pages.Select(p => (DocumentOperation)new AddItemOperation(p.Page, p.Content))];
+        if (background)
+        {
+            // A primeira página termina por baixo de todas.
+            operations.AddRange(pages.Reverse().Select(p => (DocumentOperation)new MoveItemOperation(p.Page.Id, 0)));
+            operations.AddRange(pages.Select(p => (DocumentOperation)new LockItemOperation(p.Page.Id, true)));
+        }
+
+        return new(background ? "Usar como fundo" : "Inserir páginas", operations);
+    }
+
     /// <summary>Adiciona vários itens num passo só, agrupados se pedido (ex.: um modelo de página).</summary>
     public static DocumentCommand AddItems(IEnumerable<BoardItem> items, string description, bool group)
     {

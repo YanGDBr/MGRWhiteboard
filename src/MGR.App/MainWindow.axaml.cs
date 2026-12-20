@@ -102,6 +102,7 @@ public partial class MainWindow : Window
         SetUpToast();
         SetUpOverlay();
         SetUpSearch();
+        SetUpImport();
         Board.SymbolContextRequested += (_, e) => ShowSymbolMenu(e);
         Board.DoubtPanelRequested += (_, target) => ShowDoubtPanel(target);
         DoubtPopup.Closed += (_, _) =>

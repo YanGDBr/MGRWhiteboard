@@ -56,6 +56,7 @@ public partial class MainWindow
             new(Text("Command.TypedFormula"), KeyLabel(BoardTool.TypedFormula), () => SelectTool(BoardTool.TypedFormula)),
             new(Text("Command.ConvertNow"), "Enter", () => _recognition.ConvertNow()),
             new(Text("Command.Search"), "Ctrl+F", OpenSearch),
+            new(Text("Command.InsertDocument"), string.Empty, () => _ = InsertDocumentAsync()),
             new(Text("Command.Undo"), "Ctrl+Z", Undo),
             new(Text("Command.Redo"), "Ctrl+Y", Redo),
             new(Text("Command.Copy"), "Ctrl+C", () => _ = CopyAsync()),

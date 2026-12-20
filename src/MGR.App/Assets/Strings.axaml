@@ -970,6 +970,28 @@
   <sys:String x:Key="File.TypeName">Lousa do MGRWhiteboard</sys:String>
   <sys:String x:Key="File.Untitled">Lousa sem nome</sys:String>
 
+  <!-- Inserir PDF ou imagem -->
+  <sys:String x:Key="Menu.InsertDocument">Inserir PDF ou imagem…</sys:String>
+  <sys:String x:Key="Command.InsertDocument">Inserir PDF ou imagem</sys:String>
+  <sys:String x:Key="Insert.Title">Inserir PDF ou imagem</sys:String>
+  <sys:String x:Key="Insert.FileType">PDF ou imagem</sys:String>
+  <sys:String x:Key="Insert.PdfInfo">{0}: PDF com {1} página(s).</sys:String>
+  <sys:String x:Key="Insert.ImageInfo">{0}: imagem.</sys:String>
+  <sys:String x:Key="Insert.Background">Como fundo, para escrever por cima</sys:String>
+  <sys:String x:Key="Insert.Background.Hint">As páginas ficam atrás de tudo e travadas: o laço e o clique não as pegam. Para mexer nelas, clique com o botão direito e destrave.</sys:String>
+  <sys:String x:Key="Insert.Item">Inserir na lousa</sys:String>
+  <sys:String x:Key="Insert.Item.Hint">Cada página vira uma imagem comum, que se move, muda de tamanho e se apaga.</sys:String>
+  <sys:String x:Key="Insert.Pages">Páginas</sys:String>
+  <sys:String x:Key="Insert.Pages.Placeholder">todas (ou, por exemplo, 1-3, 5)</sys:String>
+  <sys:String x:Key="Insert.PagesInvalid">Escreva as páginas como 1-3, 5 (o PDF tem {0}).</sys:String>
+  <sys:String x:Key="Insert.ManyPages">São {0} páginas: a lousa vai ficar bem maior, porque as páginas ficam guardadas dentro dela.</sys:String>
+  <sys:String x:Key="Insert.Cancel">Cancelar</sys:String>
+  <sys:String x:Key="Insert.Confirm">Inserir</sys:String>
+  <sys:String x:Key="Insert.Done">{0} página(s) inserida(s) na lousa.</sys:String>
+  <sys:String x:Key="Insert.DoneBackground">{0} página(s) como fundo, travada(s). Escreva por cima à vontade.</sys:String>
+  <sys:String x:Key="Insert.Failed">Não deu para abrir {0}: {1}</sys:String>
+  <sys:String x:Key="Insert.Unsupported">Só dá para inserir PDF e imagens (PNG, JPG, BMP, GIF ou WebP).</sys:String>
+
   <!-- Busca na lousa (Ctrl+F) -->
   <sys:String x:Key="Search.Placeholder">Buscar na lousa (ex.: Δs, H2O, x^2)</sys:String>
   <sys:String x:Key="Search.Count">{0} de {1}</sys:String>
