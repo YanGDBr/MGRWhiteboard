@@ -316,6 +316,29 @@
       </StackPanel>
     </Border>
 
+    <!-- Busca na lousa (Ctrl+F): o texto, quantos resultados, anterior e próximo, maiúsculas e fechar. -->
+    <Border x:Name="SearchPanel" Classes="floating" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="12,64,12,12"
+            Padding="6,4" IsVisible="False">
+      <StackPanel Orientation="Horizontal" Spacing="4">
+        <Path Classes="icon small" Data="{StaticResource Icon.Search}" Margin="4,0" VerticalAlignment="Center" />
+        <TextBox x:Name="SearchBox" Width="240" PlaceholderText="{DynamicResource Search.Placeholder}" />
+        <TextBlock x:Name="SearchCount" Classes="toolText" MinWidth="70" TextAlignment="Center" Margin="4,0"
+                   Foreground="{DynamicResource Text.Secondary}" />
+        <ToggleButton x:Name="MatchCaseButton" Classes="tool" ToolTip.Tip="{DynamicResource Search.MatchCase}">
+          <TextBlock Text="Aa" Classes="toolText" FontWeight="SemiBold" />
+        </ToggleButton>
+        <Button x:Name="SearchPrevButton" Classes="tool" ToolTip.Tip="{DynamicResource Search.Previous}">
+          <Path Classes="icon" Data="{StaticResource Icon.ChevronUp}" />
+        </Button>
+        <Button x:Name="SearchNextButton" Classes="tool" ToolTip.Tip="{DynamicResource Search.Next}">
+          <Path Classes="icon" Data="{StaticResource Icon.ChevronDown}" />
+        </Button>
+        <Button x:Name="SearchCloseButton" Classes="tool" ToolTip.Tip="{DynamicResource Search.Close}">
+          <Path Classes="icon" Data="{StaticResource Icon.Close}" />
+        </Button>
+      </StackPanel>
+    </Border>
+
     <!-- Paleta de comandos (Ctrl+K): busca, lista de ações com os atalhos e uma dica de uso. -->
     <Border x:Name="PalettePanel" Classes="floating" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="12,64,12,12"
             Width="520" Padding="10" IsVisible="False">

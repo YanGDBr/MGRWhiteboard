@@ -970,6 +970,16 @@
   <sys:String x:Key="File.TypeName">Lousa do MGRWhiteboard</sys:String>
   <sys:String x:Key="File.Untitled">Lousa sem nome</sys:String>
 
+  <!-- Busca na lousa (Ctrl+F) -->
+  <sys:String x:Key="Search.Placeholder">Buscar na lousa (ex.: Δs, H2O, x^2)</sys:String>
+  <sys:String x:Key="Search.Count">{0} de {1}</sys:String>
+  <sys:String x:Key="Search.None">Nada encontrado</sys:String>
+  <sys:String x:Key="Search.MatchCase">Diferenciar maiúsculas e minúsculas</sys:String>
+  <sys:String x:Key="Search.Previous">Resultado anterior (Shift+Enter)</sys:String>
+  <sys:String x:Key="Search.Next">Próximo resultado (Enter)</sys:String>
+  <sys:String x:Key="Search.Close">Fechar a busca (Esc)</sys:String>
+  <sys:String x:Key="Command.Search">Buscar na lousa</sys:String>
+
   <!-- Biblioteca de lousas (barra lateral) -->
   <sys:String x:Key="Library.Title">Biblioteca</sys:String>
   <sys:String x:Key="Library.Search">Buscar lousas</sys:String>

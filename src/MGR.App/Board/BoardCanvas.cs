@@ -332,6 +332,7 @@ public sealed partial class BoardCanvas : Control
             DrawCovers(context, document);
             DrawLinkBadges(context, document);
             DrawLockBadges(context, document);
+            DrawSearchHits(context);
             DrawSelectionChrome(context);
             DrawGuides(context);
             DrawEraserCursor(context);

@@ -101,6 +101,7 @@ public partial class MainWindow : Window
         Board.ScaleChanged += (_, _) => ZoomText.Text = $"{Math.Round(Board.ViewScale * 100)}%";
         SetUpToast();
         SetUpOverlay();
+        SetUpSearch();
         Board.SymbolContextRequested += (_, e) => ShowSymbolMenu(e);
         Board.DoubtPanelRequested += (_, target) => ShowDoubtPanel(target);
         DoubtPopup.Closed += (_, _) =>
@@ -145,6 +146,7 @@ public partial class MainWindow : Window
         _history.Changed += (_, _) => ForgetUndoneLessons();
         _history.Document.Changed += (_, _) => UpdateTitle();
         _history.Document.Changed += (_, _) => ScheduleLibrarySave();
+        _history.Document.Changed += (_, _) => RunSearch(keepPosition: true);
         Board.Attach(_history, _recognition);
         _session.Opened(document, path);
         ResetAutoSave();
@@ -175,8 +177,16 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Na busca ou ao renomear na biblioteca, as letras são texto, não atalhos.
-        if (e.Source is TextBox box && Avalonia.VisualTree.VisualExtensions.IsVisualAncestorOf(LibraryPanel, box))
+        if (e.Key == Key.F && e.KeyModifiers == KeyModifiers.Control)
+        {
+            OpenSearch();
+            e.Handled = true;
+            return;
+        }
+
+        // Na busca da biblioteca, na busca da lousa ou ao renomear, as letras são texto, não atalhos.
+        if (e.Source is TextBox box && (Avalonia.VisualTree.VisualExtensions.IsVisualAncestorOf(LibraryPanel, box)
+            || Avalonia.VisualTree.VisualExtensions.IsVisualAncestorOf(SearchPanel, box)))
         {
             return;
         }
