@@ -66,6 +66,9 @@
   <sys:String x:Key="Pen.Width.Thin">Fina</sys:String>
   <sys:String x:Key="Pen.Width.Medium">Média</sys:String>
   <sys:String x:Key="Pen.Width.Thick">Grossa</sys:String>
+  <sys:String x:Key="Pen.Width.Custom">Espessura exata</sys:String>
+  <sys:String x:Key="Pen.Width.Keys">Atalhos: [ diminui e ] aumenta</sys:String>
+  <sys:String x:Key="Pen.Width.Now">Espessura: {0}</sys:String>
   <sys:String x:Key="Paste.Nothing">Não há nada para colar. Selecione com o laço{0} e copie com Ctrl+C, ou copie uma imagem.</sys:String>
   <sys:String x:Key="Copy.Nothing">Selecione com o laço{0} o que quer copiar.</sys:String>
   <sys:String x:Key="Copy.Done">Copiado. Ctrl+V cola onde está o mouse.</sys:String>

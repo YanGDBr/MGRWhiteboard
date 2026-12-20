@@ -219,6 +219,12 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (HandleWidthKey(e))
+        {
+            e.Handled = true;
+            return;
+        }
+
         // Teclas das ferramentas, configuráveis nas Preferências (só a tecla, sem Ctrl, Alt ou Shift).
         if (e.KeyModifiers == KeyModifiers.None && ToolShortcuts.ToolFor(_settings.ToolKeys, e.Key) is BoardTool tool)
         {

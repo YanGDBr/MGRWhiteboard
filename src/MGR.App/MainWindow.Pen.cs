@@ -93,6 +93,8 @@ public partial class MainWindow
             _highlighterColorSwatches.Add((swatch, dot, argb));
         }
 
+        // O número da espessura vem depois dos atalhos da caneta e do marca-texto.
+        SetUpPenWidthControl();
         SetUpEraserOptions();
         SetUpSolidOptions();
         SetUpShapeOptions();
@@ -308,6 +310,8 @@ public partial class MainWindow
         {
             button.IsVisible = _highlighterWidthSwatches.Any(s => s.Button == button) == highlighter;
         }
+
+        UpdateWidthControl();
     }
 
     private void UpdatePenSwatches()
@@ -354,6 +358,7 @@ public partial class MainWindow
             button.Classes.Set("selected", Math.Abs(size - Board.EraserSize) < 0.01);
         }
 
+        UpdateWidthControl();
         StrokeStyle highlighter = Board.HighlighterStyle;
         foreach ((Button button, _, uint argb) in _highlighterColorSwatches)
         {
