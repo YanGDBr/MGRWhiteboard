@@ -48,6 +48,9 @@ public sealed class BoardFileSession(string recoveryPath)
         _savedRevision = -1;
     }
 
+    /// <summary>O arquivo aberto mudou de nome ou de lugar (pela biblioteca); o conteúdo é o mesmo.</summary>
+    public void Relocated(string path) => CurrentPath = path ?? throw new ArgumentNullException(nameof(path));
+
     public void SaveAs(string path)
     {
         ArgumentNullException.ThrowIfNull(_document);

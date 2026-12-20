@@ -969,6 +969,37 @@
   <!-- Arquivos -->
   <sys:String x:Key="File.TypeName">Lousa do MGRWhiteboard</sys:String>
   <sys:String x:Key="File.Untitled">Lousa sem nome</sys:String>
+
+  <!-- Biblioteca de lousas (barra lateral) -->
+  <sys:String x:Key="Library.Title">Biblioteca</sys:String>
+  <sys:String x:Key="Library.Search">Buscar lousas</sys:String>
+  <sys:String x:Key="Library.NewBoard">Nova lousa</sys:String>
+  <sys:String x:Key="Library.NewBoardName">Sem título</sys:String>
+  <sys:String x:Key="Library.NewFolder">Nova pasta</sys:String>
+  <sys:String x:Key="Library.Collapse">Recolher a biblioteca (Ctrl+\)</sys:String>
+  <sys:String x:Key="Library.Show">Mostrar a biblioteca (Ctrl+\)</sys:String>
+  <sys:String x:Key="Library.Favorites">FAVORITOS</sys:String>
+  <sys:String x:Key="Library.Recent">RECENTES</sys:String>
+  <sys:String x:Key="Library.Folders">PASTAS</sys:String>
+  <sys:String x:Key="Library.Results">RESULTADOS</sys:String>
+  <sys:String x:Key="Library.NoResults">Nenhuma lousa com esse nome.</sys:String>
+  <sys:String x:Key="Library.Empty">Ainda não há lousas aqui. Crie uma em "Nova lousa".</sys:String>
+  <sys:String x:Key="Library.Rename">Renomear</sys:String>
+  <sys:String x:Key="Library.MoveTo">Mover para</sys:String>
+  <sys:String x:Key="Library.Root">Biblioteca (fora das pastas)</sys:String>
+  <sys:String x:Key="Library.Duplicate">Duplicar</sys:String>
+  <sys:String x:Key="Library.CopySuffix">(cópia)</sys:String>
+  <sys:String x:Key="Library.Favorite">Adicionar aos favoritos</sys:String>
+  <sys:String x:Key="Library.Unfavorite">Tirar dos favoritos</sys:String>
+  <sys:String x:Key="Library.Reveal">Mostrar no Explorador de Arquivos</sys:String>
+  <sys:String x:Key="Library.Delete">Excluir (vai para a Lixeira)</sys:String>
+  <sys:String x:Key="Library.NewBoardHere">Nova lousa aqui</sys:String>
+  <sys:String x:Key="Library.NewFolderHere">Nova pasta aqui</sys:String>
+  <sys:String x:Key="Library.BringIn">Trazer uma cópia para a biblioteca</sys:String>
+  <sys:String x:Key="Library.Outside">Fora da biblioteca: {0}</sys:String>
+  <sys:String x:Key="Library.Deleted">"{0}" foi para a Lixeira.</sys:String>
+  <sys:String x:Key="Library.Moved">"{0}" foi para {1}.</sys:String>
+  <sys:String x:Key="Library.Failed">Não deu para concluir: {0}</sys:String>
   <sys:String x:Key="File.OpenTitle">Abrir lousa</sys:String>
   <sys:String x:Key="File.SaveTitle">Salvar lousa</sys:String>
   <sys:String x:Key="File.Opened">Lousa aberta: {0}</sys:String>

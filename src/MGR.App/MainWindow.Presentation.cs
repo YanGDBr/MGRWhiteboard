@@ -18,6 +18,7 @@ public partial class MainWindow
         TopRightPanel.IsVisible = !presenting;
         BottomPanel.IsVisible = !presenting;
         ZoomPanel.IsVisible = !presenting;
+        UpdateLibraryVisibility();
         if (presenting)
         {
             PalettePanel.IsVisible = false;

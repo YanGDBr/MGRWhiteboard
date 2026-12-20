@@ -41,6 +41,15 @@ public sealed class RecentBoards
         Save();
     }
 
+    /// <summary>A lousa (ou a pasta em que ela estava) mudou de nome ou de lugar: a lista acompanha.</summary>
+    public void Relocate(string from, string to)
+    {
+        string old = Path.GetFullPath(from), now = Path.GetFullPath(to);
+        _paths = [.. _paths.Select(p => string.Equals(p, old, StringComparison.OrdinalIgnoreCase) ? now
+            : p.StartsWith(old + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ? now + p[old.Length..] : p)];
+        Save();
+    }
+
     public void Clear()
     {
         _paths = [];

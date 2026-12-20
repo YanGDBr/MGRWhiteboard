@@ -39,7 +39,8 @@ internal sealed class BoardDriver
                 string profile = Path.Combine(Path.GetTempPath(), $"mgr-profile-{Guid.NewGuid():N}.json");
                 string settings = Path.Combine(Path.GetTempPath(), $"mgr-settings-{Guid.NewGuid():N}.json");
                 // Sem a segunda opinião: os cenários conferem a leitura do próprio app (ContextModeTests liga a opção).
-                File.WriteAllText(settings, """{ "useSecondOpinion": false }""");
+                // A biblioteca começa recolhida, para a lousa ter a largura toda (LibraryTests a abre).
+                File.WriteAllText(settings, """{ "useSecondOpinion": false, "libraryOpen": false }""");
                 var window = new MainWindow(recovery, profile, settings) { Width = 900, Height = 500 };
                 window.Show();
                 window.Recognition.IdleDelay = idleDelay ?? TimeSpan.FromHours(1);
@@ -57,6 +58,11 @@ internal sealed class BoardDriver
                     File.Delete(profile);
                     File.Delete(settings);
                     File.Delete(Path.ChangeExtension(settings, ".recent.json"));
+                    string library = MainWindow.TestLibraryRoot(settings);
+                    if (Directory.Exists(library))
+                    {
+                        Directory.Delete(library, recursive: true);
+                    }
                 }
 
                 return true;

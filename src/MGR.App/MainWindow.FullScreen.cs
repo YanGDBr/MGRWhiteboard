@@ -28,6 +28,7 @@ public partial class MainWindow
         }
 
         FullScreenMenuItem.IsChecked = IsFullScreen;
+        UpdateLibraryVisibility();
         ShowToast();
     }
 }

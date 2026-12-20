@@ -25,7 +25,7 @@ public partial class MainWindow
 
     private void SetUpFiles()
     {
-        NewMenuItem.Click += (_, _) => _ = NewBoardAsync();
+        NewMenuItem.Click += (_, _) => _ = NewBoardInLibraryAsync();
         OpenMenuItem.Click += (_, _) => _ = OpenAsync();
         SaveMenuItem.Click += (_, _) => _ = SaveAsync();
         SaveAsMenuItem.Click += (_, _) => _ = SaveAsync(saveAs: true);
@@ -54,7 +54,7 @@ public partial class MainWindow
         switch (e.Key)
         {
             case Key.N:
-                _ = NewBoardAsync();
+                _ = NewBoardInLibraryAsync();
                 return true;
             case Key.O:
                 _ = OpenAsync();
@@ -219,6 +219,12 @@ public partial class MainWindow
         }
 
         RecentMenuItem.ItemsSource = items;
+
+        // A barra lateral mostra os mesmos recentes e destaca a lousa aberta.
+        if (_library is not null)
+        {
+            RefreshLibrary();
+        }
     }
 
     /// <summary>Fundos da lousa no menu, com o atual marcado.</summary>

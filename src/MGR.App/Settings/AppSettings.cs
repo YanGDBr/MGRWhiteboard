@@ -55,6 +55,9 @@ public sealed record AppSettings
     /// <summary>A explicação do sublinhado de dúvida já foi mostrada uma vez.</summary>
     public bool DoubtHintShown { get; init; }
 
+    /// <summary>A biblioteca de lousas (barra lateral) está aberta.</summary>
+    public bool LibraryOpen { get; init; } = true;
+
     /// <summary>
     /// Segunda opinião: dois modelos de outros autores leem cada fórmula também; quando concordam entre si e discordam do
     /// app, a leitura deles é usada (marcada como dúvida se o classificador discordar). Só vale se os modelos estiverem

@@ -39,10 +39,11 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Janela com caminhos próprios para a cópia de recuperação, o perfil de caligrafia e as preferências
-    /// (os testes usam arquivos temporários, para nunca mexer nos arquivos reais da pessoa).
+    /// Janela com caminhos próprios para a cópia de recuperação, o perfil de caligrafia, as preferências e a
+    /// biblioteca (os testes usam arquivos temporários, para nunca mexer nos arquivos reais da pessoa; com
+    /// preferências próprias, a biblioteca fica numa pasta ao lado delas).
     /// </summary>
-    internal MainWindow(string recoveryPath, string? profilePath = null, string? settingsPath = null)
+    internal MainWindow(string recoveryPath, string? profilePath = null, string? settingsPath = null, string? libraryRoot = null)
     {
         InitializeComponent();
         _session = new BoardFileSession(recoveryPath);
@@ -55,6 +56,7 @@ public partial class MainWindow : Window
         _shapes = CreateClassifier(_profile);
         UseDocument(new BoardDocument(), path: null);
         SetUpFiles();
+        SetUpLibrary(libraryRoot ?? (settingsPath is null ? MGR.Core.Persistence.BoardLibrary.DefaultRoot : TestLibraryRoot(settingsPath)));
         SetUpItems();
         SetUpPen();
         SetUpCommands();
@@ -147,6 +149,9 @@ public partial class MainWindow : Window
         UpdateTitle();
     }
 
+    /// <summary>Pasta da biblioteca usada quando as preferências são de um teste: ao lado do arquivo delas.</summary>
+    internal static string TestLibraryRoot(string settingsPath) => Path.ChangeExtension(settingsPath, null) + "-library";
+
     /// <summary>Histórico do documento aberto (exposto para os testes de interface).</summary>
     internal CommandHistory History => _history;
 
@@ -156,6 +161,19 @@ public partial class MainWindow : Window
     {
         // Com um painel aberto por cima, as teclas são dele (a Esc que ele não usar fecha o painel).
         if (IsOverlayOpen)
+        {
+            return;
+        }
+
+        if (IsLibraryShortcut(e))
+        {
+            SetLibraryOpen(!_settings.LibraryOpen);
+            e.Handled = true;
+            return;
+        }
+
+        // Na busca ou ao renomear na biblioteca, as letras são texto, não atalhos.
+        if (e.Source is TextBox box && Avalonia.VisualTree.VisualExtensions.IsVisualAncestorOf(LibraryPanel, box))
         {
             return;
         }

@@ -12,8 +12,34 @@
     Topo à esquerda: menu de arquivo e título. Topo à direita: caligrafia, tema e preferências.
     Embaixo, no centro: ferramentas, com o painel de cor e espessura acima quando há caneta ativa.
     Embaixo à esquerda: zoom. No topo, no centro: avisos que somem sozinhos.
+    À esquerda, a biblioteca de lousas (recolhível com Ctrl+\).
   -->
-  <Panel>
+  <Grid ColumnDefinitions="Auto,*">
+  <Border x:Name="LibraryPanel" Grid.Column="0" Width="260" Background="{DynamicResource Page.Background}"
+          BorderBrush="{DynamicResource Floating.Border}" BorderThickness="0,0,1,0">
+    <DockPanel Margin="10,12,10,8">
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto">
+        <TextBlock Text="{DynamicResource Library.Title}" Classes="cardTitle" VerticalAlignment="Center" Margin="6,0" />
+        <Button x:Name="NewFolderButton" Grid.Column="1" Classes="tool" ToolTip.Tip="{DynamicResource Library.NewFolder}">
+          <Path Classes="icon" Data="{StaticResource Icon.FolderAdd}" />
+        </Button>
+        <Button x:Name="CollapseLibraryButton" Grid.Column="2" Classes="tool" ToolTip.Tip="{DynamicResource Library.Collapse}">
+          <Path Classes="icon" Data="{StaticResource Icon.Sidebar}" />
+        </Button>
+      </Grid>
+      <TextBox x:Name="LibrarySearch" DockPanel.Dock="Top" PlaceholderText="{DynamicResource Library.Search}" Margin="0,10,0,6" />
+      <Button x:Name="NewBoardButton" DockPanel.Dock="Top" Classes="libraryRow">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Path Classes="icon small" Data="{StaticResource Icon.Plus}" />
+          <TextBlock Text="{DynamicResource Library.NewBoard}" Classes="toolText" />
+        </StackPanel>
+      </Button>
+      <ScrollViewer Margin="0,6,0,0" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel x:Name="LibraryList" Spacing="1" />
+      </ScrollViewer>
+    </DockPanel>
+  </Border>
+  <Panel Grid.Column="1" ClipToBounds="True">
     <board:BoardCanvas x:Name="Board" />
     <!-- Camada para a caixa de digitação de texto e de fórmula, sobre a lousa. -->
     <Canvas x:Name="Overlay" />
@@ -22,6 +48,9 @@
 
     <Border x:Name="TopLeftPanel" Classes="floating" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12">
       <StackPanel Orientation="Horizontal" Spacing="2">
+        <Button x:Name="LibraryButton" Classes="tool" ToolTip.Tip="{DynamicResource Library.Show}" IsVisible="False">
+          <Path Classes="icon" Data="{StaticResource Icon.Sidebar}" />
+        </Button>
         <Button x:Name="MenuButton" Classes="tool" ToolTip.Tip="{DynamicResource Action.Menu}">
           <Path Classes="icon" Data="{StaticResource Icon.Menu}" />
           <Button.Flyout>
@@ -322,11 +351,13 @@
       </StackPanel>
     </Border>
 
-    <!-- Painéis grandes (preferências, caligrafia) abertos por cima da lousa, dentro da janela. -->
-    <Panel x:Name="OverlayLayer" IsVisible="False">
+  </Panel>
+
+    <!-- Painéis grandes (preferências, caligrafia) abertos por cima da lousa e da biblioteca, dentro da janela. -->
+    <Panel x:Name="OverlayLayer" Grid.ColumnSpan="2" IsVisible="False">
       <Border x:Name="OverlayBackdrop" Background="#73000000" />
       <Border x:Name="OverlayCard" Classes="floating" Padding="0" Margin="32" MaxWidth="1000" MaxHeight="760"
               ClipToBounds="True" Background="{DynamicResource Page.Background}" />
     </Panel>
-  </Panel>
+  </Grid>
 </Window>

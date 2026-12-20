@@ -213,6 +213,28 @@ public sealed class VisualTests
             },
             TestContext.Current.CancellationToken);
 
+    [Fact]
+    public Task LibraryRenders() =>
+        BoardDriver.RunAsync(async board =>
+        {
+            MainWindow window = board.Window;
+            window.Width = 1280;
+            window.Height = 760;
+            string root = window.Library.Root;
+            string[] boards = ["Matemática/Física/Cinemática", "Matemática/Física/Dinâmica", "Matemática/Contas", "Química/Estequiometria", "Rascunho"];
+            foreach (string board1 in boards)
+            {
+                MGR.Core.Persistence.BoardFile.Save(new MGR.Core.Documents.BoardDocument(), Path.Combine(root, board1 + ".mgrwb"));
+            }
+
+            window.Library.SetFavorite(Path.Combine(root, "Matemática/Contas.mgrwb"), favorite: true);
+            window.Library.SetCollapsed(Path.Combine(root, "Química"), collapsed: true);
+            window.SetLibraryOpen(true);
+            await window.OpenFromLibraryAsync(Path.Combine(root, "Matemática/Física/Cinemática.mgrwb"));
+            window.UpdateLayout();
+            _output.WriteLine(board.Snapshot("library.png"));
+        });
+
     private static string Render(Avalonia.Controls.Window window, string name)
     {
         window.UpdateLayout();
