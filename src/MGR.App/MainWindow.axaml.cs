@@ -124,7 +124,11 @@ public partial class MainWindow : Window
             AutoConvert = _settings.AutoConvert,
             ConvertWithDoubt = ShouldConvertWithDoubt,
         };
-        _recognition.SuggestionsChanged += (_, _) => CloseStaleDoubtPanel();
+        _recognition.SuggestionsChanged += (_, _) =>
+        {
+            CloseStaleDoubtPanel();
+            ExplainDoubtsOnce();
+        };
         _recognition.StatusChanged += (_, message) =>
         {
             StatusText.Text = message;
@@ -383,6 +387,8 @@ public partial class MainWindow : Window
         }
         else if (e.Symbol is { } symbol)
         {
+            // Dúvida: "está certo" vem antes de tudo, para tirar o sublinhado.
+            items.AddRange(DoubtMenuItems(symbol));
             IReadOnlyList<IReadOnlyList<MGR.Core.Geometry.InkPoint>> ink =
                 [.. symbol.Strokes.Select(document.FindStroke).OfType<MGR.Core.Ink.Stroke>().Select(s => (IReadOnlyList<MGR.Core.Geometry.InkPoint>)s.Points)];
 

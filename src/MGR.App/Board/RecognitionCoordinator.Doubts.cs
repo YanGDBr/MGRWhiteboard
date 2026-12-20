@@ -1,5 +1,6 @@
 using MGR.Core.Expressions;
 using MGR.Core.Geometry;
+using MGR.Core.Ink;
 using MGR.Recognition;
 using MGR.Recognition.Layout;
 
@@ -57,6 +58,23 @@ public sealed partial class RecognitionCoordinator
             SuggestionsChanged?.Invoke(this, EventArgs.Empty);
         }
     }
+
+    /// <summary>Confirma de uma vez todas as dúvidas da expressão ("está tudo certo nesta fórmula").</summary>
+    internal void ConfirmAllDoubts(ConvertedExpression expression)
+    {
+        if (DoubtsFor(expression) is { Pending.Count: > 0 } doubts)
+        {
+            _doubts[expression.Id] = doubts with { Pending = [], Confirmed = [.. doubts.Confirmed, .. doubts.Pending] };
+            SuggestionsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>A dúvida pendente que contém os traços do símbolo, se houver.</summary>
+    internal SymbolHypothesis? PendingDoubtOf(ConvertedExpression expression, IReadOnlyCollection<StrokeId> strokes) =>
+        DoubtsFor(expression)?.Pending.FirstOrDefault(s => s.StrokeIds.Any(strokes.Contains));
+
+    /// <summary>Quantas dúvidas pendentes há na lousa toda.</summary>
+    internal int PendingDoubtCount => _doubts.Values.Sum(d => d.Pending.Count);
 
     private void SetDoubts(ConvertedExpression expression, RecognizedExpression reading)
     {

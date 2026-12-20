@@ -808,6 +808,9 @@
   <sys:String x:Key="Prefs.SecondOpinion.Tip">Dois modelos de outros autores leem cada fórmula também. Quando os dois concordam entre si e discordam do app, vale a leitura deles. Os modelos são de uso não comercial.</sys:String>
   <sys:String x:Key="Doubt.Confirm">Confirmar {0}</sys:String>
   <sys:String x:Key="Doubt.Other">Outra…</sys:String>
+  <sys:String x:Key="Doubt.Correct">✓ {0} está certo</sys:String>
+  <sys:String x:Key="Doubt.AllCorrect">✓ Tudo certo nesta fórmula</sys:String>
+  <sys:String x:Key="Doubt.Hint">O sublinhado pontilhado marca um símbolo com dúvida. Clique nele com o botão direito para dizer que está certo ou trocar a leitura.</sys:String>
   <sys:String x:Key="Prefs.Delay">Converter depois de {0:0.##} s parado</sys:String>
   <sys:String x:Key="Prefs.UseProfile">Usar Minha caligrafia no reconhecimento</sys:String>
   <sys:String x:Key="Prefs.Learn">Aprender com as minhas correções (guardadas só neste computador)</sys:String>

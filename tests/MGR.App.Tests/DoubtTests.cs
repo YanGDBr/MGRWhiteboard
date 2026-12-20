@@ -81,7 +81,7 @@ public sealed class DoubtTests
             board.Window.Board.Tool = BoardTool.Hand;
             board.ClickOnBoard(DoubtCenter(board));
             Button[] options = Options(board);
-            Assert.Equal(["3", "5", "8", "Outra…"], options.Select(b => (string)b.Content!));
+            Assert.Equal(["✓ 3 está certo", "5", "8", "Outra…"], options.Select(b => (string)b.Content!));
             Assert.Contains("accent", options[0].Classes);
             Click(board, options[0]);
 
@@ -90,6 +90,50 @@ public sealed class DoubtTests
             Assert.Equal(["237"], board.Expressions());
             Assert.Equal(revision, board.Window.History.Document.Revision);
             Assert.Empty(board.Window.Profile.Samples);
+        });
+
+    [Fact]
+    public Task TheRightClickMenuSaysTheDoubtIsCorrectAndExplainsTheMarkOnce() =>
+        BoardDriver.RunAsync(async board =>
+        {
+            await WriteExpression(board, doubts: 2, addFourth: true);
+            Assert.Equal(2, PendingDoubts(board).Count);
+
+            // A primeira dúvida explica o sublinhado uma vez só.
+            Assert.True(board.Window.Settings.DoubtHintShown);
+            Assert.Contains("botão direito", board.Window.StatusText.Text, StringComparison.Ordinal);
+
+            // Com a caneta, o clique direito no símbolo oferece "está certo" primeiro e "tudo certo" logo depois.
+            BoardCanvas.SymbolTarget symbol = DoubtSymbol(board);
+            List<MenuItem> items = board.Window.BuildSymbolMenu(new SymbolContextEventArgs(symbol, null));
+            Assert.Equal($"✓ {symbol.Text} está certo", items[0].Header);
+            Assert.Equal("✓ Tudo certo nesta fórmula", items[1].Header);
+            long revision = board.Window.History.Document.Revision;
+            items[0].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+            Assert.Single(PendingDoubts(board));
+
+            // "Tudo certo" tira as marcas que sobraram, sem mudar o documento.
+            symbol = DoubtSymbol(board);
+            items = board.Window.BuildSymbolMenu(new SymbolContextEventArgs(symbol, null));
+            Assert.DoesNotContain(items, i => (string?)i.Header == "✓ Tudo certo nesta fórmula");
+            board.Window.ConfirmAllDoubts(symbol.Expression);
+            Assert.Empty(PendingDoubts(board));
+            Assert.Equal(revision, board.Window.History.Document.Revision);
+        });
+
+    [Fact]
+    public Task EnterInThePanelConfirmsTheReading() =>
+        BoardDriver.RunAsync(async board =>
+        {
+            await WriteExpression(board);
+            board.Window.Board.Tool = BoardTool.Hand;
+            board.ClickOnBoard(DoubtCenter(board));
+            Options(board)[0].Focus();
+            board.Key(Key.Enter);
+
+            Assert.False(board.Window.DoubtPopup.IsOpen);
+            Assert.Empty(PendingDoubts(board));
+            Assert.Equal(["237"], board.Expressions());
         });
 
     [Fact]
@@ -256,6 +300,14 @@ public sealed class DoubtTests
     private static IReadOnlyList<SymbolHypothesis> PendingDoubts(BoardDriver board) =>
         [.. board.Window.History.Document.Expressions
             .SelectMany(e => board.Window.Recognition.DoubtsFor(e)?.Pending ?? [])];
+
+    /// <summary>O símbolo convertido da primeira dúvida pendente.</summary>
+    private static BoardCanvas.SymbolTarget DoubtSymbol(BoardDriver board)
+    {
+        SymbolHypothesis doubt = PendingDoubts(board)[0];
+        return board.Window.Board.SymbolTargets(new Point(0, 0), double.MaxValue)
+            .First(t => t.Strokes.Any(id => doubt.StrokeIds.Contains(id)));
+    }
 
     private static Point DoubtCenter(BoardDriver board) =>
         board.Window.Board.GlyphCenters().Single(g => g.Text == "3").Center;

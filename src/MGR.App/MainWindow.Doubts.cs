@@ -28,9 +28,9 @@ public partial class MainWindow
             .Where(c => !c.IsJunk)
             .OrderByDescending(c => c.Probability)
             .SelectMany(c => c.HasProbability ? [c.ShapeClass] : ShapeMeanings.For(c.ShapeClass))
-            .Prepend(current)
+            .Where(r => r != current)
             .Distinct(StringComparer.Ordinal)
-            .Take(3);
+            .Take(2);
 
         var options = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
         options.AddHandler(KeyDownEvent, (_, e) =>
@@ -39,19 +39,25 @@ public partial class MainWindow
             {
                 e.Handled = CloseDoubtPanel();
             }
+            else if (e.Key == Key.Enter)
+            {
+                // Enter diz que a leitura atual está certa.
+                ApplyDoubtReading(target, current);
+                e.Handled = true;
+            }
         }, RoutingStrategies.Tunnel);
+
+        // Primeiro, um "está certo" claro: a leitura atual com um ✓.
+        Button confirm = AddOption(options, Format("Doubt.Correct", current), () => ApplyDoubtReading(target, current));
+        confirm.Classes.Add("accent");
+        string label = Format("Doubt.Confirm", current);
+        AutomationProperties.SetName(confirm, label);
+        ToolTip.SetTip(confirm, label);
 
         foreach (string reading in readings)
         {
-            bool confirm = reading == current;
             Button button = AddOption(options, reading, () => ApplyDoubtReading(target, reading));
-            if (confirm)
-            {
-                button.Classes.Add("accent");
-                string label = Format("Doubt.Confirm", reading);
-                AutomationProperties.SetName(button, label);
-                ToolTip.SetTip(button, label);
-            }
+            ToolTip.SetTip(button, Format("Menu.ReadAs", reading));
         }
 
         AddOption(options, Text("Doubt.Other"), () =>
@@ -62,6 +68,12 @@ public partial class MainWindow
                 ShowSymbolMenu(new SymbolContextEventArgs(target.Symbol, null));
             }
         });
+
+        if (_recognition.DoubtsFor(target.Symbol.Expression) is { Pending.Count: > 1 })
+        {
+            Button all = AddOption(options, Text("Doubt.AllCorrect"), () => ConfirmAllDoubts(target.Symbol.Expression));
+            all.FontSize = 14;
+        }
 
         var panel = new Border { Child = options };
         panel.Classes.Add("floating");
@@ -102,6 +114,45 @@ public partial class MainWindow
         {
             ChooseReading([target.Symbol], reading);
         }
+    }
+
+    /// <summary>"Está tudo certo nesta fórmula": tira todas as marcas da expressão.</summary>
+    internal void ConfirmAllDoubts(MGR.Core.Expressions.ConvertedExpression expression)
+    {
+        CloseDoubtPanel();
+        _recognition.ConfirmAllDoubts(expression);
+    }
+
+    /// <summary>Itens do clique direito para um símbolo com dúvida: "está certo" e "tudo certo nesta fórmula".</summary>
+    private List<MenuItem> DoubtMenuItems(BoardCanvas.SymbolTarget symbol)
+    {
+        var items = new List<MenuItem>();
+        if (_recognition.PendingDoubtOf(symbol.Expression, [.. symbol.Strokes]) is { } doubt)
+        {
+            items.Add(Item(Format("Doubt.Correct", symbol.Text), () => ApplyDoubtReading(
+                new BoardCanvas.DoubtTarget(symbol, doubt, default), symbol.Text)));
+        }
+
+        // "Tudo certo" quando sobra alguma dúvida além da deste símbolo.
+        int pending = _recognition.DoubtsFor(symbol.Expression)?.Pending.Count ?? 0;
+        if (pending > items.Count)
+        {
+            items.Add(Item(Text("Doubt.AllCorrect"), () => ConfirmAllDoubts(symbol.Expression)));
+        }
+
+        return items;
+    }
+
+    /// <summary>Na primeira vez que aparece uma dúvida, explica o sublinhado e como confirmar.</summary>
+    private void ExplainDoubtsOnce()
+    {
+        if (_settings.DoubtHintShown || _recognition.PendingDoubtCount == 0)
+        {
+            return;
+        }
+
+        UpdateSettings(_settings with { DoubtHintShown = true });
+        StatusText.Text = Text("Doubt.Hint");
     }
 
     private bool CloseDoubtPanel()
