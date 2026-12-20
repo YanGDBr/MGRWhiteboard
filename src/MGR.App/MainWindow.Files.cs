@@ -123,6 +123,18 @@ public partial class MainWindow
     /// <summary>Salva; sem caminho (ou em "Salvar como"), pergunta onde. Devolve se salvou.</summary>
     internal async Task<bool> SaveAsync(bool saveAs = false)
     {
+        // Na biblioteca, Ctrl+S só adianta o salvamento automático (a lousa já tem casa ou ganha uma).
+        if (!saveAs && IsLibraryBoard)
+        {
+            bool saved = SaveLibraryBoardNow();
+            if (saved && _session.CurrentPath is { } current)
+            {
+                StatusText.Text = Format("File.Saved", Path.GetFileName(current));
+            }
+
+            return saved;
+        }
+
         string? path = saveAs ? null : _session.CurrentPath;
         if (path is null)
         {
@@ -278,7 +290,8 @@ public partial class MainWindow
     /// <summary>Pergunta o que fazer com alterações não salvas. Devolve falso se a pessoa cancelou.</summary>
     private async Task<bool> ConfirmUnsavedAsync()
     {
-        if (!_session.IsDirty)
+        // Lousa da biblioteca: salva sozinha, sem perguntar (só pergunta se a gravação falhar).
+        if (!_session.IsDirty || (IsLibraryBoard && SaveLibraryBoardNow()))
         {
             return true;
         }
@@ -311,9 +324,11 @@ public partial class MainWindow
 
     private async void OnClosing(object? sender, WindowClosingEventArgs e)
     {
-        if (_closeConfirmed || !_session.IsDirty)
+        // Fechar (✕, Alt+F4) não pergunta nada para as lousas da biblioteca: salva e fecha.
+        if (_closeConfirmed || !_session.IsDirty || (IsLibraryBoard && SaveLibraryBoardNow()))
         {
             _autosaveTimer.Stop();
+            _librarySaveTimer.Stop();
             return;
         }
 

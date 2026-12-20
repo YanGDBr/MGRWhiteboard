@@ -57,6 +57,7 @@ public partial class MainWindow : Window
         UseDocument(new BoardDocument(), path: null);
         SetUpFiles();
         SetUpLibrary(libraryRoot ?? (settingsPath is null ? MGR.Core.Persistence.BoardLibrary.DefaultRoot : TestLibraryRoot(settingsPath)));
+        SetUpAutoSave();
         SetUpItems();
         SetUpPen();
         SetUpCommands();
@@ -143,8 +144,10 @@ public partial class MainWindow : Window
         _lessons.Clear();
         _history.Changed += (_, _) => ForgetUndoneLessons();
         _history.Document.Changed += (_, _) => UpdateTitle();
+        _history.Document.Changed += (_, _) => ScheduleLibrarySave();
         Board.Attach(_history, _recognition);
         _session.Opened(document, path);
+        ResetAutoSave();
         UpdateCommands();
         UpdateTitle();
     }

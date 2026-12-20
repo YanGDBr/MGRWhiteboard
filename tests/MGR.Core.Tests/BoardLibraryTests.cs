@@ -131,4 +131,33 @@ public sealed class BoardLibraryTests : IDisposable
         library.SetFavorite(board, favorite: true);
         Assert.Equal([board], new BoardLibrary(_root).Favorites);
     }
+
+    [Fact]
+    public void VersionsAreKeptOncePerSessionOrHourAndOnlyTheNewestFive()
+    {
+        var library = new BoardLibrary(_root);
+        string board = Board("Física/aula.mgrwb");
+        var start = new DateTime(2026, 12, 20, 10, 0, 0);
+
+        string first = Assert.IsType<string>(BoardVersions.Snapshot(_root, board, start, firstInSession: true));
+        Assert.StartsWith(Path.Combine(_root, BoardVersions.FolderName, "Física", "aula"), first, StringComparison.Ordinal);
+        Assert.True(File.GetAttributes(Path.Combine(_root, BoardVersions.FolderName)).HasFlag(FileAttributes.Hidden));
+
+        // Na mesma sessão, só depois de uma hora.
+        Assert.Null(BoardVersions.Snapshot(_root, board, start.AddMinutes(20), firstInSession: false));
+        Assert.NotNull(BoardVersions.Snapshot(_root, board, start.AddMinutes(70), firstInSession: false));
+
+        for (int i = 1; i <= 6; i++)
+        {
+            BoardVersions.Snapshot(_root, board, start.AddDays(i), firstInSession: true);
+        }
+
+        IReadOnlyList<string> versions = BoardVersions.List(_root, board);
+        Assert.Equal(BoardVersions.Keep, versions.Count);
+        Assert.Contains("2026-12-26", versions[0], StringComparison.Ordinal);
+
+        // As versões não aparecem na biblioteca, e uma lousa que ainda não existe não gera versão.
+        Assert.Single(library.AllBoards());
+        Assert.Null(BoardVersions.Snapshot(_root, Path.Combine(_root, "nova.mgrwb"), start, firstInSession: true));
+    }
 }

@@ -1000,6 +1000,7 @@
   <sys:String x:Key="Library.Deleted">"{0}" foi para a Lixeira.</sys:String>
   <sys:String x:Key="Library.Moved">"{0}" foi para {1}.</sys:String>
   <sys:String x:Key="Library.Failed">Não deu para concluir: {0}</sys:String>
+  <sys:String x:Key="File.AutoSaveFailed">Não deu para salvar a lousa ({0}). O que você fez está guardado numa cópia de recuperação; tente salvar de novo com Ctrl+S.</sys:String>
   <sys:String x:Key="File.OpenTitle">Abrir lousa</sys:String>
   <sys:String x:Key="File.SaveTitle">Salvar lousa</sys:String>
   <sys:String x:Key="File.Opened">Lousa aberta: {0}</sys:String>
