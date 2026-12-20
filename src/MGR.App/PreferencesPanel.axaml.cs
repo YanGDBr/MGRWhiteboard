@@ -18,7 +18,7 @@ namespace MGR.App;
 /// teclas das ferramentas e reconhecimento (modo de conversão, tempo até converter, uso do perfil e
 /// aprendizado pelas correções). Cada mudança vale na hora.
 /// </summary>
-public partial class PreferencesWindow : Window
+public partial class PreferencesPanel : UserControl
 {
     private static readonly ThemeMode[] Themes = [ThemeMode.System, ThemeMode.Light, ThemeMode.Dark];
     /// <summary>
@@ -71,12 +71,12 @@ public partial class PreferencesWindow : Window
     private BoardTool? _capturing;
 
     // Necessário para o designer visual do Avalonia.
-    public PreferencesWindow()
+    public PreferencesPanel()
         : this(AppSettings.Default)
     {
     }
 
-    public PreferencesWindow(AppSettings settings)
+    public PreferencesPanel(AppSettings settings)
     {
         InitializeComponent();
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
@@ -113,6 +113,7 @@ public partial class PreferencesWindow : Window
             Change(s => s with { ToolKeys = ToolShortcuts.Default });
         };
         AddHandler(KeyDownEvent, OnShortcutKey, RoutingStrategies.Tunnel);
+        CloseButton.Click += (_, _) => Close();
         BackgroundBox.SelectionChanged += (_, _) => Change(s => s with { Background = Backgrounds[Math.Max(0, BackgroundBox.SelectedIndex)] });
         WheelBox.SelectionChanged += (_, _) => Change(s => s with { WheelAction = WheelActions[Math.Max(0, WheelBox.SelectedIndex)] });
         InkLookBox.SelectionChanged += (_, _) => Change(s => s with { InkLook = InkLooks[Math.Max(0, InkLookBox.SelectedIndex)] });
@@ -135,6 +136,12 @@ public partial class PreferencesWindow : Window
         ProfileCheck.IsCheckedChanged += (_, _) => Change(s => s with { UsePersonalProfile = ProfileCheck.IsChecked == true });
         LearnCheck.IsCheckedChanged += (_, _) => Change(s => s with { LearnFromCorrections = LearnCheck.IsChecked == true });
     }
+
+    /// <summary>Disparado ao fechar (✕, Esc ou clique fora do painel).</summary>
+    public event EventHandler? Closed;
+
+    /// <summary>Fecha o painel; quem o mostra tira-o da tela ao receber <see cref="Closed"/>.</summary>
+    public void Close() => Closed?.Invoke(this, EventArgs.Empty);
 
     /// <summary>Disparado a cada mudança, com as preferências novas.</summary>
     public event EventHandler<AppSettings>? SettingsChanged;

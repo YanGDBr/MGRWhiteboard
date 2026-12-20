@@ -1,12 +1,8 @@
-<Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:board="using:MGR.App.Board"
-        x:Class="MGR.App.CalibrationWindow"
-        Title="{DynamicResource Calibration.Title}"
-        Icon="avares://MGRWhiteboard/Assets/mgrwhiteboard.ico"
-        Width="860" Height="620"
-        Background="{DynamicResource Page.Background}"
-        WindowStartupLocation="CenterOwner">
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:board="using:MGR.App.Board"
+             x:Class="MGR.App.CalibrationPanel"
+             Background="{DynamicResource Page.Background}">
   <!-- Calibração por fórmulas: o modelo em cima, a área de copiar no meio e os botões embaixo. -->
   <DockPanel Margin="16">
     <Border DockPanel.Dock="Top" Classes="card" Padding="16" Margin="0,0,0,16">
@@ -36,4 +32,4 @@
       <board:InkPad x:Name="Pad" />
     </Border>
   </DockPanel>
-</Window>
+</UserControl>

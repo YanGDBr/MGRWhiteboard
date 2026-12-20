@@ -16,7 +16,7 @@ namespace MGR.App;
 /// exemplos de cada um), desenha exemplos, vê na hora como seriam lidos (e se conflitam com outro
 /// símbolo) e testa uma escrita nova com e sem o perfil. Cada alteração é salva imediatamente.
 /// </summary>
-public partial class HandwritingWindow : Window
+public partial class HandwritingPanel : UserControl
 {
     /// <summary>
     /// Símbolos que só o modelo neural lê (letras, gregas, parênteses, relações): o rótulo é o próprio
@@ -70,12 +70,12 @@ public partial class HandwritingWindow : Window
     private ISymbolClassifier _profileRecognizer;
 
     // Necessário para o designer visual do Avalonia.
-    public HandwritingWindow()
+    public HandwritingPanel()
         : this(HandwritingProfile.Empty, Path.GetTempFileName(), DefaultTemplates.Create())
     {
     }
 
-    public HandwritingWindow(
+    public HandwritingPanel(
         HandwritingProfile profile,
         string profilePath,
         IReadOnlyList<ShapeTemplate> defaults,
@@ -96,6 +96,17 @@ public partial class HandwritingWindow : Window
         ClearTestButton.Click += (_, _) => TestPad.Clear();
         SaveButton.Click += (_, _) => SaveSample();
         CalibrateButton.Click += (_, _) => OpenCalibration();
+        CloseButton.Click += (_, _) => Close();
+
+        // Com a calibração aberta, a Esc fecha só ela (o foco pode ter ficado no botão que a abriu).
+        KeyDown += (_, e) =>
+        {
+            if (e.Key == Avalonia.Input.Key.Escape && CalibrationHost.Child is CalibrationPanel calibration)
+            {
+                calibration.Close();
+                e.Handled = true;
+            }
+        };
 
         Teach(initialShape, initialStrokes);
     }
@@ -242,12 +253,33 @@ public partial class HandwritingWindow : Window
         }
     }
 
-    /// <summary>Abre a cópia de fórmulas; enquanto ela está aberta, esta janela espera.</summary>
-    private async void OpenCalibration()
+    /// <summary>Abre a cópia de fórmulas por cima, dentro deste painel; fecha ao terminar, descartar ou com Esc.</summary>
+    internal CalibrationPanel OpenCalibration()
     {
-        var window = new CalibrationWindow(_profile);
-        window.Learned += (_, profile) => UpdateProfile(profile);
-        await window.ShowDialog(this);
+        var calibration = new CalibrationPanel(_profile);
+        calibration.Learned += (_, profile) => UpdateProfile(profile);
+        calibration.Closed += (_, _) =>
+        {
+            CalibrationHost.Child = null;
+            CalibrationHost.IsVisible = false;
+        };
+        CalibrationHost.Child = calibration;
+        CalibrationHost.IsVisible = true;
+        return calibration;
+    }
+
+    /// <summary>Disparado ao fechar (✕, Esc ou clique fora do painel).</summary>
+    public event EventHandler? Closed;
+
+    /// <summary>Fecha o painel (e a calibração, se estiver aberta).</summary>
+    public void Close()
+    {
+        if (CalibrationHost.Child is CalibrationPanel calibration)
+        {
+            calibration.Close();
+        }
+
+        Closed?.Invoke(this, EventArgs.Empty);
     }
 
     private void SaveSample()

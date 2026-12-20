@@ -309,5 +309,12 @@
         <Button x:Name="ReplayCloseButton" Content="{DynamicResource Replay.Close}" />
       </StackPanel>
     </Border>
+
+    <!-- Painéis grandes (preferências, caligrafia) abertos por cima da lousa, dentro da janela. -->
+    <Panel x:Name="OverlayLayer" IsVisible="False">
+      <Border x:Name="OverlayBackdrop" Background="#73000000" />
+      <Border x:Name="OverlayCard" Classes="floating" Padding="0" Margin="32" MaxWidth="1000" MaxHeight="760"
+              ClipToBounds="True" Background="{DynamicResource Page.Background}" />
+    </Panel>
   </Panel>
 </Window>

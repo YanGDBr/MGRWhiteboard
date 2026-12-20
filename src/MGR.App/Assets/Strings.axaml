@@ -630,6 +630,7 @@
   <sys:String x:Key="Action.ZoomOut">Reduzir (Ctrl+-)</sys:String>
   <sys:String x:Key="Action.ZoomReset">Voltar a 100% (Ctrl+0)</sys:String>
   <sys:String x:Key="Prefs.Title">Preferências</sys:String>
+  <sys:String x:Key="Overlay.Close">Fechar (Esc)</sys:String>
   <sys:String x:Key="Prefs.SavedLive">As mudanças valem na hora e ficam salvas.</sys:String>
   <sys:String x:Key="Prefs.Appearance.Subtitle">Tema, tamanho da interface e como as fórmulas convertidas aparecem.</sys:String>
   <sys:String x:Key="Prefs.Interface">Interface e letras</sys:String>

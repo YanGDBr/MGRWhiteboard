@@ -13,10 +13,11 @@ public sealed class CalibrationTests(ITestOutputHelper output)
     public Task CopyingAFormulaTeachesItsSymbolsAfterTheSelfTest() =>
         HeadlessApp.Session.Dispatch(async () =>
         {
-            var window = new CalibrationWindow(HandwritingProfile.Empty);
+            var window = new CalibrationPanel(HandwritingProfile.Empty);
             HandwritingProfile? learned = null;
             window.Learned += (_, profile) => learned = profile;
-            window.Show();
+            var host = new Avalonia.Controls.Window { Content = window, Width = 860, Height = 620 };
+            host.Show();
 
             // Sem nada escrito, ou com traços de menos, não passa da primeira fórmula.
             await window.NextAsync();
@@ -50,6 +51,7 @@ public sealed class CalibrationTests(ITestOutputHelper output)
             await window.NextAsync();
             Assert.NotNull(learned);
             Assert.Equal(1, learned.CountFor("x"));
+            host.Close();
             return true;
         }, TestContext.Current.CancellationToken);
 

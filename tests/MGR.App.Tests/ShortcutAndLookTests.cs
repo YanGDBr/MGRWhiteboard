@@ -18,7 +18,7 @@ public sealed class ShortcutAndLookTests
     public Task AToolCanGetANewKeyInPreferences() =>
         BoardDriver.RunAsync(board =>
         {
-            PreferencesWindow preferences = board.Window.OpenPreferences();
+            PreferencesPanel preferences = board.Window.OpenPreferences();
             Assert.Equal("G", preferences.ShortcutButton(BoardTool.Shapes).Content);
 
             Click(preferences.ShortcutButton(BoardTool.Shapes));
@@ -44,7 +44,7 @@ public sealed class ShortcutAndLookTests
     public Task TakingAnotherToolsKeySwapsThemAndBackspaceClears() =>
         BoardDriver.RunAsync(board =>
         {
-            PreferencesWindow preferences = board.Window.OpenPreferences();
+            PreferencesPanel preferences = board.Window.OpenPreferences();
 
             // F era da caneta de fórmula: as duas trocam, e a pessoa é avisada.
             Click(preferences.ShortcutButton(BoardTool.Shapes));
@@ -63,11 +63,14 @@ public sealed class ShortcutAndLookTests
             Click(preferences.ShortcutButton(BoardTool.Hand));
             Press(preferences, Key.V);
 
+            // O painel cobre a lousa: as teclas novas valem depois de fechá-lo.
+            preferences.Close();
             board.Key(Key.E);
             Assert.NotEqual(BoardTool.Eraser, board.Window.Board.Tool);
             board.Key(Key.V);
             Assert.Equal(BoardTool.Hand, board.Window.Board.Tool);
 
+            preferences = board.Window.OpenPreferences();
             preferences.ResetShortcutsButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Equal(ToolShortcuts.Default.OrderBy(k => k.Key), board.Window.Settings.ToolKeys.OrderBy(k => k.Key));
             return Task.CompletedTask;
@@ -110,8 +113,8 @@ public sealed class ShortcutAndLookTests
     public Task ChoosingAPenKeepsTheFontAndTheOtherWayAround() =>
         BoardDriver.RunAsync(board =>
         {
-            PreferencesWindow preferences = board.Window.OpenPreferences();
-            int Index(string key) => Array.FindIndex(PreferencesWindow.Transcriptions, t => t.Key == key);
+            PreferencesPanel preferences = board.Window.OpenPreferences();
+            int Index(string key) => Array.FindIndex(PreferencesPanel.Transcriptions, t => t.Key == key);
 
             preferences.TranscriptionBox.SelectedIndex = Index("Marker");
             Assert.Equal(TranscriptionStyle.Handwriting, board.Window.Settings.Transcription);
@@ -147,8 +150,8 @@ public sealed class ShortcutAndLookTests
             Assert.Null(HandwritingTypeface.For(HandwritingFont.None));
 
             // Escolher uma fonte na lista guarda a fonte e a caneta dos traços que ela não desenha.
-            PreferencesWindow preferences = board.Window.OpenPreferences();
-            int Index(string key) => Array.FindIndex(PreferencesWindow.Transcriptions, t => t.Key == key);
+            PreferencesPanel preferences = board.Window.OpenPreferences();
+            int Index(string key) => Array.FindIndex(PreferencesPanel.Transcriptions, t => t.Key == key);
             preferences.TranscriptionBox.SelectedIndex = Index("GochiHand");
             Assert.Equal((TranscriptionStyle.Handwriting, HandwritingFont.GochiHand, HandwritingPen.Marker),
                 (board.Window.Settings.Transcription, board.Window.Settings.HandwritingFont, board.Window.Settings.HandwritingPen));
@@ -189,8 +192,8 @@ public sealed class ShortcutAndLookTests
 
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
-    private static void Press(Window window, Key key, RawInputModifiers modifiers = RawInputModifiers.None) =>
-        window.KeyPress(key, modifiers, key switch
+    private static void Press(PreferencesPanel panel, Key key, RawInputModifiers modifiers = RawInputModifiers.None) =>
+        ((Window)TopLevel.GetTopLevel(panel)!).KeyPress(key, modifiers, key switch
         {
             Key.Q => PhysicalKey.Q,
             Key.J => PhysicalKey.J,

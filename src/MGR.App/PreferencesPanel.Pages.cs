@@ -15,7 +15,7 @@ namespace MGR.App;
 /// Seções das Preferências (navegação à esquerda, uma página por vez) e os cartões das galerias: tema,
 /// aparência da transcrição e tinta, cada um com uma prévia do que a escolha faz.
 /// </summary>
-public partial class PreferencesWindow
+public partial class PreferencesPanel
 {
     private const double TileWidth = 168;
 
@@ -46,7 +46,7 @@ public partial class PreferencesWindow
         ShowSection(0);
 
         // As galerias rolam até a opção escolhida ao carregar: a página abre do topo.
-        Opened += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() => PageScroll.Offset = default, Avalonia.Threading.DispatcherPriority.Loaded);
+        Loaded += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() => PageScroll.Offset = default, Avalonia.Threading.DispatcherPriority.Loaded);
     }
 
     /// <summary>Mostra uma seção (0 = Aparência … 4 = Atalhos) e volta a rolagem para o topo.</summary>

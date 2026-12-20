@@ -59,7 +59,7 @@ public sealed class NavigationTests
     public Task WheelCanStillZoomWhenChosenInPreferences() =>
         BoardDriver.RunAsync(board =>
         {
-            PreferencesWindow preferences = board.Window.OpenPreferences();
+            PreferencesPanel preferences = board.Window.OpenPreferences();
             preferences.WheelBox.SelectedIndex = 1;
             Assert.Equal(WheelAction.Zoom, board.Window.Settings.WheelAction);
             preferences.Close();

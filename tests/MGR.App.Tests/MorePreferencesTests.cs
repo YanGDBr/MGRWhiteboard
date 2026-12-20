@@ -50,14 +50,14 @@ public sealed class MorePreferencesTests(ITestOutputHelper output)
     public Task InkAndCurveChoicesReachTheBoardAndAreSaved() =>
         BoardDriver.RunAsync(board =>
         {
-            PreferencesWindow preferences = board.Window.OpenPreferences();
+            PreferencesPanel preferences = board.Window.OpenPreferences();
 
             // Cada tinta tem um cartão com prévia, e cada técnica um botão.
             Assert.Equal(Enum.GetValues<InkLook>().Length, preferences.InkLookBox.ItemCount);
             Assert.Equal(Enum.GetValues<InkCurve>().Length, preferences.CurveBox.ItemCount);
 
             preferences.InkLookBox.SelectedIndex = Array.IndexOf(Enum.GetValues<InkLook>(), InkLook.GoogleInk);
-            preferences.CurveBox.SelectedIndex = Array.IndexOf(PreferencesWindow.Curves, InkCurve.BSpline);
+            preferences.CurveBox.SelectedIndex = Array.IndexOf(PreferencesPanel.Curves, InkCurve.BSpline);
             BoardCanvas canvas = board.Window.Board;
             Assert.Equal((InkLook.GoogleInk, InkCurve.BSpline), (canvas.InkLook, canvas.InkCurve));
             Assert.True(preferences.CurveRow.IsEnabled);
@@ -113,13 +113,13 @@ public sealed class MorePreferencesTests(ITestOutputHelper output)
     public Task TheMainRecognitionEngineCanBeChosenAndIsSaved() =>
         BoardDriver.RunAsync(board =>
         {
-            PreferencesWindow preferences = board.Window.OpenPreferences();
+            PreferencesPanel preferences = board.Window.OpenPreferences();
             Assert.Equal(Enum.GetValues<RecognitionEngine>().Length, preferences.EngineBox.ItemCount);
             // O combinado com a revisão experimental é o padrão.
             Assert.Equal(RecognitionEngine.Combined, board.Window.Settings.Engine);
             Assert.True(board.Window.Settings.RecognitionOptions.Experimental);
 
-            preferences.EngineBox.SelectedIndex = Array.IndexOf(PreferencesWindow.Engines, RecognitionEngine.Ink2Latex);
+            preferences.EngineBox.SelectedIndex = Array.IndexOf(PreferencesPanel.Engines, RecognitionEngine.Ink2Latex);
             Assert.Equal(RecognitionEngine.Ink2Latex, board.Window.Settings.Engine);
 
             string path = Path.Combine(Path.GetTempPath(), $"mgr-prefs-{Guid.NewGuid():N}.json");
@@ -147,7 +147,7 @@ public sealed class MorePreferencesTests(ITestOutputHelper output)
     public Task PreferencesReachTheBoardAndTheInterface() =>
         BoardDriver.RunAsync(board =>
         {
-            PreferencesWindow preferences = board.Window.OpenPreferences();
+            PreferencesPanel preferences = board.Window.OpenPreferences();
             preferences.InkLookBox.SelectedIndex = Array.IndexOf(Enum.GetValues<InkLook>(), InkLook.Calligraphy);
             preferences.StabilizerSlider.Value = 0.8;
             preferences.PaperBox.SelectedIndex = 1;
@@ -169,7 +169,8 @@ public sealed class MorePreferencesTests(ITestOutputHelper output)
             Assert.Equal(1.3, Assert.IsType<ScaleTransform>(board.Window.BottomPanel.RenderTransform).ScaleX, 6);
             Assert.Equal(new RelativePoint(0.5, 1, RelativeUnit.Relative), board.Window.BottomPanel.RenderTransformOrigin);
 
-            // A roda rápida anda o dobro.
+            // A roda rápida anda o dobro (com o painel fechado, que cobre a lousa).
+            preferences.Close();
             Point start = canvas.ViewOrigin;
             board.Wheel(new Point(300, 200), new Vector(0, -1));
             Assert.Equal(start.Y + 120, canvas.ViewOrigin.Y, 3);
@@ -188,7 +189,6 @@ public sealed class MorePreferencesTests(ITestOutputHelper output)
                 File.Delete(path);
             }
 
-            preferences.Close();
             board.Key(Key.P);
             board.DragOnBoard([.. Enumerable.Range(0, 50).Select(i => new Point(120 + (i * 6), 200 + (30 * Math.Sin(i * 0.4))))]);
             output.WriteLine(board.Snapshot("prefs-calligraphy-cream-hud.png"));

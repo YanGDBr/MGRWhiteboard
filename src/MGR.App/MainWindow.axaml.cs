@@ -28,10 +28,10 @@ public partial class MainWindow : Window
     private readonly DateTimeOffset _sessionStart = DateTimeOffset.Now;
     private readonly string _settingsPath;
     private AppSettings _settings;
-    private PreferencesWindow? _preferencesWindow;
+    private PreferencesPanel? _preferences;
     private HandwritingProfile _profile;
     private ISymbolClassifier _shapes;
-    private HandwritingWindow? _profileWindow;
+    private HandwritingPanel? _profileWindow;
 
     public MainWindow()
         : this(BoardFileSession.DefaultRecoveryPath)
@@ -95,6 +95,7 @@ public partial class MainWindow : Window
         ZoomFitButton.Click += (_, _) => Board.FitToContent();
         Board.ScaleChanged += (_, _) => ZoomText.Text = $"{Math.Round(Board.ViewScale * 100)}%";
         SetUpToast();
+        SetUpOverlay();
         Board.SymbolContextRequested += (_, e) => ShowSymbolMenu(e);
         Board.DoubtPanelRequested += (_, target) => ShowDoubtPanel(target);
         DoubtPopup.Closed += (_, _) =>
@@ -151,6 +152,12 @@ public partial class MainWindow : Window
 
     private void OnShortcut(object? sender, KeyEventArgs e)
     {
+        // Com um painel aberto por cima, as teclas são dele (a Esc que ele não usar fecha o painel).
+        if (IsOverlayOpen)
+        {
+            return;
+        }
+
         if (e.Key == Key.Escape && CloseDoubtPanel())
         {
             e.Handled = true;
@@ -344,21 +351,25 @@ public partial class MainWindow : Window
         SecondOpinionReaders.JuryFor(_settings.Engine));
 
     /// <summary>Abre "Minha caligrafia"; opcionalmente já com um símbolo e um desenho para ensinar.</summary>
-    internal void OpenHandwritingProfile(string? shapeClass = null, IReadOnlyList<IReadOnlyList<MGR.Core.Geometry.InkPoint>>? strokes = null)
+    internal HandwritingPanel OpenHandwritingProfile(string? shapeClass = null, IReadOnlyList<IReadOnlyList<MGR.Core.Geometry.InkPoint>>? strokes = null)
     {
-        // Uma janela só: duas cópias do perfil abertas ao mesmo tempo apagariam os exemplos uma da outra.
+        // Um painel só: duas cópias do perfil abertas ao mesmo tempo apagariam os exemplos uma da outra.
         if (_profileWindow is { } open)
         {
             open.Teach(shapeClass, strokes);
-            open.Activate();
-            return;
+            return open;
         }
 
-        var window = new HandwritingWindow(_profile, _profilePath, _defaultTemplates, shapeClass, strokes);
-        window.ProfileChanged += (_, profile) => UseProfile(profile);
-        window.Closed += (_, _) => _profileWindow = null;
-        _profileWindow = window;
-        window.Show(this);
+        var panel = new HandwritingPanel(_profile, _profilePath, _defaultTemplates, shapeClass, strokes);
+        panel.ProfileChanged += (_, profile) => UseProfile(profile);
+        panel.Closed += (_, _) =>
+        {
+            _profileWindow = null;
+            HideOverlay(panel);
+        };
+        _profileWindow = panel;
+        ShowOverlay(panel, panel.Close);
+        return panel;
     }
 
     private void ShowSymbolMenu(SymbolContextEventArgs e)
@@ -440,7 +451,7 @@ public partial class MainWindow : Window
             items.Add(Item(Text("Menu.FrameExpression"), () => FrameExpression(symbol.Expression)));
             items.Add(Item(Text("Menu.RestoreInk"), () => _history.Execute(DocumentCommands.RestoreInk(document, symbol.Expression.Id))));
             // Só símbolos que existem em "Minha caligrafia" (o ponto da multiplicação é reconhecido pela forma).
-            if (HandwritingWindow.RepertoireEntryFor(symbol.Text) is not null)
+            if (HandwritingPanel.RepertoireEntryFor(symbol.Text) is not null)
             {
                 items.Add(Item(Text("Menu.Teach"), () => OpenHandwritingProfile(symbol.Text, ink)));
             }
@@ -490,21 +501,24 @@ public partial class MainWindow : Window
     /// <summary>Preferências em uso (exposto para os testes de interface).</summary>
     internal AppSettings Settings => _settings;
 
-    /// <summary>Abre as preferências (uma janela só); cada mudança vale na hora e é salva.</summary>
-    internal PreferencesWindow OpenPreferences()
+    /// <summary>Abre as preferências por cima da lousa (um painel só); cada mudança vale na hora e é salva.</summary>
+    internal PreferencesPanel OpenPreferences()
     {
-        if (_preferencesWindow is { } open)
+        if (_preferences is { } open)
         {
-            open.Activate();
             return open;
         }
 
-        var window = new PreferencesWindow(_settings);
-        window.SettingsChanged += (_, settings) => UpdateSettings(settings, fromPreferences: true);
-        window.Closed += (_, _) => _preferencesWindow = null;
-        _preferencesWindow = window;
-        window.Show(this);
-        return window;
+        var panel = new PreferencesPanel(_settings);
+        panel.SettingsChanged += (_, settings) => UpdateSettings(settings, fromPreferences: true);
+        panel.Closed += (_, _) =>
+        {
+            _preferences = null;
+            HideOverlay(panel);
+        };
+        _preferences = panel;
+        ShowOverlay(panel, panel.Close);
+        return panel;
     }
 
     /// <summary>Salva e aplica as preferências: tema, letras, caneta, reconhecimento e tempo de conversão.</summary>
@@ -538,7 +552,7 @@ public partial class MainWindow : Window
 
         if (!fromPreferences)
         {
-            _preferencesWindow?.ShowSettings(_settings);
+            _preferences?.ShowSettings(_settings);
         }
     }
 

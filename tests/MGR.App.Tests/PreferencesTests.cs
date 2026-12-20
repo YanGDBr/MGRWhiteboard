@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Styling;
 
+using MGR.App.Board;
 using MGR.App.Settings;
 using MGR.Rendering;
 using MGR.Rendering.Handwriting;
@@ -10,6 +11,79 @@ namespace MGR.App.Tests;
 /// <summary>Preferências: gravação tolerante e efeito imediato na janela real (headless).</summary>
 public sealed class PreferencesTests
 {
+    [Fact]
+    public Task PreferencesOpenInsideTheWindowAndCloseByButtonEscapeOrOutsideClick() =>
+        BoardDriver.RunAsync(board =>
+        {
+            MainWindow window = board.Window;
+            PreferencesPanel preferences = window.OpenPreferences();
+
+            // Dentro da janela principal, sem abrir outra.
+            Assert.True(window.IsOverlayOpen);
+            Assert.Same(preferences, window.OverlayContent);
+            Assert.Same(window, Avalonia.Controls.TopLevel.GetTopLevel(preferences));
+            Assert.Same(preferences, window.OpenPreferences());
+            board.Snapshot("preferences-overlay.png");
+
+            // As teclas das ferramentas não valem com o painel aberto; a Esc fecha.
+            BoardTool tool = window.Board.Tool;
+            board.Key(Avalonia.Input.Key.E);
+            Assert.Equal(tool, window.Board.Tool);
+            board.Key(Avalonia.Input.Key.Escape);
+            Assert.False(window.IsOverlayOpen);
+
+            // Pelo ✕.
+            preferences = window.OpenPreferences();
+            preferences.CloseButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+            Assert.False(window.IsOverlayOpen);
+            Assert.Null(window.OverlayContent);
+
+            // Pelo clique fora do cartão (no canto da janela).
+            preferences = window.OpenPreferences();
+            Avalonia.Headless.HeadlessWindowExtensions.MouseDown(window, new Point(4, 4), Avalonia.Input.MouseButton.Left);
+            Avalonia.Headless.HeadlessWindowExtensions.MouseUp(window, new Point(4, 4), Avalonia.Input.MouseButton.Left);
+            Assert.False(window.IsOverlayOpen);
+
+            // Uma mudança feita no painel vale na hora.
+            preferences = window.OpenPreferences();
+            preferences.SnapCheck.IsChecked = !window.Settings.SnapToGuides;
+            Assert.Equal(preferences.SnapCheck.IsChecked, window.Settings.SnapToGuides);
+            preferences.Close();
+            Assert.False(window.IsOverlayOpen);
+            return Task.CompletedTask;
+        });
+
+    [Fact]
+    public Task HandwritingAndCalibrationAlsoOpenInsideTheWindow() =>
+        BoardDriver.RunAsync(board =>
+        {
+            MainWindow window = board.Window;
+            HandwritingPanel handwriting = window.OpenHandwritingProfile();
+            Assert.Same(handwriting, window.OverlayContent);
+            Assert.Same(window, Avalonia.Controls.TopLevel.GetTopLevel(handwriting));
+
+            // Abrir as preferências troca o painel (um por vez).
+            window.OpenPreferences();
+            Assert.IsType<PreferencesPanel>(window.OverlayContent);
+            window.CloseOverlay();
+            handwriting = window.OpenHandwritingProfile();
+
+            // A calibração abre dentro de "Minha caligrafia"; a Esc fecha só ela, e a segunda Esc fecha o painel.
+            CalibrationPanel calibration = handwriting.OpenCalibration();
+            Assert.True(handwriting.CalibrationHost.IsVisible);
+            board.Key(Avalonia.Input.Key.Escape);
+            Assert.False(handwriting.CalibrationHost.IsVisible);
+            Assert.True(window.IsOverlayOpen);
+            board.Key(Avalonia.Input.Key.Escape);
+            Assert.False(window.IsOverlayOpen);
+
+            // O ✕ também fecha.
+            handwriting = window.OpenHandwritingProfile();
+            handwriting.CloseButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+            Assert.False(window.IsOverlayOpen);
+            return Task.CompletedTask;
+        });
+
     [Fact]
     public void SettingsSurviveSaveAndLoad()
     {
@@ -114,12 +188,12 @@ public sealed class PreferencesTests
     public Task ChangingPreferencesAppliesAndSavesThem() =>
         BoardDriver.RunAsync(board =>
         {
-            PreferencesWindow preferences = board.Window.OpenPreferences();
+            PreferencesPanel preferences = board.Window.OpenPreferences();
 
             // Na escrita à mão o estilo das letras não se aplica; na tipográfica, sim.
             Assert.Equal(TranscriptionStyle.Handwriting, preferences.TranscriptionPreview.Style);
             Assert.False(preferences.LetterStyleBox.IsEnabled);
-            preferences.TranscriptionBox.SelectedIndex = Array.FindIndex(PreferencesWindow.Transcriptions, t => t.Key == "Stix");
+            preferences.TranscriptionBox.SelectedIndex = Array.FindIndex(PreferencesPanel.Transcriptions, t => t.Key == "Stix");
             Assert.True(preferences.LetterStyleBox.IsEnabled);
             Assert.Equal(TranscriptionStyle.Typeset, preferences.TranscriptionPreview.Style);
 
@@ -131,7 +205,7 @@ public sealed class PreferencesTests
             Assert.Equal(GlyphStyle.Script, board.Window.Settings.LetterStyle);
             Assert.Equal(ThemeVariant.Dark, Application.Current!.RequestedThemeVariant);
             Assert.Equal(TimeSpan.FromSeconds(3), board.Window.Recognition.IdleDelay);
-            Assert.Contains("𝓍", PreferencesWindow.Preview(GlyphStyle.Script), StringComparison.Ordinal);
+            Assert.Contains("𝓍", PreferencesPanel.Preview(GlyphStyle.Script), StringComparison.Ordinal);
 
             preferences.Close();
             Application.Current!.RequestedThemeVariant = ThemeVariant.Default;

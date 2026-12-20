@@ -1,18 +1,15 @@
-<Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:board="using:MGR.App.Board"
-        x:Class="MGR.App.HandwritingWindow"
-        Title="{DynamicResource Profile.Title}"
-        Icon="avares://MGRWhiteboard/Assets/mgrwhiteboard.ico"
-        Width="1100" Height="740"
-        Background="{DynamicResource Page.Background}"
-        WindowStartupLocation="CenterOwner">
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:board="using:MGR.App.Board"
+             x:Class="MGR.App.HandwritingPanel"
+             Background="{DynamicResource Page.Background}">
   <!--
     "Minha caligrafia" no visual do redesign: à esquerda, os símbolos em grade, por categoria, cada um
     com o número de exemplos salvos; à direita, o símbolo escolhido, as áreas de ensinar e de testar e
     os exemplos salvos, em cartões.
   -->
-  <Grid ColumnDefinitions="330,*" Margin="16">
+  <Panel>
+  <Grid ColumnDefinitions="330,*" Margin="16,16,56,16">
     <Border Grid.Column="0" Classes="card" Margin="0,0,16,0" Padding="14,12">
       <DockPanel>
         <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Profile.Symbols}" Classes="cardTitle" />
@@ -80,4 +77,13 @@
       </Grid>
     </DockPanel>
   </Grid>
-</Window>
+
+  <Button x:Name="CloseButton" Classes="tool" Margin="10" HorizontalAlignment="Right" VerticalAlignment="Top"
+          ToolTip.Tip="{DynamicResource Overlay.Close}">
+    <Path Classes="icon" Data="{StaticResource Icon.Close}" />
+  </Button>
+
+  <!-- A calibração por fórmulas abre por cima, dentro do mesmo painel. -->
+  <Border x:Name="CalibrationHost" IsVisible="False" Background="{DynamicResource Page.Background}" />
+  </Panel>
+</UserControl>

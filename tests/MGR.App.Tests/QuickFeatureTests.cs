@@ -80,8 +80,8 @@ public sealed class QuickFeatureTests
             board.Window.UpdateSettings(board.Window.Settings with { Background = BoardBackground.Grid });
             Assert.Equal(BoardBackground.Grid, board.Window.Board.BackgroundPattern);
 
-            PreferencesWindow preferences = board.Window.OpenPreferences();
-            preferences.BackgroundBox.SelectedIndex = Array.IndexOf(PreferencesWindow.Backgrounds, BoardBackground.Lined);
+            PreferencesPanel preferences = board.Window.OpenPreferences();
+            preferences.BackgroundBox.SelectedIndex = Array.IndexOf(PreferencesPanel.Backgrounds, BoardBackground.Lined);
             Assert.Equal(BoardBackground.Lined, board.Window.Settings.Background);
             preferences.Close();
             return Task.CompletedTask;

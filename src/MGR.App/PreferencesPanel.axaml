@@ -1,12 +1,9 @@
-<Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:app="using:MGR.App"
-        x:Class="MGR.App.PreferencesWindow"
-        Title="{DynamicResource Prefs.Title}"
-        Icon="avares://MGRWhiteboard/Assets/mgrwhiteboard.ico"
-        Width="940" Height="700" MinWidth="760" MinHeight="520"
-        Background="{DynamicResource Page.Background}"
-        WindowStartupLocation="CenterOwner">
+<!-- Preferências: um painel que abre por cima da lousa, dentro da janela principal. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="using:MGR.App"
+             x:Class="MGR.App.PreferencesPanel"
+             Background="{DynamicResource Page.Background}">
   <Grid ColumnDefinitions="232,*">
     <!-- Navegação entre as seções. -->
     <Border Grid.Column="0" Background="{DynamicResource Floating.Background}"
@@ -24,6 +21,11 @@
         <ListBox x:Name="SectionList" Classes="nav" SelectedIndex="0" />
       </DockPanel>
     </Border>
+
+    <Button x:Name="CloseButton" Grid.Column="1" Classes="tool" ZIndex="1" Margin="10"
+            HorizontalAlignment="Right" VerticalAlignment="Top" ToolTip.Tip="{DynamicResource Overlay.Close}">
+      <Path Classes="icon" Data="{StaticResource Icon.Close}" />
+    </Button>
 
     <ScrollViewer x:Name="PageScroll" Grid.Column="1" HorizontalScrollBarVisibility="Disabled">
       <Panel Margin="36,28,36,36" MaxWidth="760" HorizontalAlignment="Stretch">
@@ -338,4 +340,4 @@
       </Panel>
     </ScrollViewer>
   </Grid>
-</Window>
+</UserControl>

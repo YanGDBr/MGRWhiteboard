@@ -15,7 +15,7 @@ namespace MGR.App;
 /// No fim, um autoteste compara a leitura com e sem o que foi ensinado, e só então o perfil é guardado. Pode parar
 /// quando quiser: as primeiras fórmulas têm os símbolos mais usados.
 /// </summary>
-public partial class CalibrationWindow : Window
+public partial class CalibrationPanel : UserControl
 {
     /// <summary>Abaixo disto, a cópia provavelmente não é a fórmula mostrada: pede para conferir.</summary>
     private const double MinAlignment = 0.25;
@@ -29,12 +29,12 @@ public partial class CalibrationWindow : Window
     private HandwritingProfile? _learned;
 
     // Necessário para o designer visual do Avalonia.
-    public CalibrationWindow()
+    public CalibrationPanel()
         : this(HandwritingProfile.Empty)
     {
     }
 
-    public CalibrationWindow(HandwritingProfile profile)
+    public CalibrationPanel(HandwritingProfile profile)
     {
         InitializeComponent();
         _start = profile ?? throw new ArgumentNullException(nameof(profile));
@@ -44,8 +44,24 @@ public partial class CalibrationWindow : Window
         NextButton.Click += async (_, _) => await NextAsync();
         FinishButton.Click += async (_, _) => await FinishAsync();
         Pad.StrokesChanged += (_, _) => _askedToCheck = false;
+
+        // Esc fecha só a calibração, sem fechar "Minha caligrafia" por trás.
+        KeyDown += (_, e) =>
+        {
+            if (e.Key == Avalonia.Input.Key.Escape)
+            {
+                Close();
+                e.Handled = true;
+            }
+        };
         ShowFormula();
     }
+
+    /// <summary>Disparado ao fechar: ao guardar, ao descartar ou com Esc.</summary>
+    public event EventHandler? Closed;
+
+    /// <summary>Fecha a calibração; quem a mostra tira-a da tela ao receber <see cref="Closed"/>.</summary>
+    public void Close() => Closed?.Invoke(this, EventArgs.Empty);
 
     /// <summary>Perfil com o que foi ensinado, quando a pessoa decide guardar.</summary>
     public event EventHandler<HandwritingProfile>? Learned;
@@ -101,9 +117,9 @@ public partial class CalibrationWindow : Window
         _finished = true;
         SkipButton.IsVisible = ClearButton.IsVisible = Pad.IsEnabled = NextButton.IsEnabled = FinishButton.IsEnabled = false;
         Message.Text = Text("Calibration.Testing");
-        HandwritingProfile learned = _copies.Aggregate(_start, (p, c) => Calibration.Absorb(p, c.Formula, c.Alignment, HandwritingWindow.RepertoireEntryFor));
+        HandwritingProfile learned = _copies.Aggregate(_start, (p, c) => Calibration.Absorb(p, c.Formula, c.Alignment, HandwritingPanel.RepertoireEntryFor));
         Calibration.Copy[] copies = [.. _copies];
-        (int before, int after, int total) = await Task.Run(() => Calibration.Check(_start, copies, _model, HandwritingWindow.RepertoireEntryFor));
+        (int before, int after, int total) = await Task.Run(() => Calibration.Check(_start, copies, _model, HandwritingPanel.RepertoireEntryFor));
         _learned = learned;
         Message.Text = Format(after >= before ? "Calibration.Better" : "Calibration.Worse", before, after, total, learned.Samples.Length - _start.Samples.Length);
         NextButton.Content = Text("Calibration.Save");

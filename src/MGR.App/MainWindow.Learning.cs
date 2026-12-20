@@ -120,7 +120,7 @@ public partial class MainWindow
         }
 
         IReadOnlyList<IReadOnlyList<InkPoint>> ink = InkOf(document, target.Strokes);
-        return ink.Count == 0 || HandwritingWindow.RepertoireEntryFor(reading) is not { } entry
+        return ink.Count == 0 || HandwritingPanel.RepertoireEntryFor(reading) is not { } entry
             || MGR.Recognition.Neural.NeuralShapeClassifier.LabelOf(entry) != reading
             ? profile
             : profile.AddCorrection(entry, ink);

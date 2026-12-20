@@ -55,7 +55,7 @@ public sealed class VisualTests
             // As mesmas fórmulas em cada aparência, para comparar: álgebra, física, química e símbolos variados.
             // Com letra grande, só as primeiras, para ver o traço de perto.
             Application.Current!.RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
-            var choice = PreferencesWindow.Transcriptions.First(t => t.Key == look);
+            var choice = PreferencesPanel.Transcriptions.First(t => t.Key == look);
             board.Window.Board.UseTranscription(new MGR.App.Board.TranscriptionLook(choice.Style, choice.Pen, choice.Font, MGR.Rendering.LetterStyle.Italic));
             string[] formulas = size > 40 ? ["x^2 + 2x = 3   y = ax + b", "N_2 + 3H_2 <=> 2NH_3", "ρ = m/V   ω = 2π/T"] :
             [
@@ -101,11 +101,16 @@ public sealed class VisualTests
         });
 
     [Fact]
-    public Task PreferencesWindowRenders() =>
+    public Task PreferencesPanelRenders() =>
         HeadlessApp.Session.Dispatch(
             () =>
             {
-                var window = new PreferencesWindow(new MGR.App.Settings.AppSettings { LetterStyle = MGR.Rendering.GlyphStyle.Script }) { Width = 560, Height = 2300 };
+                var window = new Avalonia.Controls.Window
+                {
+                    Content = new PreferencesPanel(new MGR.App.Settings.AppSettings { LetterStyle = MGR.Rendering.GlyphStyle.Script }),
+                    Width = 560,
+                    Height = 2300,
+                };
                 window.Show();
                 window.UpdateLayout();
                 Dispatcher.UIThread.RunJobs();
@@ -150,16 +155,17 @@ public sealed class VisualTests
             TestContext.Current.CancellationToken);
 
     [Fact]
-    public Task HandwritingWindowRenders() =>
+    public Task HandwritingPanelRenders() =>
         HeadlessApp.Session.Dispatch(
             () =>
             {
                 string path = Path.Combine(Path.GetTempPath(), $"mgr-visual-profile-{Guid.NewGuid():N}.json");
                 HandwritingProfile profile = HandwritingProfile.Empty;
-                var window = new HandwritingWindow(profile, path, DefaultTemplates.Create()) { Width = 1100, Height = 740 };
+                var panel = new HandwritingPanel(profile, path, DefaultTemplates.Create());
+                var window = new Avalonia.Controls.Window { Content = panel, Width = 1100, Height = 740 };
                 window.Show();
                 window.UpdateLayout();
-                Point origin = window.TeachPad.TranslatePoint(new Point(0, 0), window) ?? default;
+                Point origin = panel.TeachPad.TranslatePoint(new Point(0, 0), window) ?? default;
                 window.MouseDown(origin + new Point(40, 40), MouseButton.Left);
                 for (int i = 1; i <= 20; i++)
                 {

@@ -111,7 +111,7 @@ public partial class MainWindow
                 SelectTool(BoardTool.Solids);
                 SetSolidKind(kind);
             })));
-        commands.AddRange(PreferencesWindow.Backgrounds.Select(background =>
+        commands.AddRange(PreferencesPanel.Backgrounds.Select(background =>
             new AppCommand(Format("Command.Background", Text($"Background.{background}")), string.Empty,
                 () => UpdateSettings(_settings with { Background = background }))));
         commands.AddRange(

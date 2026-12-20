@@ -224,7 +224,7 @@ public partial class MainWindow
     /// <summary>Fundos da lousa no menu, com o atual marcado.</summary>
     private void UpdateBackgroundMenu()
     {
-        BackgroundMenuItem.ItemsSource = PreferencesWindow.Backgrounds.Select(background =>
+        BackgroundMenuItem.ItemsSource = PreferencesPanel.Backgrounds.Select(background =>
         {
             var item = new MenuItem
             {
