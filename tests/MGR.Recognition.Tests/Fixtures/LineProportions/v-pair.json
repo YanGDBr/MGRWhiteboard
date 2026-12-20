@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "writer": "synthetic",
+  "split": "train",
+  "device": "synthetic",
+  "expected": "Vv",
+  "createdAt": "2026-12-19T00:00:00Z",
+  "strokes": [
+    {"id":"0","points":[[0,0,0],[24,100,9],[48,4,18]]},
+    {"id":"1","points":[[60,55,27],[73,100,36],[86,56.8,45]]}
+  ],
+  "symbols": []
+}

@@ -255,15 +255,19 @@ public sealed partial class RecognitionCoordinator
         }
 
         ExpressionRecognizer recognizer = _recognizer;
+        RegionSnapshot? nearby = recognizer.Options.Experimental && recognizer.Options.UseNearbyCorrections
+            && Document.Decisions.Any(d => d.Kind == SymbolDecisionKind.Label)
+            ? RegionSnapshot.Capture(Document, area.Inflate(6 * snapshot.Strokes.Max(s => s.Bounds.Height)))
+            : null;
         int generation = _recognizerGeneration;
         Interlocked.Increment(ref _pendingApplications);
-        LastRecognition = Task.Run(() => recognizer.Recognize(snapshot))
+        LastRecognition = Task.Run(() => recognizer.Recognize(snapshot, nearby))
             .ContinueWith(
                 task => Dispatcher.UIThread.Post(() =>
                 {
                     try
                     {
-                        Apply(snapshot, generation, task);
+                        Apply(snapshot, nearby, generation, task);
                     }
                     finally
                     {
@@ -273,7 +277,7 @@ public sealed partial class RecognitionCoordinator
                 TaskScheduler.Default);
     }
 
-    private void Apply(RegionSnapshot snapshot, int generation, Task<RegionRecognition> task)
+    private void Apply(RegionSnapshot snapshot, RegionSnapshot? nearby, int generation, Task<RegionRecognition> task)
     {
         LastOutcome = "recebida";
         if (task.IsFaulted)
@@ -283,7 +287,7 @@ public sealed partial class RecognitionCoordinator
             return;
         }
 
-        bool staleByEdit = !snapshot.IsCurrent(Document) || generation != _recognizerGeneration;
+        bool staleByEdit = !snapshot.IsCurrent(Document) || nearby?.IsCurrent(Document) == false || generation != _recognizerGeneration;
         if (staleByEdit)
         {
             LastOutcome = "vencida";

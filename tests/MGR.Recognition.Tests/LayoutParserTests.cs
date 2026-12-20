@@ -11,6 +11,59 @@ namespace MGR.Recognition.Tests;
 /// <summary>Casos de posição apontados na revisão, com símbolos e caixas controlados.</summary>
 public sealed class LayoutParserTests
 {
+    private static string Experimental(params SymbolHypothesis[] symbols) =>
+        MathText.Format(LayoutParser.Parse(symbols, experimental: true));
+
+    [Fact]
+    public void NineAndQShareTheShapeButOnlyQDescends()
+    {
+        Assert.Equal("9q+3q=12q", Experimental(
+            Neural("9", 123, 137, 173, 244), Neural("9", 199, 203, 223, 271), Neural("+", 245, 131, 300, 192),
+            Neural("3", 337, 126, 366, 217), Neural("9", 386, 182, 415, 260), Neural("=", 462, 160, 517, 190),
+            Neural("1", 550, 126, 590, 200), Neural("2", 603, 120, 660, 204), Neural("9", 670, 168, 699, 235)));
+        Assert.Equal("90q+10q=100q", Experimental(
+            Neural("9", 268, 320, 298, 411), Neural("0", 318, 321, 351, 393), Neural("9", 353, 360, 375, 427),
+            Neural("+", 400, 317, 435, 383), Neural("1", 448, 322, 485, 386), Neural("0", 491, 322, 530, 383),
+            Neural("9", 521, 355, 547, 417), Neural("=", 556, 336, 590, 352), Neural("1", 603, 320, 649, 389),
+            Neural("0", 650, 337, 678, 388), Neural("0", 682, 334, 717, 393), Neural("9", 724, 372, 752, 426)));
+        Assert.Equal("90q+3q=93q", Experimental(
+            Neural("9", 69, 56, 118, 140), Neural("0", 125, 58, 159, 119), Neural("9", 173, 94, 194, 177),
+            Neural("+", 212, 83, 245, 118), Neural("3", 262, 61, 291, 119), Neural("9", 300, 106, 330, 164),
+            Neural("=", 350, 88, 381, 103), Neural("9", 388, 60, 420, 139), Neural("3", 423, 59, 454, 124),
+            Neural("9", 464, 110, 495, 177)));
+    }
+
+    [Theory]
+    [InlineData("v", "V·v=Vv")]
+    [InlineData("c", "C·c=Cc")]
+    public void HeightContrastWorksWithoutDigits(string letter, string expected)
+    {
+        SymbolHypothesis[] line = [Neural(letter, 117, 92, 185, 239), Neural("·", 210, 170, 216, 176),
+            Neural(letter, 248, 162, 289, 213), Neural("=", 309, 160, 340, 183),
+            Neural(letter, 360, 106, 411, 194), Neural(letter, 419, 155, 446, 190)];
+        Assert.NotEqual(expected, Parse(line));
+        Assert.Equal(expected, Experimental(line));
+    }
+
+    [Fact]
+    public void ProportionsRespectScriptsAndDecisions()
+    {
+        Assert.Equal("Vv", Experimental(Neural("v", 0, 0, 40, 100), Neural("v", 45, 56, 67, 100)));
+        Assert.Equal("Cc", Experimental(Neural("c", 0, 0, 40, 100), Neural("c", 45, 56, 67, 100)));
+        Assert.Equal("C·c=Cc", Experimental(Neural("c", 117, 286, 178, 395), Neural("·", 202, 350, 209, 357),
+            Neural("c", 238, 350, 282, 389), Neural("=", 300, 339, 332, 355),
+            Neural("c", 350, 286, 404, 381), Neural("c", 416, 336, 445, 383)));
+        Assert.Equal("v_{9}", Experimental(Neural("v", 0, 0, 30, 70), Neural("9", 32, 56, 51, 95)));
+        Assert.Equal("v^{v}", Experimental(Neural("v", 0, 0, 30, 70), Neural("v", 32, -14, 51, 12)));
+        Assert.Equal("99", Experimental(Neural("9", 0, 0, 35, 90), Neural("9", 39, 2, 70, 88)));
+        var longNine = new SymbolHypothesis([Stroke(0, 0, 30, 92)],
+            [new ShapeCandidate("q", 0.2, false, 0.8), new ShapeCandidate("9", 1.6, false, 0.2)]);
+        Assert.Equal("90", Experimental(longNine, Neural("0", 44, 1, 80, 72)));
+        Assert.Equal("q", Experimental(longNine));
+        Assert.Equal("39", Experimental(Neural("3", 0, 0, 30, 70),
+            new SymbolHypothesis([Stroke(33, 30, 54, 96)], [], "9")));
+    }
+
     [Fact]
     public void NegativeExponentKeepsTheMinusInTheExponent() =>
         Assert.Equal("x^{−2}", Parse(

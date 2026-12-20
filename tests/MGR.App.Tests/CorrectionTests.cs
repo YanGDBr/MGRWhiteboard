@@ -7,6 +7,35 @@ namespace MGR.App.Tests;
 /// <summary>Correção por símbolo com o clique direito, na janela real (headless).</summary>
 public sealed class CorrectionTests
 {
+    [Theory]
+    [InlineData("x", "X", "maiúscula")]
+    [InlineData("X", "x", "minúscula")]
+    [InlineData("v", "V", "maiúscula")]
+    [InlineData("C", "c", "minúscula")]
+    [InlineData("α", "Α", "maiúscula")]
+    public Task RightClickAlwaysOffersTheOppositeCaseFirst(string source, string destination, string label) =>
+        BoardDriver.RunAsync(async board =>
+        {
+            board.Write(ShapeClasses.Digit(2), 0, 0, 30);
+            board.Write(ShapeClasses.X, 26, 8, 16);
+            board.Write(ShapeClasses.Digit(3), 48, 0, 30);
+            var history = board.Window.History;
+            var ids = history.Document.Strokes.OrderBy(s => s.StartTimeMs).Skip(1).Take(2).Select(s => s.Id).ToArray();
+            history.Execute(MGR.Core.Commands.DocumentCommands.ChooseReading(history.Document, ids, source));
+            board.Key(Key.Enter);
+            await board.SettleAsync();
+
+            var center = board.Window.Board.GlyphCenters().Single(g => g.Text == source).Center;
+            var menu = board.RightClickMenu(center);
+            string header = $"Trocar para {destination} ({label})";
+            Assert.NotEmpty(menu);
+            Assert.Equal(header, menu[0].Header);
+            Assert.DoesNotContain(menu, item => Equals(item.Header, $"Ler como {destination}"));
+            BoardDriver.Choose(menu, header);
+            await board.SettleAsync();
+            Assert.Equal([$"2{destination}3"], board.Expressions());
+        });
+
     [Fact]
     public Task ChoosingAnotherReadingFixesOnlyThatSymbol() =>
         BoardDriver.RunAsync(async board =>
@@ -62,7 +91,10 @@ public sealed class CorrectionTests
             Avalonia.Point two = board.Window.Board.GlyphCenters().Single().Center;
 
             // Qualquer outra leitura oferecida que exista em "Minha caligrafia" (o "×" e o "·" não entram).
-            Avalonia.Controls.MenuItem choice = board.RightClickMenu(two).First(m => m.Header is string h
+            var menu = board.RightClickMenu(two);
+            Assert.DoesNotContain(menu, item =>
+                item.Header is string header && header.StartsWith("Trocar para ", StringComparison.Ordinal));
+            Avalonia.Controls.MenuItem choice = menu.First(m => m.Header is string h
                 && h.StartsWith("Ler como ", StringComparison.Ordinal) && !h.EndsWith('×') && !h.EndsWith('·'));
             string reading = ((string)choice.Header!)["Ler como ".Length..];
             choice.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.MenuItem.ClickEvent));

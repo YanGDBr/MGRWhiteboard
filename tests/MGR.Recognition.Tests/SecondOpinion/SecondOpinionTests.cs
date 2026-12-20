@@ -69,6 +69,26 @@ public sealed class SecondOpinionTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void GuidedDecoderScoresAProposalOutsideTheBeamWithoutChangingRegularReads()
+    {
+        using Ink2LatexReader? reader = Ink2LatexReader.TryCreate(Path.Combine(s_modelFolder, "ink2latex-r3"));
+        if (reader is null)
+        {
+            return;
+        }
+
+        using JsonDocument golden = OpenGolden();
+        var strokes = ReadStrokes(golden.RootElement.GetProperty("cases")[0]);
+        var root = LatexReading.TryParse("123456")!;
+        var proposal = new RecognizedExpression(ExpressionStatus.Uncertain, root, [], Bounds.Empty);
+        Assert.NotEmpty(reader.TokensFor(root));
+        var results = reader.ReadGuided(strokes, proposal);
+        var forced = Assert.Single(results, r => r.Latex == "123456");
+        Assert.True(double.IsFinite(forced.Score) && forced.Score < 0);
+        Assert.DoesNotContain(reader.ReadAll(strokes, 5), r => r.Latex == "123456");
+    }
+
+    [Fact]
     public void Screen2TexImageShapeAndLatexMatchReference()
     {
         using Screen2TexReader? reader = Screen2TexReader.TryCreate(Path.Combine(s_modelFolder, "screen2tex"));

@@ -20,6 +20,10 @@ public interface IFormulaReader
     /// </summary>
     IReadOnlyList<FormulaReading> ReadCandidates(IReadOnlyList<IReadOnlyList<InkPoint>> strokes) =>
         ReadFormula(strokes) is { } reading ? [reading] : [];
+
+    /// <summary>Leitura experimental com uma proposta do reconhecedor pessoal, quando o leitor aceita uma pista.</summary>
+    IReadOnlyList<FormulaReading> ReadGuided(IReadOnlyList<IReadOnlyList<InkPoint>> strokes, RecognizedExpression proposal) =>
+        ReadCandidates(strokes);
 }
 
 /// <summary>LaTeX lido por um leitor externo e a certeza dele.</summary>

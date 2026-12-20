@@ -65,6 +65,8 @@ public sealed record AppSettings
     /// </summary>
     public RecognitionEngine Engine { get; init; } = RecognitionEngine.App;
 
+    public bool ExperimentalRecognition { get; init; }
+
     /// <summary>Tempo parado até converter a escrita, em segundos.</summary>
     public double ConvertAfterSeconds { get; init; } = 1.5;
 
@@ -169,7 +171,8 @@ public sealed record AppSettings
     [JsonIgnore]
     public RecognitionOptions RecognitionOptions => (Conversion == ConversionMode.Direct
         ? RecognitionOptions.Default
-        : RecognitionOptions.Default with { MinProbability = 0.9, MinProbabilityMargin = 0.3 }) with { Subject = Subject };
+        : RecognitionOptions.Default with { MinProbability = 0.9, MinProbabilityMargin = 0.3 }) with
+        { Subject = Subject, Experimental = ExperimentalRecognition, UseNearbyCorrections = UsePersonalProfile };
 
     /// <summary>Valores fora da faixa (arquivo editado à mão) voltam ao padrão.</summary>
     public AppSettings Sanitized() => this with

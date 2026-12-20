@@ -15,7 +15,7 @@ namespace MGR.Recognition.SecondOpinion;
 /// traços e montada de novo pelo analisador do app. Ela só é usada se a árvore montada for exatamente a que eles leram;
 /// senão fica a leitura do app. Cada símbolo continua ligado aos seus traços (correção num clique e dúvida continuam).
 /// </summary>
-public static class SecondOpinionJudge
+public static partial class SecondOpinionJudge
 {
     /// <summary>
     /// Certeza do classificador abaixo da qual um símbolo alinhado conta como trocado pela leitura externa. No máximo
@@ -102,6 +102,11 @@ public static class SecondOpinionJudge
             return null;
         }
 
+        if (options.Experimental)
+        {
+            return ExperimentalChoice(expression, readers, classifier, options);
+        }
+
         // O app vota com peso de um leitor seguro.
         string app = MathText.Format(expression.Root);
         var votes = new Dictionary<string, (MathNode Root, double Votes)>(StringComparer.Ordinal) { [app] = (expression.Root, 1) };
@@ -125,9 +130,18 @@ public static class SecondOpinionJudge
 
         Stroke[] strokes = [.. expression.Symbols.SelectMany(s => s.Strokes)];
         int voters = readers.Count + 1;
+        // As leituras se parecem: o alinhamento de cada uma lê quase os mesmos grupos de traços.
+        classifier = new CachedClassifier(classifier);
         var scores = new List<(string Text, MathNode Root, double Score)>();
-        foreach ((string text, (MathNode root, double v)) in votes)
+        // Da mais votada para a menos. A semelhança vale no máximo 1, então uma leitura cujos votos sozinhos já
+        // perdem para a melhor nota até aqui não precisa ser ligada aos traços (é a parte demorada).
+        foreach ((string text, (MathNode root, double v)) in votes.OrderByDescending(x => x.Key == app ? double.MaxValue : x.Value.Votes))
         {
+            if (scores.Count > 0 && Math.Log(v / voters) < scores.Max(x => x.Score) - Pruned)
+            {
+                continue;
+            }
+
             double fit = text == app ? Fit(expression) : FormulaAlignment.Align(root, strokes, classifier) is { } aligned
                 && aligned.Symbols.Sum(s => s.Strokes.Length) == strokes.Length ? Fit(aligned) : 0;
             if (fit > 0)
@@ -145,6 +159,38 @@ public static class SecondOpinionJudge
         // Parte da vencedora entre as notas: perto de 1 quando ganha com folga.
         double share = 1 / scores.Sum(s => Math.Exp(s.Score - top));
         return Rebuild(expression, bestRoot, best, classifier, options, share);
+    }
+
+    /// <summary>
+    /// Folga do corte: leituras com nota máxima possível um pouco abaixo da melhor ainda entram, porque contam na parte
+    /// da vencedora (a dúvida). Abaixo disso, a parte delas é desprezível.
+    /// </summary>
+    private const double Pruned = 3;
+
+    /// <summary>Guarda a leitura de cada grupo de traços enquanto as leituras de uma fórmula são comparadas.</summary>
+    private sealed class CachedClassifier(ISymbolClassifier inner) : ISymbolClassifier
+    {
+        private readonly Dictionary<string, ImmutableArray<ShapeCandidate>> _seen = new(StringComparer.Ordinal);
+
+        public IReadOnlyList<ImmutableArray<ShapeCandidate>> ClassifyBatch(IReadOnlyList<IReadOnlyList<IReadOnlyList<InkPoint>>> drawings)
+        {
+            string[] keys = [.. drawings.Select(Key)];
+            List<int> missing = [.. Enumerable.Range(0, drawings.Count).Where(i => !_seen.ContainsKey(keys[i])).DistinctBy(i => keys[i])];
+            if (missing.Count > 0)
+            {
+                IReadOnlyList<ImmutableArray<ShapeCandidate>> read = inner.ClassifyBatch([.. missing.Select(i => drawings[i])]);
+                for (int j = 0; j < missing.Count; j++)
+                {
+                    _seen[keys[missing[j]]] = read[j];
+                }
+            }
+
+            return [.. keys.Select(k => _seen[k])];
+        }
+
+        // Os traços são os mesmos objetos em todas as leituras: a identidade de cada lista de pontos basta.
+        private static string Key(IReadOnlyList<IReadOnlyList<InkPoint>> drawing) =>
+            string.Join(',', drawing.Select(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode));
     }
 
     /// <summary>Menor semelhança de um símbolo: um símbolo que não combina pesa muito, mas não zera a leitura toda.</summary>
@@ -174,8 +220,8 @@ public static class SecondOpinionJudge
             return null;
         }
 
-        List<SymbolHypothesis> symbols = [.. alignment.Symbols.Select(s => Hypothesis(s, expression.Symbols, probability))];
-        MathNode root = LayoutParser.Parse(symbols, options.Subject);
+        List<SymbolHypothesis> symbols = [.. alignment.Symbols.Select(s => Hypothesis(s, expression.Symbols, probability, options.Experimental))];
+        MathNode root = LayoutParser.Parse(symbols, options.Subject, options.Experimental);
         if (MathText.Format(root) != expected)
         {
             return null;
@@ -191,10 +237,10 @@ public static class SecondOpinionJudge
     /// leitura externa vai para o topo; a probabilidade dela é a do classificador, ou a do leitor externo se o
     /// classificador achava menos.
     /// </summary>
-    private static SymbolHypothesis Hypothesis(AlignedFormulaSymbol aligned, ImmutableArray<SymbolHypothesis> original, double external)
+    private static SymbolHypothesis Hypothesis(AlignedFormulaSymbol aligned, ImmutableArray<SymbolHypothesis> original, double external, bool experimental = false)
     {
         string value = aligned.Expected.Value;
-        string shape = ShapeMeanings.ShapeOf(value) ?? NeuralShapeClassifier.Canonical(value);
+        string shape = experimental ? value : ShapeMeanings.ShapeOf(value) ?? NeuralShapeClassifier.Canonical(value);
         SymbolHypothesis? same = original.FirstOrDefault(s => s.Strokes.Length == aligned.Strokes.Length
             && s.Strokes.All(stroke => aligned.Strokes.Any(a => a.Id == stroke.Id)));
         ImmutableArray<ShapeCandidate> others = same?.Candidates ?? [];

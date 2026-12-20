@@ -25,6 +25,7 @@ public partial class MainWindow : Window
     private RecognitionCoordinator _recognition = null!;
     private readonly IReadOnlyList<ShapeTemplate> _defaultTemplates = DefaultTemplates.Create();
     private readonly string _profilePath;
+    private readonly DateTimeOffset _sessionStart = DateTimeOffset.Now;
     private readonly string _settingsPath;
     private AppSettings _settings;
     private PreferencesWindow? _preferencesWindow;
@@ -318,18 +319,6 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Leitura vizinha que o modelo não separa: "x" e "×", e a outra caixa de uma letra (a caixa vem do
-    /// tamanho, que pode enganar).
-    /// </summary>
-    private static string OtherCase(string text) => text switch
-    {
-        "x" => "×",
-        "×" => "x",
-        [char c] when char.IsLetter(c) => (char.IsUpper(c) ? char.ToLowerInvariant(c) : char.ToUpperInvariant(c)).ToString(),
-        _ => text,
-    };
-
-    /// <summary>
     /// Classificador de símbolos: o modelo neural com os exemplos pessoais; se o modelo não carregar,
     /// o $Q com os exemplos padrão e os pessoais.
     /// </summary>
@@ -337,7 +326,10 @@ public partial class MainWindow : Window
     {
         // Com "Usar Minha caligrafia" desligado, só o modelo (ou os exemplos padrão do $Q).
         HandwritingProfile used = _settings.UsePersonalProfile ? profile : HandwritingProfile.Empty;
-        return (ISymbolClassifier?)NeuralShapeClassifier.CreateDefault()?.WithProfile(used) ?? used.CreateRecognizer(_defaultTemplates);
+        ISymbolClassifier classifier = (ISymbolClassifier?)NeuralShapeClassifier.CreateDefault()?.WithProfile(used) ?? used.CreateRecognizer(_defaultTemplates);
+        return _settings.ExperimentalRecognition && !used.Samples.IsEmpty
+            ? new TrajectoryClassifier(classifier, used, _sessionStart)
+            : classifier;
     }
 
     /// <summary>Reconhecedor com o que a pessoa ensinou além do desenho: tamanho de maiúscula e agrupamento.</summary>
@@ -395,16 +387,24 @@ public partial class MainWindow : Window
             IReadOnlyList<IReadOnlyList<MGR.Core.Geometry.InkPoint>> ink =
                 [.. symbol.Strokes.Select(document.FindStroke).OfType<MGR.Core.Ink.Stroke>().Select(s => (IReadOnlyList<MGR.Core.Geometry.InkPoint>)s.Points)];
 
+            // A outra caixa vem sempre em primeiro lugar, mesmo fora das hipóteses do motor.
+            // A multiplicação continua disponível separadamente para a variável x.
+            string opposite = symbol.Text is [char c] && char.IsLetter(c)
+                ? (char.IsUpper(c) ? char.ToLowerInvariant(c) : char.ToUpperInvariant(c)).ToString()
+                : symbol.Text;
             IEnumerable<string> readings = ink.Count == 0 ? [] : _shapes.ClassifyBatch([ink])[0]
                 .Where(c => !c.IsJunk)
                 .SelectMany(c => c.HasProbability ? [c.ShapeClass] : ShapeMeanings.For(c.ShapeClass))
-                .Prepend(OtherCase(symbol.Text))
+                .Prepend(symbol.Text switch { "x" => "×", "×" => "x", _ => symbol.Text })
+                .Prepend(opposite)
                 .Where(m => m != symbol.Text && m != "—")
-                .Distinct()
+                .Distinct(StringComparer.Ordinal)
                 .Take(5);
             foreach (string reading in readings)
             {
-                items.Add(Item(Format("Menu.ReadAs", reading), () => ChooseReading([symbol], reading)));
+                string key = reading != opposite ? "Menu.ReadAs"
+                    : char.IsUpper(reading[0]) ? "Menu.ToUppercase" : "Menu.ToLowercase";
+                items.Add(Item(Format(key, reading), () => ChooseReading([symbol], reading)));
                 if (SimilarTo(symbol, reading) is { Count: > 0 } similar)
                 {
                     items.Add(Item(Format("Menu.ReadAllAs", reading, similar.Count + 1), () => ChooseReading([symbol, .. similar], reading)));
@@ -524,7 +524,7 @@ public partial class MainWindow : Window
         _recognition.ConvertWithDoubt = ShouldConvertWithDoubt;
         if (previous.UsePersonalProfile != _settings.UsePersonalProfile || previous.Conversion != _settings.Conversion
             || previous.Subject != _settings.Subject || previous.UseSecondOpinion != _settings.UseSecondOpinion
-            || previous.Engine != _settings.Engine)
+            || previous.Engine != _settings.Engine || previous.ExperimentalRecognition != _settings.ExperimentalRecognition)
         {
             UseProfile(_profile);
         }

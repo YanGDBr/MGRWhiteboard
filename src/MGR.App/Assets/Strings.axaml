@@ -661,6 +661,8 @@
   <sys:String x:Key="Prefs.Recognition.Subtitle">Quando e como a escrita vira notação.</sys:String>
   <sys:String x:Key="Prefs.Engine.Group">Motor de reconhecimento</sys:String>
   <sys:String x:Key="Prefs.Engine">Motor principal</sys:String>
+  <sys:String x:Key="Prefs.Experimental">Reconhecimento experimental</sys:String>
+  <sys:String x:Key="Prefs.Experimental.Tip">Compara altura, linha de base e traçado pessoal. No Combinado, também compara partes da fórmula. Desative para voltar ao modo original. Vale para as próximas leituras.</sys:String>
   <sys:String x:Key="Prefs.Engine.App">MGRWhiteboard</sys:String>
   <sys:String x:Key="Prefs.Engine.Ink2Latex">ink2latex r3</sys:String>
   <sys:String x:Key="Prefs.Engine.Screen2Tex">screen2tex</sys:String>
@@ -898,6 +900,8 @@
   <sys:String x:Key="Shape.9">9</sys:String>
 
   <!-- Correção por símbolo (clique direito) -->
+  <sys:String x:Key="Menu.ToUppercase">Trocar para {0} (maiúscula)</sys:String>
+  <sys:String x:Key="Menu.ToLowercase">Trocar para {0} (minúscula)</sys:String>
   <sys:String x:Key="Menu.ReadAs">Ler como {0}</sys:String>
   <sys:String x:Key="Menu.ReadAllAs">Ler como {0} nos {1} parecidos da lousa</sys:String>
   <sys:String x:Key="Menu.RestoreInk">Restaurar manuscrito</sys:String>

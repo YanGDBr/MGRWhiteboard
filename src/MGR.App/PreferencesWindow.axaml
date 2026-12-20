@@ -234,6 +234,13 @@
                     <TextBlock x:Name="EngineDescription" Classes="rowHint" />
                   </StackPanel>
                   <ListBox x:Name="EngineBox" Classes="segmented" />
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="{DynamicResource Prefs.Experimental}" Classes="rowTitle" />
+                      <TextBlock Text="{DynamicResource Prefs.Experimental.Tip}" Classes="rowHint" />
+                    </StackPanel>
+                    <ToggleSwitch x:Name="ExperimentalCheck" Grid.Column="1" OnContent="" OffContent="" VerticalAlignment="Center" />
+                  </Grid>
                 </StackPanel>
               </Border>
             </Border>

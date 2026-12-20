@@ -43,6 +43,12 @@ public sealed class PointCloud
     public static PointCloud FromStrokes(IReadOnlyList<IReadOnlyList<InkPoint>> strokes)
     {
         ArgumentNullException.ThrowIfNull(strokes);
+        CloudPoint[] points = OrderedPoints(strokes);
+        return new PointCloud(points, BuildLookup(points), strokes.Count);
+    }
+
+    internal static CloudPoint[] OrderedPoints(IReadOnlyList<IReadOnlyList<InkPoint>> strokes)
+    {
         var raw = new List<(double X, double Y, int Stroke)>();
         for (int s = 0; s < strokes.Count; s++)
         {
@@ -58,8 +64,7 @@ public sealed class PointCloud
         Scale(sampled);
         TranslateToCentroid(sampled);
 
-        CloudPoint[] points = [.. sampled.Select(p => new CloudPoint(p.X, p.Y, (CellIndex(p.X) * LookupSize) + CellIndex(p.Y)))];
-        return new PointCloud(points, BuildLookup(points), strokes.Count);
+        return [.. sampled.Select(p => new CloudPoint(p.X, p.Y, (CellIndex(p.X) * LookupSize) + CellIndex(p.Y)))];
     }
 
     internal double LowerBoundSquared(CloudPoint p) => Lookup[p.Cell];

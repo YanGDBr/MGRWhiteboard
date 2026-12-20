@@ -14,6 +14,8 @@ using MGR.Recognition.Shapes;
 
 // Uso: dotnet run --project tools/MGR.RecognitionBench [pasta de amostras] [--detalhes] [--analise] [--rapido] [--sem-perfil]
 // --rapido: só os classificadores neurais (o $Q leva meio segundo por amostra).
+// --comparar: original e experimental na mesma escrita, ambos com o perfil completo.
+// --experimental: ativa só o caminho novo na medição comum. --teto: diagnostica as hipóteses disponíveis.
 // --sem-perfil: a análise usa só o modelo neural (para escrita de outras pessoas, como o conjunto sintético).
 // --analise: compara cada símbolo anotado com o que o app (neural + perfil) fez e separa os erros em
 // leitura, caixa (maiúscula/minúscula), agrupamento e estrutura. Com --grupos, mostra também, para cada
@@ -42,7 +44,7 @@ if (args.Contains("--roteiro"))
 
 bool details = args.Contains("--detalhes");
 // --opcao Nome=valor (pode repetir): muda um limiar de RecognitionOptions só nesta medição, para calibrar.
-RecognitionOptions options = RecognitionOptions.Default with { };
+RecognitionOptions options = RecognitionOptions.Default with { Experimental = args.Contains("--experimental") };
 for (int i = 0; i + 1 < args.Length; i++)
 {
     if (args[i] == "--opcao")
@@ -62,6 +64,10 @@ bool combined = engineAt >= 0 && args[engineAt + 1] == "combinado";
 IReadOnlyList<MGR.Recognition.SecondOpinion.IFormulaReader> jury = combined
     ? MGR.Recognition.SecondOpinion.SecondOpinionReaders.Load(Path.Combine(root, "assets", "models", "second-opinion"))
     : [];
+if (combined && jury.Count < 2)
+{
+    throw new InvalidOperationException("O Combinado precisa dos dois modelos externos para uma comparação válida.");
+}
 MGR.Recognition.SecondOpinion.IFormulaReader? primary = engineAt < 0 || combined ? null : MGR.Recognition.SecondOpinion.SecondOpinionReaders.Create(
     args[engineAt + 1] == "screen2tex" ? MGR.Recognition.SecondOpinion.RecognitionEngine.Screen2Tex : MGR.Recognition.SecondOpinion.RecognitionEngine.Ink2Latex,
     Path.Combine(root, "assets", "models", "second-opinion")) ?? throw new InvalidOperationException("Motor não encontrado em assets/models/second-opinion.");
@@ -83,7 +89,7 @@ string[] paths = [.. args.Where((a, i) => !a.StartsWith("--", StringComparison.O
 string directory = paths.Length > 0 ? paths[0] : Path.Combine(root, "data", "samples", "train");
 var detailLines = new List<string>();
 List<InkSample> samples = [.. InkSampleStore.LoadAll(directory).Where(s => s.Expected.Length > 0)];
-HandwritingProfile profile = File.Exists(HandwritingProfileStore.DefaultPath)
+HandwritingProfile profile = !args.Contains("--sem-perfil") && File.Exists(HandwritingProfileStore.DefaultPath)
     ? HandwritingProfileStore.Load(HandwritingProfileStore.DefaultPath)
     : HandwritingProfile.Empty;
 Console.WriteLine($"{samples.Count} amostras em {directory}; perfil com {profile.Samples.Length} exemplos");
@@ -95,12 +101,94 @@ NeuralShapeClassifier neural = modelAt >= 0
         Path.Combine(args[modelAt + 1], "symbol-classifier.onnx"), Path.Combine(args[modelAt + 1], "symbol-classifier.json")))
     : NeuralShapeClassifier.CreateDefault()
         ?? throw new InvalidOperationException("Modelo neural não encontrado nos recursos de MGR.Recognition.");
-(string Name, ISymbolClassifier Classifier)[] configurations =
-[
-    .. args.Contains("--rapido") ? [] : new (string, ISymbolClassifier)[] { ("$Q + perfil", profile.CreateRecognizer(DefaultTemplates.Create())) },
-    ("neural", neural),
-    ("neural + perfil", neural.WithProfile(profile)),
-];
+RecognitionOptions personal = options with
+{
+    UppercaseThresholds = CaseSizes.Thresholds(profile.Cases),
+    PersonalPairs = profile.Pairs,
+};
+ISymbolClassifier personalized = neural.WithProfile(profile);
+var configurations = new List<(string Name, ISymbolClassifier Classifier, RecognitionOptions Options)>();
+if (args.Contains("--comparar"))
+{
+    configurations.Add(("original", personalized, personal with { Experimental = false }));
+    if (args.Contains("--etapas"))
+    {
+        var previous = personal with { Experimental = true, ReviewDisagreements = false, CompareWholeExpression = false };
+        configurations.Add(("R39", new TrajectoryClassifier(personalized, profile), previous));
+    }
+    configurations.Add(("experimental", new TrajectoryClassifier(personalized, profile), personal with { Experimental = true }));
+}
+else
+{
+    if (!args.Contains("--rapido"))
+    {
+        configurations.Add(("$Q + perfil", profile.CreateRecognizer(DefaultTemplates.Create()), personal));
+    }
+
+    configurations.Add(("neural", neural, options));
+    configurations.Add(("neural + perfil", options.Experimental ? new TrajectoryClassifier(personalized, profile) : personalized, personal));
+}
+
+if (args.Contains("--teto"))
+{
+    var readers = MGR.Recognition.SecondOpinion.SecondOpinionReaders.Load(Path.Combine(root, "assets", "models", "second-opinion"));
+    if (readers.Count < 2)
+    {
+        throw new InvalidOperationException("A análise do teto precisa do r3 e do screen2tex.");
+    }
+
+    var app = new ExpressionRecognizer(personalized, personal with { Experimental = false });
+    int local = 0, top = 0, any = 0, joined = 0, lost = 0, novel = 0, parts = 0, grouped = 0, annotated = 0;
+    foreach (InkSample sample in samples)
+    {
+        var ids = sample.Strokes.ToDictionary(s => s.Id, _ => StrokeId.New());
+        var snapshot = Snapshot(sample, ids);
+        var result = app.Recognize(snapshot);
+        string expected = Normalize(sample.Expected);
+        string fromApp = Normalize(string.Join(" ", result.Expressions.OrderBy(e => e.InkBounds.Left).Select(e => MathText.Format(e.Root))));
+        var ink = snapshot.Strokes.OrderBy(s => s.StartTimeMs).Select(s => (IReadOnlyList<InkPoint>)s.Points).ToArray();
+        var raw = readers.Select(r => r.ReadCandidates(ink)).ToArray();
+        var variants = raw.Select(r => r.Select(c => MGR.Recognition.SecondOpinion.LatexReading.TryParse(c.Latex)).ToArray()).ToArray();
+        bool Correct(MathNode? node) => node is not null && Normalize(MathText.Format(node)) == expected;
+        bool found = fromApp == expected || variants.Any(r => r.Any(Correct));
+        local += fromApp == expected ? 1 : 0;
+        top += fromApp == expected || variants.Any(r => r.Length > 0 && Correct(r[0])) ? 1 : 0;
+        any += found ? 1 : 0;
+        // Diagnóstico por amostra inteira. Não aplicar votos à primeira parte quando a região foi dividida.
+        if (result.Expressions is [var single] && single.Symbols.Sum(s => s.Strokes.Length) == snapshot.Strokes.Length
+            && snapshot.Strokes.Length <= 40 && single.Root is not SystemNode)
+        {
+            var picked = MGR.Recognition.SecondOpinion.SecondOpinionJudge.Combine(single, raw, personalized, app.Options) ?? single;
+            joined++;
+            lost += found && !Correct(picked.Root) ? 1 : 0;
+        }
+
+        if (MathTextParser.TryParse(sample.Expected, out MathNode? answer, out int _) && answer is not null)
+        {
+            string[] target = RecognitionEvaluator.Leaves(answer).Select(s => s.Value).ToArray();
+            var sequences = variants.SelectMany(r => r).OfType<MathNode>().Concat(result.Expressions.Select(e => e.Root))
+                .Select(n => RecognitionEvaluator.Leaves(n).Select(s => s.Value).ToArray()).Where(a => a.Length == target.Length).ToList();
+            // Teto otimista: dá a estrutura e a posição de cada símbolo, sem provar que os traços se alinham.
+            bool possible = target.Length > 0 && target.Select((s, i) => sequences.Any(a => a[i] == s)).All(ok => ok);
+            parts += possible ? 1 : 0;
+            novel += possible && !found ? 1 : 0;
+        }
+
+        if (!sample.Symbols.IsEmpty && sample.Symbols.SelectMany(s => s.StrokeIds).Order().SequenceEqual(ids.Keys.Order()))
+        {
+            annotated++;
+            var fixedRead = app.Recognize(Snapshot(sample, ids, useGroups: true));
+            grouped += Normalize(string.Join(" ", fixedRead.Expressions.OrderBy(e => e.InkBounds.Left)
+                .Select(e => MathText.Format(e.Root)))) == expected ? 1 : 0;
+        }
+    }
+
+    Console.WriteLine($"{samples.Count} amostras. App {local}, alguma primeira leitura {top}, qualquer hipótese {any}.");
+    Console.WriteLine($"Corretas disponíveis e perdidas no Combinado original: {lost} em {joined} regiões únicas elegíveis.");
+    Console.WriteLine($"Símbolos por posição com estrutura fornecida: {parts}, incluindo {novel} ausentes das respostas inteiras.");
+    Console.WriteLine($"App com agrupamento fornecido: {grouped}/{annotated} com anotação completa.");
+    return;
+}
 
 // --tokenizar entrada.txt saida.txt: cada linha de texto do app (MathText) vira a sequência de símbolos e estrutura
 // que o contexto da expressão usa (FormulaContext.Tokens), para treinar o modelo de linguagem em Python.
@@ -189,17 +277,19 @@ if (args.Contains("--r3"))
 {
     using var r3 = MGR.Recognition.SecondOpinion.Ink2LatexReader.TryCreate(Path.Combine(root, "assets", "models", "second-opinion", "ink2latex-r3"))
         ?? throw new InvalidOperationException("r3 não encontrado");
-    var asPrimary = new ExpressionRecognizer(neural.WithProfile(profile), options,
+    var asPrimary = new ExpressionRecognizer(personalized, personal,
         primary: MGR.Recognition.SecondOpinion.SecondOpinionReaders.Create(MGR.Recognition.SecondOpinion.RecognitionEngine.Ink2Latex, Path.Combine(root, "assets", "models", "second-opinion")));
-    var appOnly = new ExpressionRecognizer(neural.WithProfile(profile), options);
-    int greedyOk = 0, beamOk = 0, primaryOk = 0, appOk = 0;
+    var appOnly = new ExpressionRecognizer(personalized, personal);
+    int greedyOk = 0, beamOk = 0, primaryOk = 0, appOk = 0, anyBeam = 0;
     var reasons = new Dictionary<string, int>(StringComparer.Ordinal);
     foreach (InkSample sample in samples)
     {
         IReadOnlyList<InkPoint>[] ink = [.. sample.Strokes.OrderBy(x => x.Points[0].TimestampMs).Select(x => (IReadOnlyList<InkPoint>)x.Points)];
         string expected = Normalize(sample.Expected);
         string greedy = Normalize(MGR.Recognition.SecondOpinion.LatexReading.Canonical(r3.Read(ink, 1).Latex) ?? "");
-        string beam = Normalize(MGR.Recognition.SecondOpinion.LatexReading.Canonical(r3.Read(ink, 5).Latex) ?? "");
+        var beams = r3.ReadAll(ink, 5).Select(r => Normalize(MGR.Recognition.SecondOpinion.LatexReading.Canonical(r.Latex) ?? "")).ToArray();
+        string beam = beams.FirstOrDefault() ?? "";
+        anyBeam += beams.Contains(expected) ? 1 : 0;
         RegionRecognition primaryRead = asPrimary.Recognize(Snapshot(sample));
         string viaApp = Normalize(string.Join(" ", primaryRead.Expressions.OrderBy(e => e.InkBounds.Left).Select(e => MathText.Format(e.Root))));
         string app = Normalize(string.Join(" ", appOnly.Recognize(Snapshot(sample)).Expressions.OrderBy(e => e.InkBounds.Left).Select(e => MathText.Format(e.Root))));
@@ -233,6 +323,7 @@ if (args.Contains("--r3"))
     }
 
     Console.WriteLine($"{samples.Count} amostras: r3 sozinho {greedyOk} (5 feixes: {beamOk}); app com r3 principal {primaryOk}; app sozinho {appOk}");
+    Console.WriteLine($"Resposta presente em qualquer um dos cinco feixes: {anyBeam}");
     foreach ((string reason, int n) in reasons.OrderByDescending(r => r.Value))
     {
         Console.WriteLine($"  descartes: {reason}: {n}");
@@ -331,15 +422,18 @@ if (pairsAt >= 0)
 
 if (args.Contains("--analise"))
 {
-    Analyze(samples, args.Contains("--sem-perfil") ? neural : neural.WithProfile(profile), args.Contains("--grupos"), options);
+    var config = args.Contains("--sem-perfil") ? ("neural", (ISymbolClassifier)neural, options) : configurations[^1];
+    Analyze(samples, config.Item2, args.Contains("--grupos"), new ExpressionRecognizer(config.Item2, config.Item3, second, primary, jury));
     return;
 }
 
 var lines = samples.Select(s => new List<string> { s.Expected }).ToList();
 var summary = new List<string>();
-foreach ((string name, ISymbolClassifier classifier) in configurations)
+var baseline = new (bool Right, bool Converted)[samples.Count];
+foreach ((string name, ISymbolClassifier classifier, RecognitionOptions mode) in configurations)
 {
-    var recognizer = new ExpressionRecognizer(classifier, options, second, primary, jury);
+    var recognizer = new ExpressionRecognizer(classifier, mode, second, primary, jury);
+    int gained = 0, lost = 0, newMistakes = 0, prevented = 0;
     int correct = 0, convertedRight = 0, convertedWrong = 0;
     var clock = Stopwatch.StartNew();
     for (int i = 0; i < samples.Count; i++)
@@ -348,6 +442,19 @@ foreach ((string name, ISymbolClassifier classifier) in configurations)
         string text = string.Join(" ", result.Expressions.OrderBy(e => e.InkBounds.Left).Select(e => MathText.Format(e.Root)));
         bool converted = result.Expressions.Length > 0 && result.Expressions.All(e => e.Status == ExpressionStatus.Confident);
         bool right = Normalize(text) == Normalize(samples[i].Expected);
+        if (name == "original")
+        {
+            baseline[i] = (right, converted);
+        }
+        else if (name == "experimental")
+        {
+            var before = baseline[i];
+            gained += !before.Right && right ? 1 : 0;
+            lost += before.Right && !right ? 1 : 0;
+            bool mistake = !right && converted, wasMistake = !before.Right && before.Converted;
+            newMistakes += mistake && !wasMistake ? 1 : 0;
+            prevented += !mistake && wasMistake ? 1 : 0;
+        }
         correct += right ? 1 : 0;
         convertedRight += right && converted ? 1 : 0;
         convertedWrong += !right && converted ? 1 : 0;
@@ -367,6 +474,10 @@ foreach ((string name, ISymbolClassifier classifier) in configurations)
 
     summary.Add($"{name}: {correct}/{samples.Count} certas; convertidas certas {convertedRight}, convertidas erradas {convertedWrong}; "
         + $"{clock.Elapsed.TotalMilliseconds / Math.Max(1, samples.Count):F0} ms por amostra");
+    if (name == "experimental")
+    {
+        summary.Add($"Acertos ganhos {gained}, perdidos {lost}. Erros sem aviso novos {newMistakes}, evitados {prevented}.");
+    }
 }
 
 Console.WriteLine(string.Join(" | ", ["esperado", .. configurations.Select(c => c.Name)]));
@@ -413,7 +524,7 @@ static IEnumerable<string> DescribeGroup(InkSample sample, SampleSymbol symbol, 
     }
 }
 
-static RegionSnapshot Snapshot(InkSample sample, Dictionary<string, StrokeId>? ids = null)
+static RegionSnapshot Snapshot(InkSample sample, Dictionary<string, StrokeId>? ids = null, bool useGroups = false)
 {
     var document = new BoardDocument();
     var history = new CommandHistory(document);
@@ -423,13 +534,19 @@ static RegionSnapshot Snapshot(InkSample sample, Dictionary<string, StrokeId>? i
         history.Execute(DocumentCommands.AddStroke(new Stroke(id, stroke.Points, StrokeStyle.Default, StrokeKind.Formula)));
     }
 
+    if (useGroups && ids is not null)
+    {
+        history.Execute(DocumentCommands.Decide(document, [.. sample.Symbols.Select(s =>
+            new SymbolDecision(s.StrokeIds.Select(id => ids[id]), s.IsScribble ? SymbolDecisionKind.KeepInk : SymbolDecisionKind.Group))],
+            "Conferir o agrupamento anotado"));
+    }
+
     return RegionSnapshot.Capture(document, new Bounds(-1e7, -1e7, 1e7, 1e7));
 }
 
-static void Analyze(IReadOnlyList<InkSample> samples, ISymbolClassifier classifier, bool groupDetails, RecognitionOptions options)
+static void Analyze(IReadOnlyList<InkSample> samples, ISymbolClassifier classifier, bool groupDetails, ExpressionRecognizer recognizer)
 {
     var groupLines = new List<string>();
-    var recognizer = new ExpressionRecognizer(classifier, options);
     var reading = new Dictionary<string, int>(StringComparer.Ordinal);
     var letterCase = new Dictionary<string, int>(StringComparer.Ordinal);
     var grouping = new Dictionary<string, int>(StringComparer.Ordinal);

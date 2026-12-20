@@ -126,6 +126,7 @@ public partial class PreferencesWindow : Window
         AutoConvertCheck.IsCheckedChanged += (_, _) => Change(s => s with { AutoConvert = AutoConvertCheck.IsChecked == true });
         MarkDoubtfulSymbolsCheck.IsCheckedChanged += (_, _) => Change(s => s with { MarkDoubtfulSymbols = MarkDoubtfulSymbolsCheck.IsChecked == true });
         SecondOpinionCheck.IsCheckedChanged += (_, _) => Change(s => s with { UseSecondOpinion = SecondOpinionCheck.IsChecked == true });
+        ExperimentalCheck.IsCheckedChanged += (_, _) => Change(s => s with { ExperimentalRecognition = ExperimentalCheck.IsChecked == true });
         ReopenCheck.IsCheckedChanged += (_, _) => Change(s => s with { ReopenLastBoard = ReopenCheck.IsChecked == true });
         LetterStyleBox.SelectionChanged += (_, _) => Change(s => s with { LetterStyle = LetterStyles[Math.Max(0, LetterStyleBox.SelectedIndex)] });
         EngineBox.SelectionChanged += (_, _) => Change(s => s with { Engine = Engines[Math.Max(0, EngineBox.SelectedIndex)] });
@@ -158,6 +159,7 @@ public partial class PreferencesWindow : Window
         AutoConvertCheck.IsChecked = settings.AutoConvert;
         MarkDoubtfulSymbolsCheck.IsChecked = settings.MarkDoubtfulSymbols;
         SecondOpinionCheck.IsChecked = settings.UseSecondOpinion;
+        ExperimentalCheck.IsChecked = settings.ExperimentalRecognition;
         ReopenCheck.IsChecked = settings.ReopenLastBoard;
         LetterStyleBox.SelectedIndex = Array.IndexOf(LetterStyles, settings.LetterStyle);
         ConversionBox.SelectedIndex = Array.IndexOf(Conversions, settings.Conversion);

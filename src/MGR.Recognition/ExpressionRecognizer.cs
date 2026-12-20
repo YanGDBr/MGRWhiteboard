@@ -5,6 +5,7 @@ using MGR.Core.Expressions;
 using MGR.Core.Geometry;
 using MGR.Core.Ink;
 using MGR.Recognition.Layout;
+using MGR.Recognition.Profile;
 using MGR.Recognition.SecondOpinion;
 using MGR.Recognition.Shapes;
 
@@ -72,20 +73,26 @@ public sealed class ExpressionRecognizer
         _secondOpinions = secondOpinions ?? [];
         _primary = primary;
         _jury = jury ?? [];
-        _grouper = new StrokeGrouper(shapes, Options);
+        // A trajetória só arbitra divergências depois de agrupados os traços.
+        _grouper = new StrokeGrouper(ReviewProfile?.Original ?? shapes, Options);
     }
 
     public RecognitionOptions Options { get; }
 
-    public RegionRecognition Recognize(RegionSnapshot snapshot)
+    private TrajectoryClassifier? ReviewProfile => Options.Experimental && Options.ReviewDisagreements
+        && (_jury.Count > 0 || (_primary is null && _secondOpinions.Count == 0)) ? _shapes as TrajectoryClassifier : null;
+
+    public RegionRecognition Recognize(RegionSnapshot snapshot, RegionSnapshot? nearby = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
+        var local = Options.Experimental && Options.UseNearbyCorrections ? NearbyExamples.From(nearby ?? snapshot) : null;
         // Várias formas de juntar os traços, cada uma lida como fórmula inteira: fica a mais provável no conjunto (R22).
         int count = Options.UseFormulaContext && FormulaContext.Default is not null ? Math.Max(1, Options.GroupingAlternatives) : 1;
         (ImmutableArray<RecognizedExpression> Expressions, double Score) best = default;
         foreach ((IReadOnlyList<SymbolHypothesis> symbols, double cost) in _grouper.Alternatives(snapshot.Strokes, snapshot.Decisions, count))
         {
-            (ImmutableArray<RecognizedExpression> read, double score) = Read([.. symbols.Select(WithPersonalCase)], snapshot.Barriers);
+            (ImmutableArray<RecognizedExpression> read, double score) = Read(
+                [.. symbols.Select(s => WithPersonalCase(local?.Review(s) ?? s))], snapshot.Barriers);
             score -= Options.AlternativeSymbolCost * symbols.Count;
             if (best.Expressions.IsDefault || score - cost > best.Score + Options.AlternativeMargin)
             {
@@ -98,6 +105,16 @@ public sealed class ExpressionRecognizer
         if (snapshot.Decisions.IsEmpty && _jury.Count > 0)
         {
             expressions = [.. expressions.Select(WithJury)];
+            if (Options.Experimental && Options.CompareWholeExpression && snapshot.Barriers.IsEmpty
+                && CanReadTogether(best.Expressions, snapshot.Strokes.Length))
+            {
+                var ink = snapshot.Strokes.OrderBy(s => s.StartTimeMs).Select(s => (IReadOnlyList<InkPoint>)s.Points).ToArray();
+                var votes = AskReaders(ink, null);
+                if (SecondOpinionJudge.Whole(expressions, votes, ReviewProfile?.Original ?? _shapes, Options) is { } whole)
+                {
+                    expressions = [whole];
+                }
+            }
         }
         else if (snapshot.Decisions.IsEmpty && _primary is not null)
         {
@@ -107,8 +124,111 @@ public sealed class ExpressionRecognizer
         {
             expressions = [.. expressions.Select(WithSecondOpinion)];
         }
+        else if (snapshot.Decisions.IsEmpty && expressions is [var isolated] && isolated.Symbols is [var symbol]
+            && ReviewProfile is { } profile && isolated.Root is SymbolNode leaf)
+        {
+            expressions = [ReviewIsolated(isolated, symbol, leaf.Value, profile)];
+        }
 
-        return new RegionRecognition(snapshot, expressions);
+        return new RegionRecognition(snapshot, Options.Experimental ? [.. expressions.Select(ReviewDescenders)] : expressions);
+    }
+
+    private RecognizedExpression ReviewIsolated(RecognizedExpression expression, SymbolHypothesis symbol, string label,
+        TrajectoryClassifier profile)
+    {
+        if (symbol.ForcedLabel is not null || symbol.Candidates is not [var first, var second, ..]
+            || first.IsJunk || second.IsJunk || !first.HasProbability || !second.HasProbability
+            || first.ShapeClass != label || first.Probability > 0.75 || second.Probability < 0.2)
+        {
+            return expression;
+        }
+
+        double vote = profile.Preference(label, second.ShapeClass, [.. symbol.Strokes.OrderBy(s => s.StartTimeMs)
+            .Select(s => (IReadOnlyList<InkPoint>)s.Points)]);
+        // Sem referência de altura, não inverter caixa nem 9/q por uma diferença de percurso.
+        bool swap = vote >= 0.4 && !string.Equals(label, second.ShapeClass, StringComparison.OrdinalIgnoreCase)
+            && !(label is "9" or "q" && second.ShapeClass is "9" or "q");
+        if (!swap && (vote < 0 || first.Probability - second.Probability >= 0.3))
+        {
+            return expression;
+        }
+
+        var marked = new SymbolHypothesis(symbol.Strokes, swap ? [second, first, .. symbol.Candidates.Skip(2)] : symbol.Candidates)
+        {
+            NeedsReview = true,
+            UppercaseThreshold = symbol.UppercaseThreshold,
+        };
+        var root = swap ? LayoutParser.Parse([marked], Options.Subject, experimental: true) : expression.Root;
+        return expression with { Root = root, Status = ExpressionStatus.Uncertain, Symbols = [marked] };
+    }
+
+    // Um operador na borda ou uma barra atravessando a divisão sugere uma linha partida.
+    // Nunca consultar o conjunto de duas equações completas ou regiões distantes.
+    private static bool CanReadTogether(ImmutableArray<RecognizedExpression> expressions, int strokeCount)
+    {
+        if (expressions.Length is < 2 or > 4 || strokeCount > 40
+            || expressions.Any(e => e.Root is SystemNode || e.Symbols.IsEmpty))
+        {
+            return false;
+        }
+
+        var symbols = expressions.SelectMany(e => e.Symbols).ToArray();
+        double size = TypicalSize(symbols);
+        if (size <= 0 || symbols.Sum(s => s.Strokes.Length) != strokeCount
+            || expressions.Count(e => Evaluation.RecognitionEvaluator.Leaves(e.Root).Any(l => l.Value == "=")) > 1)
+        {
+            return false;
+        }
+
+        var parts = expressions.OrderBy(e => e.InkBounds.Left).ToArray();
+        for (int i = 1; i < parts.Length; i++)
+        {
+            var next = parts[i];
+            bool connected = parts.Take(i).Any(left =>
+            {
+                Bounds a = left.InkBounds, b = next.InkBounds;
+                if (a.DistanceTo(b) > 2.25 * size)
+                {
+                    return false;
+                }
+
+                bool sameLine = Math.Min(a.Bottom, b.Bottom) > Math.Max(a.Top, b.Top);
+                bool edge = IsConnector(Evaluation.RecognitionEvaluator.Leaves(left.Root).LastOrDefault()?.Value)
+                    || IsConnector(Evaluation.RecognitionEvaluator.Leaves(next.Root).FirstOrDefault()?.Value);
+                bool bar = left.Symbols.Concat(next.Symbols).Any(s => s.Bounds.Height < 0.25 * size
+                    && s.Bounds.Width >= 0.75 * size && s.Bounds.Right > Math.Max(a.Left, b.Left)
+                    && s.Bounds.Left < Math.Min(a.Right, b.Right));
+                return (sameLine && edge) || bar;
+            });
+            if (!connected)
+            {
+                return false;
+            }
+        }
+
+        return true;
+
+        static bool IsConnector(string? value) => value is "=" or "+" or "−" or "·" or "×" or "÷" or "≤" or "≥" or "<" or ">";
+    }
+
+    // A probabilidade de 9 não mede a certeza do q escolhido pela posição (ou vice-versa).
+    private static RecognizedExpression ReviewDescenders(RecognizedExpression expression)
+    {
+        var letters = Evaluation.RecognitionEvaluator.Leaves(expression.Root).Where(l => l.Value is "9" or "q").ToList();
+        var symbols = expression.Symbols.ToBuilder();
+        bool changed = false;
+        for (int i = 0; i < symbols.Count; i++)
+        {
+            var s = symbols[i];
+            if (s.ForcedLabel is null && s.BestShape is "9" or "q"
+                && letters.Any(l => s.BestShape != l.Value && l.Strokes.SequenceEqual(s.StrokeIds)))
+            {
+                symbols[i] = new SymbolHypothesis(s.Strokes, s.Candidates) { NeedsReview = true };
+                changed = true;
+            }
+        }
+
+        return changed ? expression with { Symbols = symbols.ToImmutable(), Status = ExpressionStatus.Uncertain } : expression;
     }
 
     /// <summary>Com um motor principal externo, cada fórmula de até 40 traços é lida por ele.</summary>
@@ -122,7 +242,10 @@ public sealed class ExpressionRecognizer
         FormulaReading? reading;
         try
         {
-            reading = _primary!.ReadFormula(Ink(expression));
+            var ink = Ink(expression);
+            reading = Options.Experimental
+                ? _primary!.ReadGuided(ink, expression) is [var best, ..] ? best : null
+                : _primary!.ReadFormula(ink);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
@@ -141,13 +264,18 @@ public sealed class ExpressionRecognizer
             return expression;
         }
 
-        IReadOnlyList<InkPoint>[] ink = Ink(expression);
+        var readings = AskReaders(Ink(expression), Options.Experimental ? expression : null);
+        return SecondOpinionJudge.Combine(expression, readings, _shapes, Options) ?? expression;
+    }
+
+    private IReadOnlyList<FormulaReading>[] AskReaders(IReadOnlyList<InkPoint>[] ink, RecognizedExpression? proposal)
+    {
         var readings = new IReadOnlyList<FormulaReading>[_jury.Count];
         Parallel.For(0, _jury.Count, i =>
         {
             try
             {
-                readings[i] = _jury[i].ReadCandidates(ink);
+                readings[i] = proposal is null ? _jury[i].ReadCandidates(ink) : _jury[i].ReadGuided(ink, proposal);
             }
             catch (Exception exception) when (exception is not OutOfMemoryException)
             {
@@ -155,7 +283,7 @@ public sealed class ExpressionRecognizer
                 readings[i] = [];
             }
         });
-        return SecondOpinionJudge.Combine(expression, readings, _shapes, Options) ?? expression;
+        return readings;
     }
 
     private static IReadOnlyList<InkPoint>[] Ink(RecognizedExpression expression) =>
@@ -197,7 +325,7 @@ public sealed class ExpressionRecognizer
                 // Sistema: a chave conta como certa quando a forma (alta, à esquerda das linhas) confirma.
                 (MathNode root, SymbolHypothesis? brace) = TrySystem(cluster, size) is { } system
                     ? ((MathNode)system.Node, system.Brace)
-                    : (LayoutParser.Parse(cluster, Options.Subject), null);
+                    : (LayoutParser.Parse(cluster, Options.Subject, Options.Experimental), null);
 
                 // Contexto da expressão: revê a leitura de cada símbolo e monta a árvore de novo se alguma mudou.
                 if (Options.UseFormulaContext && FormulaContext.Default is { } context)
@@ -207,7 +335,7 @@ public sealed class ExpressionRecognizer
                     if (brace is null && reranked is not null)
                     {
                         cluster = [.. reranked];
-                        root = LayoutParser.Parse(cluster, Options.Subject);
+                        root = LayoutParser.Parse(cluster, Options.Subject, Options.Experimental);
                     }
                 }
 
@@ -271,7 +399,7 @@ public sealed class ExpressionRecognizer
         double covered = Math.Max(0, Math.Min(b.Bottom, bottom) - Math.Max(b.Top, top)) / Math.Max(bottom - top, 1e-9);
         return covered < 0.6
             ? null
-            : (new SystemNode([.. lines.Select(l => LayoutParser.Parse(l, Options.Subject))], brace.StrokeIds), brace);
+            : (new SystemNode([.. lines.Select(l => LayoutParser.Parse(l, Options.Subject, Options.Experimental))], brace.StrokeIds), brace);
     }
 
     /// <summary>Uma linha de tabela passa entre os dois símbolos (cruza o segmento entre os centros).</summary>

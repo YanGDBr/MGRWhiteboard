@@ -30,7 +30,7 @@ public static partial class LayoutParser
     private const double MinBarProbability = 0.05;
 
     /// <summary>Monta a árvore; em <see cref="Subject.Chemistry"/> basta menos evidência para ler a linha como química.</summary>
-    public static MathNode Parse(IReadOnlyList<SymbolHypothesis> symbols, Subject subject = Subject.General)
+    public static MathNode Parse(IReadOnlyList<SymbolHypothesis> symbols, Subject subject = Subject.General, bool experimental = false)
     {
         ArgumentNullException.ThrowIfNull(symbols);
         if (symbols.Count == 0)
@@ -38,7 +38,7 @@ public static partial class LayoutParser
             throw new ArgumentException("A expressão precisa de pelo menos um símbolo.", nameof(symbols));
         }
 
-        return ParseRow([.. symbols.Select(Unit.FromSymbol)], subject);
+        return ParseRow([.. symbols.Select(s => Unit.FromSymbol(s, experimental))], subject);
     }
 
     private static MathNode ParseRow(List<Unit> units, Subject subject = Subject.General)
@@ -62,6 +62,11 @@ public static partial class LayoutParser
             prescripts = FindPrescripts(units);
         }
 
+        if (!chemistry && units.Any(u => u.Experimental))
+        {
+            ReadLineProportions(units, prescripts);
+        }
+
         List<RowItem> items = AssignScripts(units, prescripts, chemistry);
         if (chemistry)
         {
@@ -70,6 +75,10 @@ public static partial class LayoutParser
         else
         {
             ChooseCaseBySize(items);
+            foreach (RowItem item in items.Where(i => i.Unit.ContrastCase is not null))
+            {
+                item.Value = item.Unit.ContrastCase;
+            }
         }
 
         var children = new List<MathNode>(items.Count);
@@ -122,7 +131,7 @@ public static partial class LayoutParser
             // Relações, setas e o ponto da multiplicação (escrito no meio da altura) nunca são índice nem expoente.
             // Em química, só algarismos e cargas (+, −) são scripts: uma letra pequena depois de um elemento é
             // a segunda letra dele (o "o" de "Co"), não um índice.
-            if (unit.IsNeverScript || (chemistry && !unit.IsOperatorShape && !unit.IsNumberLike))
+            if (unit.OnBaseline || unit.IsNeverScript || (chemistry && !unit.IsOperatorShape && !unit.IsNumberLike))
             {
                 continue;
             }
@@ -171,7 +180,7 @@ public static partial class LayoutParser
             grew = false;
             foreach (Unit unit in units)
             {
-                if (scriptOf.ContainsKey(unit) || scriptOf.Values.Any(v => v.Base == unit) || prescripts.ContainsKey(unit))
+                if (unit.OnBaseline || scriptOf.ContainsKey(unit) || scriptOf.Values.Any(v => v.Base == unit) || prescripts.ContainsKey(unit))
                 {
                     continue;
                 }
@@ -272,6 +281,11 @@ public static partial class LayoutParser
     /// </summary>
     private static Bounds WithoutDescender(Unit unit)
     {
+        if (unit.LineBox is { } line)
+        {
+            return line;
+        }
+
         Bounds b = unit.Bounds;
         return unit.HasDescender && ValueOf(unit) != "p" ? new Bounds(b.Left, b.Top, b.Right, b.Bottom - (0.4 * b.Height)) : b;
     }
@@ -1424,7 +1438,15 @@ public static partial class LayoutParser
 
         public Bounds Bounds { get; }
 
-        public string? Shape { get; }
+        public string? Shape { get; set; }
+
+        public bool Experimental { get; init; }
+
+        public bool OnBaseline { get; set; }
+
+        public Bounds? LineBox { get; set; }
+
+        public string? ContrastCase { get; set; }
 
         public string? ForcedLabel { get; }
 
@@ -1509,13 +1531,17 @@ public static partial class LayoutParser
 
         public double? UppercaseThreshold { get; init; }
 
-        public static Unit FromSymbol(SymbolHypothesis symbol)
+        public static Unit FromSymbol(SymbolHypothesis symbol, bool experimental)
         {
             string? shape = ShapeOf(symbol.BestShape);
             double? hook = (symbol.ForcedLabel ?? shape) == Radical
                 ? symbol.Strokes.SelectMany(s => s.Points).MaxBy(p => p.Y).X
                 : null;
-            return new(symbol.Bounds, shape, symbol.ForcedLabel, symbol.StrokeIds, null, symbol.Candidates, hook) { UppercaseThreshold = symbol.UppercaseThreshold };
+            return new(symbol.Bounds, shape, symbol.ForcedLabel, symbol.StrokeIds, null, symbol.Candidates, hook)
+            {
+                UppercaseThreshold = symbol.UppercaseThreshold,
+                Experimental = experimental,
+            };
         }
 
         /// <summary>

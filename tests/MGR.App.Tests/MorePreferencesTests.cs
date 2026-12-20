@@ -91,6 +91,9 @@ public sealed class MorePreferencesTests(ITestOutputHelper output)
             PreferencesWindow preferences = board.Window.OpenPreferences();
             Assert.Equal(Enum.GetValues<RecognitionEngine>().Length, preferences.EngineBox.ItemCount);
             Assert.Equal(RecognitionEngine.App, board.Window.Settings.Engine);
+            Assert.False(board.Window.Settings.RecognitionOptions.Experimental);
+            preferences.ExperimentalCheck.IsChecked = true;
+            Assert.True(board.Window.Settings.RecognitionOptions.Experimental);
 
             preferences.EngineBox.SelectedIndex = Array.IndexOf(PreferencesWindow.Engines, RecognitionEngine.Ink2Latex);
             Assert.Equal(RecognitionEngine.Ink2Latex, board.Window.Settings.Engine);
@@ -100,6 +103,9 @@ public sealed class MorePreferencesTests(ITestOutputHelper output)
             {
                 AppSettingsStore.Save(board.Window.Settings, path);
                 Assert.Equal(RecognitionEngine.Ink2Latex, AppSettingsStore.Load(path).Engine);
+                Assert.True(AppSettingsStore.Load(path).ExperimentalRecognition);
+                preferences.ExperimentalCheck.IsChecked = false;
+                Assert.False(board.Window.Settings.RecognitionOptions.Experimental);
 
                 // Um valor desconhecido no arquivo volta para o motor do app.
                 Assert.Equal(RecognitionEngine.App, (board.Window.Settings with { Engine = (RecognitionEngine)99 }).Sanitized().Engine);

@@ -47,7 +47,7 @@ public static class SecondOpinionReaders
     public static IFormulaReader? Create(RecognitionEngine engine, string folder) => engine switch
     {
         RecognitionEngine.Ink2Latex => Try(() => Ink2LatexReader.TryCreate(Path.Combine(folder, "ink2latex-r3")) is { } reader
-            ? new Reader(reader.Read, strokes => reader.ReadAll(strokes, 5)) : null),
+            ? new Reader(reader.Read, strokes => reader.ReadAll(strokes, 5), reader.ReadGuided) : null),
         RecognitionEngine.Screen2Tex => Try(() => Screen2TexReader.TryCreate(Path.Combine(folder, "screen2tex")) is { } reader ? new Reader(reader.Read) : null),
         _ => null,
     };
@@ -70,7 +70,8 @@ public static class SecondOpinionReaders
     }
 
     private sealed class Reader(Func<IReadOnlyList<IReadOnlyList<InkPoint>>, SecondOpinionResult> read,
-        Func<IReadOnlyList<IReadOnlyList<InkPoint>>, IReadOnlyList<SecondOpinionResult>>? readAll = null) : IFormulaReader
+        Func<IReadOnlyList<IReadOnlyList<InkPoint>>, IReadOnlyList<SecondOpinionResult>>? readAll = null,
+        Func<IReadOnlyList<IReadOnlyList<InkPoint>>, RecognizedExpression, IReadOnlyList<SecondOpinionResult>>? guided = null) : IFormulaReader
     {
         /// <summary>
         /// Com a busca de vários feixes, cada leitura recebe a parte dela na soma das probabilidades das leituras
@@ -83,7 +84,15 @@ public static class SecondOpinionReaders
                 return ReadFormula(strokes) is { } single ? [single] : [];
             }
 
-            SecondOpinionResult[] results = [.. readAll(strokes).Where(r => r.Latex.Length > 0)];
+            return Weigh(readAll(strokes));
+        }
+
+        public IReadOnlyList<FormulaReading> ReadGuided(IReadOnlyList<IReadOnlyList<InkPoint>> strokes, RecognizedExpression proposal) =>
+            guided is null ? ReadCandidates(strokes) : Weigh(guided(strokes, proposal));
+
+        private static FormulaReading[] Weigh(IReadOnlyList<SecondOpinionResult> readings)
+        {
+            SecondOpinionResult[] results = [.. readings.Where(r => r.Latex.Length > 0)];
             if (results.Length == 0)
             {
                 return [];

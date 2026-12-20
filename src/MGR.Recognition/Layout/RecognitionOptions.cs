@@ -12,6 +12,16 @@ public sealed record RecognitionOptions
 {
     public static RecognitionOptions Default { get; } = new();
 
+    /// <summary>Comparação com o reconhecimento original, sem alterar modelos nem o perfil salvo.</summary>
+    public bool Experimental { get; init; }
+
+    // A bancada pode reproduzir o primeiro experimental desligando as duas etapas novas.
+    public bool ReviewDisagreements { get; init; } = true;
+
+    public bool CompareWholeExpression { get; init; } = true;
+
+    public bool UseNearbyCorrections { get; init; } = true;
+
     /// <summary>Altura de maiúscula aprendida das correções da pessoa, por letra (<see cref="Profile.CaseSizes"/>).</summary>
     public ImmutableDictionary<char, double> UppercaseThresholds { get; init; } = ImmutableDictionary<char, double>.Empty;
 
