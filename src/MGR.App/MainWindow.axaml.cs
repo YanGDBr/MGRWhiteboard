@@ -86,7 +86,6 @@ public partial class MainWindow : Window
         PhysicsButton.Click += (_, _) => SelectTool(BoardTool.Physics);
         UndoButton.Click += (_, _) => Undo();
         RedoButton.Click += (_, _) => Redo();
-        ConvertButton.Click += (_, _) => _recognition.ConvertNow();
         ThemeButton.Click += (_, _) => ToggleTheme();
         ProfileButton.Click += (_, _) => OpenHandwritingProfile();
         PreferencesButton.Click += (_, _) => OpenPreferences();

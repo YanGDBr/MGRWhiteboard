@@ -249,10 +249,6 @@
           <Button x:Name="RedoButton" Classes="tool" ToolTip.Tip="{DynamicResource Action.Redo}">
             <Path Classes="icon" Data="{StaticResource Icon.Redo}" />
           </Button>
-          <Border Classes="separator" />
-          <Button x:Name="ConvertButton" Classes="tool" ToolTip.Tip="{DynamicResource Action.ConvertNow}">
-            <Path Classes="icon" Data="{StaticResource Icon.ConvertNow}" />
-          </Button>
         </StackPanel>
       </Border>
     </StackPanel>

@@ -81,7 +81,6 @@
   <sys:String x:Key="Tool.Lasso">Laço: selecionar, mover (arrastar) e apagar (Delete)</sys:String>
   <sys:String x:Key="Action.Undo">Desfazer (Ctrl+Z)</sys:String>
   <sys:String x:Key="Action.Redo">Refazer (Ctrl+Y)</sys:String>
-  <sys:String x:Key="Action.ConvertNow">Converter agora (Enter)</sys:String>
   <sys:String x:Key="Action.Theme">Alternar tema claro/escuro</sys:String>
   <sys:String x:Key="Recognition.Converted">Convertido: {0}</sys:String>
   <sys:String x:Key="Recognition.Uncertain">Em dúvida, mantido como manuscrito: {0} (clique direito para aceitar)</sys:String>
@@ -459,7 +458,7 @@
   <sys:String x:Key="Prefs.WheelSpeed.Normal">Normal</sys:String>
   <sys:String x:Key="Prefs.WheelSpeed.Fast">Rápida</sys:String>
   <sys:String x:Key="Prefs.Snap">Encaixar nas guias e na grade ao mover e ao desenhar formas (Alt desliga na hora)</sys:String>
-  <sys:String x:Key="Prefs.AutoConvert">Converter sozinho quando eu paro de escrever (desligado: só com Enter ou o botão Converter)</sys:String>
+  <sys:String x:Key="Prefs.AutoConvert">Converter sozinho quando eu paro de escrever (desligado: só com Enter)</sys:String>
   <sys:String x:Key="Prefs.HudSize">Tamanho da interface</sys:String>
   <sys:String x:Key="Prefs.HudSize.Small">Pequeno</sys:String>
   <sys:String x:Key="Prefs.HudSize.Medium">Médio (padrão)</sys:String>
@@ -675,7 +674,7 @@
   <sys:String x:Key="Prefs.Conversion.Direct.Hint">Converte sempre; um símbolo em dúvida aparece marcado e se corrige com um clique.</sys:String>
   <sys:String x:Key="Prefs.Conversion.AskWhenUnsure.Hint">Com dúvida, a escrita fica como está e o app mostra a leitura como sugestão.</sys:String>
   <sys:String x:Key="Prefs.AutoConvert.Title">Converter sozinho</sys:String>
-  <sys:String x:Key="Prefs.AutoConvert.Hint">Quando você para de escrever. Desligado, só com Enter ou o botão Converter.</sys:String>
+  <sys:String x:Key="Prefs.AutoConvert.Hint">Quando você para de escrever. Desligado, só com Enter ou pela paleta de comandos (Ctrl+K).</sys:String>
   <sys:String x:Key="Prefs.Delay.Value">{0:0.##} s</sys:String>
   <sys:String x:Key="Prefs.MarkDoubtfulSymbols.Hint">Sublinha de leve o símbolo de que o app não tem certeza.</sys:String>
   <sys:String x:Key="Prefs.Reading.Group">Leitura</sys:String>
