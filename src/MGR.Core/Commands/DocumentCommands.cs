@@ -436,6 +436,19 @@ public static class DocumentCommands
     }
 
     /// <summary>Troca vários itens por um só num único passo (ex.: três retas desenhadas que viraram um triângulo).</summary>
+    /// <summary>
+    /// Troca traços e itens desenhados em seguida (uma forma feita em vários pedaços) pela forma reconhecida, num
+    /// único passo de desfazer.
+    /// </summary>
+    public static DocumentCommand ReplaceWithItem(
+        BoardDocument document, IEnumerable<StrokeId> strokeIds, IEnumerable<ItemId> itemIds, BoardItem replacement, string description)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(replacement);
+        DocumentCommand erase = EraseSelection(document, strokeIds, itemIds);
+        return new(description, [.. erase.Operations, new AddItemOperation(replacement, null)]);
+    }
+
     public static DocumentCommand ReplaceItems(BoardDocument document, IEnumerable<ItemId> oldIds, BoardItem replacement, string description)
     {
         ArgumentNullException.ThrowIfNull(document);

@@ -73,6 +73,7 @@ public partial class MainWindow : Window
         ReopenLastBoard();
 
         FreePenButton.Click += (_, _) => SelectTool(BoardTool.FreePen);
+        ShapePenButton.Click += (_, _) => SelectTool(BoardTool.ShapePen);
         FormulaPenButton.Click += (_, _) => SelectTool(BoardTool.FormulaPen);
         EraserButton.Click += (_, _) => SelectTool(BoardTool.Eraser);
         LassoButton.Click += (_, _) => SelectTool(BoardTool.Lasso);
@@ -285,6 +286,7 @@ public partial class MainWindow : Window
         CloseDoubtPanel();
         Board.Tool = tool;
         FreePenButton.IsChecked = tool == BoardTool.FreePen;
+        ShapePenButton.IsChecked = tool == BoardTool.ShapePen;
         FormulaPenButton.IsChecked = tool == BoardTool.FormulaPen;
         EraserButton.IsChecked = tool == BoardTool.Eraser;
         LassoButton.IsChecked = tool == BoardTool.Lasso;
@@ -614,7 +616,7 @@ public partial class MainWindow : Window
         (Control Button, BoardTool Tool, string Resource)[] buttons =
         [
             (SelectButton, BoardTool.Select, "Tool.Select"), (HandButton, BoardTool.Hand, "Tool.Hand"), (LaserButton, BoardTool.Laser, "Tool.Laser"), (LassoButton, BoardTool.Lasso, "Tool.Lasso"),
-            (FormulaPenButton, BoardTool.FormulaPen, "Tool.FormulaPen"), (FreePenButton, BoardTool.FreePen, "Tool.FreePen"),
+            (FormulaPenButton, BoardTool.FormulaPen, "Tool.FormulaPen"), (FreePenButton, BoardTool.FreePen, "Tool.FreePen"), (ShapePenButton, BoardTool.ShapePen, "Tool.ShapePen"),
             (HighlighterButton, BoardTool.Highlighter, "Tool.Highlighter"), (ShapesButton, BoardTool.Shapes, "Tool.Shapes"),
             (SolidsButton, BoardTool.Solids, "Tool.Solids"), (CircuitButton, BoardTool.Circuit, "Tool.Circuit"), (ChemistryButton, BoardTool.Chemistry, "Tool.Chemistry"), (PhysicsButton, BoardTool.Physics, "Tool.Physics"), (EraserButton, BoardTool.Eraser, "Tool.Eraser"),
             (TypedFormulaButton, BoardTool.TypedFormula, "Tool.TypedFormula"), (TextButton, BoardTool.Text, "Tool.Text"),

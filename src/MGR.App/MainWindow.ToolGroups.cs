@@ -18,7 +18,7 @@ public partial class MainWindow
     internal static readonly (string Key, BoardTool[] Tools)[] ToolGroups =
     [
         ("Nav", [BoardTool.Select, BoardTool.Hand, BoardTool.Laser]),
-        ("Pens", [BoardTool.FormulaPen, BoardTool.FreePen, BoardTool.Highlighter]),
+        ("Pens", [BoardTool.FormulaPen, BoardTool.FreePen, BoardTool.ShapePen, BoardTool.Highlighter]),
         ("Draw", [BoardTool.Shapes, BoardTool.Solids, BoardTool.Physics, BoardTool.Chemistry, BoardTool.Circuit]),
         ("Insert", [BoardTool.TypedFormula, BoardTool.Text]),
     ];
@@ -69,6 +69,7 @@ public partial class MainWindow
         BoardTool.Laser => "Icon.Laser",
         BoardTool.FormulaPen => "Icon.PenFormula",
         BoardTool.FreePen => "Icon.PenFree",
+        BoardTool.ShapePen => "Icon.Shapes",
         BoardTool.Highlighter => "Icon.Highlighter",
         BoardTool.Shapes => "Icon.Shapes",
         BoardTool.Solids => "Icon.Solids",

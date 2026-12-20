@@ -6,7 +6,21 @@ namespace MGR.Recognition.Geometry;
 public static partial class ShapeFitter
 {
     private const double SnapAngle = 5 * Math.PI / 180;
-    private const double ClosureGap = 0.08;
+
+    /// <summary>Distância máxima entre o fim de um traço e o começo do seguinte para os dois formarem um contorno.</summary>
+    private const double ClosureGap = 0.2;
+
+    /// <summary>
+    /// Abertura máxima de uma forma que não fechou (o fim longe do começo) para ainda contar como fechada, desde que
+    /// o traço tenha dado quase a volta inteira (<see cref="OpenLoopTurn"/>).
+    /// </summary>
+    private const double OpenLoopGap = 0.75;
+
+    /// <summary>Quanto o traço aberto precisa ter virado, somando as curvas, para valer como uma volta (225°).</summary>
+    private const double OpenLoopTurn = 1.25 * Math.PI;
+
+    /// <summary>Trecho máximo das pontas (no tamanho normalizado) usado para achar a direção do começo e do fim.</summary>
+    private const double EndReach = 0.3;
 
     /// <summary>Distância máxima entre o fim e o começo para a forma contar como fechada (com o mouse, raramente fecha certo).</summary>
     private const double LoopGap = 0.12;
@@ -39,8 +53,8 @@ public static partial class ShapeFitter
             return null;
         }
 
-        Candidate? fit = TryClose(paths) is { } contour
-            ? FitClosed(contour)
+        Candidate? fit = TryClose(paths) is { } loop
+            ? loop.Contours.Select(contour => FitClosed(contour, loop.Drawn)).Aggregate((Candidate?)null, BetterFit)
             : FitOpen(paths);
         if (fit is null)
         {
@@ -148,7 +162,11 @@ public static partial class ShapeFitter
         return Accept(GeometricShapeKind.Arrow, [start, tip], errorRms);
     }
 
-    private static Point[]? TryClose(Point[][] paths)
+    /// <summary>
+    /// Junta os traços num contorno e o fecha. <c>Drawn</c> é o caminho desenhado quando o fim não chegou ao começo
+    /// (os contornos então são as maneiras de completá-lo); nulo quando o contorno fechou de verdade.
+    /// </summary>
+    private static (Point[][] Contours, Point[]? Drawn)? TryClose(Point[][] paths)
     {
         var contour = new List<Point>(paths[0]);
         var remaining = paths.Skip(1).ToList();
@@ -167,7 +185,124 @@ public static partial class ShapeFitter
             remaining.Remove(next);
         }
 
-        return CloseLoop([.. contour]);
+        Point[] chain = [.. contour];
+        if (CloseLoop(chain) is { } closed)
+        {
+            return ([closed], null);
+        }
+
+        return CompleteOpenLoop(chain) is { Length: > 0 } completed ? (completed, chain) : null;
+    }
+
+    /// <summary>
+    /// Forma que quase fechou: se o traço deu quase a volta e a abertura é pequena perto do tamanho, completa o
+    /// contorno de duas maneiras, e fica o ajuste melhor: a abertura vira um segmento reto (ela ficou no meio de um
+    /// lado) ou, quando os trechos do começo e do fim apontam um para o outro em ângulo, ganha o canto que faltou,
+    /// no cruzamento deles.
+    /// </summary>
+    private static Point[][] CompleteOpenLoop(Point[] chain)
+    {
+        if (chain.Length < 8 || (chain[^1] - chain[0]).Length > OpenLoopGap || Math.Abs(TotalTurn(chain)) < OpenLoopTurn)
+        {
+            return [];
+        }
+
+        // As pontas medidas por comprimento: um lado curto antes da abertura não pode levar junto o canto anterior.
+        int head = Reach(chain, fromEnd: false);
+        int tail = Reach(chain, fromEnd: true);
+        (Point Origin, Point Direction) end = FitLine([.. chain[^tail..]]);
+        (Point Origin, Point Direction) start = FitLine([.. chain[..head]]);
+        if (Intersect(end, start) is { } corner)
+        {
+            // O canto tem de ficar à frente do fim (no sentido do traço) e atrás do começo, e não longe da abertura.
+            Point forward = chain[^1] - chain[^tail];
+            Point backward = chain[0] - chain[head - 1];
+            double gap = (chain[^1] - chain[0]).Length;
+            if ((corner - chain[^1]).Dot(forward) > 0 && (corner - chain[0]).Dot(backward) > 0
+                && (corner - chain[^1]).Length <= 1.2 * gap && (corner - chain[0]).Length <= 1.2 * gap)
+            {
+                return [chain, [.. chain, corner]];
+            }
+        }
+
+        return [chain];
+    }
+
+    /// <summary>
+    /// Quantos pontos da ponta formam o trecho reto dela: até <see cref="EndReach"/> de comprimento, parando antes
+    /// do canto anterior (quando a direção desde a ponta se afasta mais de 15° da direção inicial).
+    /// </summary>
+    private static int Reach(Point[] chain, bool fromEnd)
+    {
+        Point At(int k) => fromEnd ? chain[^(k + 1)] : chain[k];
+        Point tip = At(0);
+        Point? initial = null;
+        double length = 0;
+        int count = 1;
+        while (count < chain.Length / 2)
+        {
+            length += (At(count) - At(count - 1)).Length;
+            Point chord = At(count) - tip;
+            if (initial is null && length >= 0.05)
+            {
+                initial = chord / chord.Length;
+            }
+            else if (initial is { } direction && Math.Abs(Math.Atan2(direction.Cross(chord), direction.Dot(chord))) > 15 * Math.PI / 180)
+            {
+                break;
+            }
+
+            if (length > EndReach)
+            {
+                break;
+            }
+
+            count++;
+        }
+
+        return Math.Clamp(count, 3, Math.Max(3, chain.Length / 2));
+    }
+
+    /// <summary>Soma das viradas do caminho (positiva num sentido, negativa no outro), medida em pontos espaçados.</summary>
+    private static double TotalTurn(Point[] path)
+    {
+        Point[] samples = ResampleOpen(path, 48);
+        double turn = 0;
+        for (int i = 2; i < samples.Length; i++)
+        {
+            Point before = samples[i - 1] - samples[i - 2];
+            Point after = samples[i] - samples[i - 1];
+            turn += Math.Atan2(before.Cross(after), before.Dot(after));
+        }
+
+        return turn;
+    }
+
+    /// <summary>Pontos igualmente espaçados ao longo de um caminho aberto (sem ligar o fim ao começo).</summary>
+    private static Point[] ResampleOpen(Point[] path, int count)
+    {
+        var cumulative = new double[path.Length];
+        for (int i = 1; i < path.Length; i++)
+        {
+            cumulative[i] = cumulative[i - 1] + (path[i] - path[i - 1]).Length;
+        }
+
+        var samples = new Point[count];
+        int segment = 1;
+        for (int i = 0; i < count; i++)
+        {
+            double distance = cumulative[^1] * i / (count - 1);
+            while (segment < path.Length - 1 && cumulative[segment] < distance)
+            {
+                segment++;
+            }
+
+            double length = cumulative[segment] - cumulative[segment - 1];
+            double fraction = length > 0 ? Math.Clamp((distance - cumulative[segment - 1]) / length, 0, 1) : 0;
+            samples[i] = path[segment - 1] + ((path[segment] - path[segment - 1]) * fraction);
+        }
+
+        return samples;
     }
 
     /// <summary>

@@ -36,7 +36,7 @@ public sealed class ShortcutAndLookTests
 
             // A dica do botão e a paleta mostram a tecla nova.
             Assert.EndsWith("(J)", ToolTip.GetTip(board.Window.ShapesButton) as string, StringComparison.Ordinal);
-            Assert.Contains(board.Window.BuildCommands(), c => c.Title == "Formas" && c.Shortcut == "J");
+            Assert.Contains(board.Window.BuildCommands(), c => c.Title == "Formas prontas" && c.Shortcut == "J");
             return Task.CompletedTask;
         });
 

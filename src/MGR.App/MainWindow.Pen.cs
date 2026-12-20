@@ -280,7 +280,7 @@ public partial class MainWindow
     {
         bool selection = tool.IsSelecting() && Board.HasAnySelection;
         // Linha de estilo (cor, espessura, preenchimento) só com o que desenha; as variantes do grupo, sempre.
-        bool styles = selection || tool is BoardTool.FreePen or BoardTool.FormulaPen or BoardTool.Shapes or BoardTool.Highlighter or BoardTool.Eraser or BoardTool.Solids or BoardTool.Circuit or BoardTool.Chemistry or BoardTool.Physics;
+        bool styles = selection || tool is BoardTool.FreePen or BoardTool.FormulaPen or BoardTool.ShapePen or BoardTool.Shapes or BoardTool.Highlighter or BoardTool.Eraser or BoardTool.Solids or BoardTool.Circuit or BoardTool.Chemistry or BoardTool.Physics;
         PhysicsOptions.IsVisible = tool == BoardTool.Physics;
         DiagramSizeOptions.IsVisible = tool is BoardTool.Physics or BoardTool.Chemistry or BoardTool.Circuit || (selection && SelectedDiagrams().Any());
         StyleRow.IsVisible = styles;
@@ -289,7 +289,7 @@ public partial class MainWindow
         ChemistryOptions.IsVisible = tool == BoardTool.Chemistry;
         SolidOptions.IsVisible = tool == BoardTool.Solids;
         ShapeOptions.IsVisible = tool == BoardTool.Shapes;
-        FillOptions.IsVisible = selection || tool is BoardTool.Shapes or BoardTool.Solids;
+        FillOptions.IsVisible = selection || tool is BoardTool.Shapes or BoardTool.ShapePen or BoardTool.Solids;
         bool eraser = tool == BoardTool.Eraser;
         PenWidths.IsVisible = !eraser;
         PenSeparator.IsVisible = !eraser;

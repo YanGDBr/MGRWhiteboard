@@ -55,6 +55,26 @@ public sealed class SolidAndPolygonTests
     }
 
     [Fact]
+    public void StrokesAndLinesBecomeOneShapeInOneStep()
+    {
+        var document = new BoardDocument();
+        var history = new CommandHistory(document);
+        Stroke corner = Stroke.Create([new InkPoint(0, 0, 0), new InkPoint(100, 0, 10), new InkPoint(100, 60, 20)], StrokeKind.Free, Pen);
+        var line = new ShapeItem(ItemId.New(), ShapeKind.Line, [(100, 60), (0, 60)], Pen);
+        history.Execute(DocumentCommands.AddStroke(corner));
+        history.Execute(DocumentCommands.AddItem(line));
+
+        var rectangle = new ShapeItem(ItemId.New(), ShapeKind.Rectangle, [(0, 0), (100, 0), (100, 60), (0, 60)], Pen);
+        history.Execute(DocumentCommands.ReplaceWithItem(document, [corner.Id], [line.Id], rectangle, "Adicionar forma"));
+
+        Assert.Empty(document.Strokes);
+        Assert.Same(rectangle, Assert.Single(document.Items));
+        history.Undo();
+        Assert.Same(corner, Assert.Single(document.Strokes));
+        Assert.Same(line, Assert.Single(document.Items));
+    }
+
+    [Fact]
     public void PolygonNeedsAtLeastThreePoints()
     {
         Assert.Equal(5, new ShapeItem(ItemId.New(), ShapeKind.Polygon, [(0, 0), (2, 0), (3, 2), (1, 3), (-1, 2)], Pen).Points.Length);

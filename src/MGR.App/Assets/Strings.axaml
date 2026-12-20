@@ -3,6 +3,9 @@
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime">
   <!-- Textos da interface em português do Brasil. Nenhum texto visível fica no código. -->
   <sys:String x:Key="Tool.FreePen">Caneta livre (Shift: reta)</sys:String>
+  <sys:String x:Key="Tool.ShapePen">Caneta de formas: desenhe à mão (mesmo sem fechar, ou em vários traços) e vira reta, seta, círculo, retângulo, triângulo ou polígono</sys:String>
+  <sys:String x:Key="Command.ShapePen">Caneta de formas</sys:String>
+  <sys:String x:Key="Variant.ShapePen">Formas</sys:String>
   <sys:String x:Key="Tool.FormulaPen">Caneta de fórmula</sys:String>
   <sys:String x:Key="Tool.Eraser">Borracha</sys:String>
   <sys:String x:Key="Eraser.Stroke">Traço inteiro</sys:String>
@@ -74,7 +77,7 @@
   <sys:String x:Key="Copy.Done">Copiado. Ctrl+V cola onde está o mouse.</sys:String>
   <sys:String x:Key="Copy.Cut">Recortado. Ctrl+V cola onde está o mouse.</sys:String>
   <sys:String x:Key="Paste.Invalid">A imagem copiada não pôde ser lida.</sys:String>
-  <sys:String x:Key="Tool.Shapes">Formas: escolha a forma no painel e arraste na lousa, ou use o desenho livre e o app reconhece a forma</sys:String>
+  <sys:String x:Key="Tool.Shapes">Formas prontas: escolha a forma no painel e arraste na lousa (para desenhar à mão, use a caneta de formas)</sys:String>
   <sys:String x:Key="Tool.Hand">Mão: arraste para mover a lousa em qualquer direção (com qualquer ferramenta, segure Espaço)</sys:String>
   <sys:String x:Key="Command.Select">Selecionar</sys:String>
   <sys:String x:Key="Tool.Select">Selecionar: clique num objeto, Shift + clique soma, arrastar no vazio seleciona uma área</sys:String>
@@ -107,7 +110,7 @@
   <sys:String x:Key="Command.FormulaPen">Caneta de fórmula</sys:String>
   <sys:String x:Key="Command.FreePen">Caneta livre</sys:String>
   <sys:String x:Key="Command.Highlighter">Marca-texto</sys:String>
-  <sys:String x:Key="Command.Shapes">Formas</sys:String>
+  <sys:String x:Key="Command.Shapes">Formas prontas</sys:String>
   <sys:String x:Key="Command.Eraser">Borracha</sys:String>
   <sys:String x:Key="Command.EraserStroke">Borracha: apagar o traço inteiro</sys:String>
   <sys:String x:Key="Command.EraserPartial">Borracha: apagar só o pedaço</sys:String>
@@ -436,7 +439,7 @@
   <sys:String x:Key="Variant.FormulaPen">Fórmula</sys:String>
   <sys:String x:Key="Variant.FreePen">Livre</sys:String>
   <sys:String x:Key="Variant.Highlighter">Marca-texto</sys:String>
-  <sys:String x:Key="Variant.Shapes">Formas</sys:String>
+  <sys:String x:Key="Variant.Shapes">Formas prontas</sys:String>
   <sys:String x:Key="Variant.Solids">Sólidos</sys:String>
   <sys:String x:Key="Variant.Chemistry">Química</sys:String>
   <sys:String x:Key="Variant.Circuit">Circuitos</sys:String>

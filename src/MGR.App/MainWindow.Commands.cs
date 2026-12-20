@@ -36,6 +36,7 @@ public partial class MainWindow
             new(Text("Command.FullScreen"), "F11", ToggleFullScreen),
             new(Text("Command.FormulaPen"), KeyLabel(BoardTool.FormulaPen), () => SelectTool(BoardTool.FormulaPen)),
             new(Text("Command.FreePen"), KeyLabel(BoardTool.FreePen), () => SelectTool(BoardTool.FreePen)),
+            new(Text("Command.ShapePen"), KeyLabel(BoardTool.ShapePen), () => SelectTool(BoardTool.ShapePen)),
             new(Text("Command.Highlighter"), KeyLabel(BoardTool.Highlighter), () => SelectTool(BoardTool.Highlighter)),
             new(Text("Command.Shapes"), KeyLabel(BoardTool.Shapes), () => SelectTool(BoardTool.Shapes)),
             new(Text("Command.Solids"), KeyLabel(BoardTool.Solids), () => SelectTool(BoardTool.Solids)),

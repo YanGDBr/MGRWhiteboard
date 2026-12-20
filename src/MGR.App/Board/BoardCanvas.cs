@@ -52,7 +52,10 @@ public sealed partial class BoardCanvas : Control
     private Point _resizeAnchor;
     private double _resizeScale = 1;
     private Point _lastPointerBoard;
-    private readonly List<(ItemId Id, List<InkPoint> Points, long EndTimeMs)> _recentLines = [];
+    /// <summary>Pedaços desenhados há pouco com a ferramenta de formas (retas reconhecidas ou traços soltos).</summary>
+    private readonly List<SketchPiece> _recentSketch = [];
+
+    private sealed record SketchPiece(ItemId? Item, StrokeId? Stroke, List<InkPoint> Points, long EndTimeMs);
     private const long ShapeJoinMs = 3000;
     private const double MinShapeConfidence = 0.5;
     private readonly List<Point> _lasso = [];
@@ -723,7 +726,7 @@ public sealed partial class BoardCanvas : Control
             _drawing = false;
             List<InkPoint> drawn = Smooth(_currentPoints);
             _currentPoints.Clear();
-            if (Tool == BoardTool.Shapes)
+            if (Tool is BoardTool.Shapes or BoardTool.ShapePen)
             {
                 AddShapeOrInk(drawn);
                 InvalidateVisual();
@@ -1265,8 +1268,9 @@ public sealed partial class BoardCanvas : Control
     }
 
     /// <summary>
-    /// Ferramenta Formas: ajusta o esboço a uma forma regular. Uma ponta desenhada logo depois de uma
-    /// reta, perto da sua ponta, transforma a reta em seta. Sem ajuste confiável, o esboço fica livre.
+    /// Ferramenta e caneta de formas: ajusta o esboço a uma forma regular. Um traço desenhado logo depois de outros
+    /// (até 3 s entre eles) é juntado a eles: dois "L" viram um retângulo, dois arcos um círculo, três retas um
+    /// triângulo, uma ponta perto do fim de uma reta faz dela uma seta. Sem ajuste confiável, o esboço fica livre.
     /// </summary>
     private void AddShapeOrInk(List<InkPoint> drawn)
     {
@@ -1278,23 +1282,39 @@ public sealed partial class BoardCanvas : Control
         BoardDocument document = _history.Document;
         StrokeStyle style = PenStyle;
 
-        // Só valem as retas desenhadas em seguida (até 3 s entre uma e outra) e que ainda estão na lousa.
-        if (_recentLines.Count > 0 && (drawn[0].TimestampMs - _recentLines[^1].EndTimeMs > ShapeJoinMs
-            || _recentLines.Any(l => document.FindItem(l.Id) is not ShapeItem { Kind: ShapeKind.Line })))
+        // Só valem os pedaços desenhados em seguida e que ainda estão na lousa como ficaram.
+        if (_recentSketch.Count > 0 && (drawn[0].TimestampMs - _recentSketch[^1].EndTimeMs > ShapeJoinMs
+            || _recentSketch.Any(p => p.Item is { } item ? document.FindItem(item) is not ShapeItem : document.FindStroke(p.Stroke!.Value) is null)))
         {
-            _recentLines.Clear();
+            _recentSketch.Clear();
         }
 
-        // A ponta desenhada depois da reta vira uma seta.
-        if (_recentLines.Count > 0)
+        // A ponta desenhada depois de uma reta vira uma seta.
+        if (_recentSketch.Count > 0 && _recentSketch[^1] is { Item: { } lineId } last
+            && document.FindItem(lineId) is ShapeItem { Kind: ShapeKind.Line })
         {
-            (ItemId Id, List<InkPoint> Points, long EndTimeMs) last = _recentLines[^1];
             FittedShape? combined = ShapeFitter.Fit([last.Points, drawn]);
             if (combined is { Kind: GeometricShapeKind.Arrow, Confidence: >= MinShapeConfidence })
             {
-                _history.Execute(DocumentCommands.ReplaceItem(document, last.Id, ToShapeItem(combined, style), "Adicionar forma"));
-                _recentLines.Clear();
+                _history.Execute(DocumentCommands.ReplaceItem(document, lineId, ToShapeItem(combined, style), "Adicionar forma"));
+                _recentSketch.Clear();
                 ShapeAdded?.Invoke(this, ShapeDetail.Arrow);
+                return;
+            }
+        }
+
+        // Os pedaços anteriores com este fecham uma forma (do maior número de pedaços para o menor).
+        for (int count = Math.Min(5, _recentSketch.Count); count >= 1; count--)
+        {
+            List<SketchPiece> pieces = _recentSketch[^count..];
+            FittedShape? closed = ShapeFitter.Fit([.. pieces.Select(p => (IReadOnlyList<InkPoint>)p.Points), drawn]);
+            if (closed is { Kind: GeometricShapeKind.Triangle or GeometricShapeKind.Rectangle or GeometricShapeKind.Polygon or GeometricShapeKind.Ellipse, Confidence: >= MinShapeConfidence })
+            {
+                _history.Execute(DocumentCommands.ReplaceWithItem(document,
+                    pieces.Select(p => p.Stroke).OfType<StrokeId>(), pieces.Select(p => p.Item).OfType<ItemId>(),
+                    ToShapeItem(closed, style), "Adicionar forma"));
+                _recentSketch.Clear();
+                ShapeAdded?.Invoke(this, closed.Detail);
                 return;
             }
         }
@@ -1304,47 +1324,23 @@ public sealed partial class BoardCanvas : Control
         {
             ShapeItem shape = ToShapeItem(fitted, style);
             _history.Execute(DocumentCommands.AddItem(shape));
-            if (fitted.Kind != GeometricShapeKind.Line)
+            if (fitted.Kind == GeometricShapeKind.Line)
             {
-                _recentLines.Clear();
+                _recentSketch.Add(new SketchPiece(shape.Id, null, drawn, drawn[^1].TimestampMs));
             }
             else
             {
-                _recentLines.Add((shape.Id, drawn, drawn[^1].TimestampMs));
-                if (CloseRecentLines(document, style))
-                {
-                    return;
-                }
+                _recentSketch.Clear();
             }
 
             ShapeAdded?.Invoke(this, fitted.Detail);
             return;
         }
 
-        _recentLines.Clear();
-        _history.Execute(DocumentCommands.AddStroke(Stroke.Create(drawn, StrokeKind.Free, PenStyle)));
-    }
-
-    /// <summary>
-    /// Retas desenhadas uma depois da outra que fecham um polígono (um triângulo em três traços, um
-    /// quadrado em quatro) viram esse polígono, num único passo de desfazer.
-    /// </summary>
-    private bool CloseRecentLines(BoardDocument document, StrokeStyle style)
-    {
-        for (int count = Math.Min(6, _recentLines.Count); count >= 3; count--)
-        {
-            List<(ItemId Id, List<InkPoint> Points, long EndTimeMs)> lines = _recentLines[^count..];
-            FittedShape? polygon = ShapeFitter.Fit([.. lines.Select(l => (IReadOnlyList<InkPoint>)l.Points)]);
-            if (polygon is { Kind: GeometricShapeKind.Triangle or GeometricShapeKind.Rectangle or GeometricShapeKind.Polygon, Confidence: >= MinShapeConfidence })
-            {
-                _history!.Execute(DocumentCommands.ReplaceItems(document, lines.Select(l => l.Id), ToShapeItem(polygon, style), "Adicionar forma"));
-                _recentLines.Clear();
-                ShapeAdded?.Invoke(this, polygon.Detail);
-                return true;
-            }
-        }
-
-        return false;
+        // Sem forma: o traço fica como foi desenhado, mas pode completar uma forma com o próximo.
+        Stroke stroke = Stroke.Create(drawn, StrokeKind.Free, PenStyle);
+        _history.Execute(DocumentCommands.AddStroke(stroke));
+        _recentSketch.Add(new SketchPiece(null, stroke.Id, drawn, drawn[^1].TimestampMs));
     }
 
     /// <summary>Uma forma foi reconhecida pela ferramenta Formas (o nome dela, para o aviso).</summary>

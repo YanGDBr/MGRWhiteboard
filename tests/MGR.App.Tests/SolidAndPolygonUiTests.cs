@@ -53,8 +53,9 @@ public sealed class SolidAndPolygonUiTests
             Assert.Equal(ShapeKind.Triangle, triangle.Kind);
             Assert.Contains("triângulo", board.Window.StatusText.Text, StringComparison.Ordinal);
 
+            // O terceiro lado fecha o triângulo direto: desfazer volta aos dois lados de antes dele.
             board.Key(Key.Z, RawInputModifiers.Control);
-            Assert.Equal(3, board.Window.History.Document.Items.Count);
+            Assert.Equal(2, board.Window.History.Document.Items.Count);
             return Task.CompletedTask;
         });
 

@@ -28,8 +28,10 @@ public sealed class ShapeFitterTests(ITestOutputHelper output)
         { "rabisco fechado", null },
         { "círculo percorrido duas vezes", null },
         { "pentágono", GeometricShapeKind.Polygon },
-        { "arco aberto", null },
-        { "retângulo aberto", null },
+        // Desde 20/12/2026 uma volta quase completa vira a forma (com o mouse, a ponta raramente encosta);
+        // o "U", que perdeu um lado inteiro, continua manuscrito.
+        { "arco quase fechado", GeometricShapeKind.Ellipse },
+        { "retângulo sem um lado", null },
     };
 
     [Theory]
@@ -108,6 +110,11 @@ public sealed class ShapeFitterTests(ITestOutputHelper output)
                 double tip = sketch == "seta em três traços" ? 0 : 100;
                 return shape.ControlPoints.Length == 2
                     && Math.Abs(shape.ControlPoints[1].X - (x + (tip * scale))) < 2 * scale;
+            case GeometricShapeKind.Ellipse when sketch == "arco quase fechado":
+                // O arco de 45 × 40 que não fechou: o centro no lugar e os raios perto dos desenhados.
+                (double cx, double cy) = shape.ControlPoints[0];
+                return shape.ControlPoints.Length == 3 && double.Hypot(cx - x, cy - y) < 3 * scale
+                    && shape.ControlPoints.Skip(1).All(p => double.Hypot(p.X - cx, p.Y - cy) / scale is > 37 and < 48);
             case GeometricShapeKind.Ellipse:
                 return CheckEllipse(shape, sketch == "círculo", x, y, scale);
             case GeometricShapeKind.Rectangle:
@@ -186,8 +193,8 @@ public sealed class ShapeFitterTests(ITestOutputHelper output)
         "rabisco fechado" => [Polyline((0, 0), (100, 70), (100, 0), (0, 70), (0, 0))],
         "círculo percorrido duas vezes" => [Oval(45, 45, 0, 2, random)],
         "pentágono" => [Polyline([.. Enumerable.Range(0, 6).Select(i => Rotate((50, 0), 72 * (i % 5)))])],
-        "arco aberto" => [Oval(45, 40, 0, 0.87, random)],
-        "retângulo aberto" => [Polyline((0, 0), (100, 0), (100, 60), (0, 60))],
+        "arco quase fechado" => [Oval(45, 40, 0, 0.87, random)],
+        "retângulo sem um lado" => [Polyline((0, 0), (100, 0), (100, 60), (0, 60))],
         _ => throw new ArgumentOutOfRangeException(nameof(sketch)),
     };
 

@@ -4,8 +4,14 @@ public static partial class ShapeFitter
 {
     private const int EllipseSampleCount = 96;
 
-    private static Candidate? FitClosed(Point[] contour) =>
-        BetterFit(FitPolygon(contour), FitEllipse(ResampleLoop(contour, EllipseSampleCount)));
+    /// <summary>
+    /// Polígono ou elipse. Num contorno completado (<paramref name="drawn"/> não nulo), a elipse é ajustada só com o
+    /// que foi desenhado, sem a parte que faltou.
+    /// </summary>
+    private static Candidate? FitClosed(Point[] contour, Point[]? drawn = null) =>
+        BetterFit(FitPolygon(contour), drawn is null
+            ? FitEllipse(ResampleLoop(contour, EllipseSampleCount))
+            : FitEllipse(ResampleOpen(drawn, EllipseSampleCount), closed: false));
 
     private static Point[] FitRectangle(Point[] corners, double winding)
     {
@@ -71,7 +77,7 @@ public static partial class ShapeFitter
         return samples;
     }
 
-    private static Candidate? FitEllipse(Point[] samples)
+    private static Candidate? FitEllipse(Point[] samples, bool closed = true)
     {
         var origin = new Point(samples.Average(p => p.X), samples.Average(p => p.Y));
         // Ajuste algébrico de ax² + 2bxy + cy² + dx + ey = 1 em torno do centro dos pontos.
@@ -135,7 +141,7 @@ public static partial class ShapeFitter
 
         Point major = majorAxis * majorRadius;
         Point minor = majorAxis.Perpendicular * minorRadius;
-        double error = EllipseError(samples, center, major, minor);
+        double error = EllipseError(samples, center, major, minor, closed);
         return Accept(GeometricShapeKind.Ellipse, [center, center + major, center + minor], error) is { } candidate
             ? candidate with { Detail = majorRadius == minorRadius ? ShapeDetail.Circle : ShapeDetail.Ellipse }
             : null;
@@ -186,7 +192,11 @@ public static partial class ShapeFitter
         return true;
     }
 
-    private static double EllipseError(Point[] samples, Point center, Point major, Point minor)
+    /// <summary>
+    /// Erro do ajuste. Num arco aberto (<paramref name="closed"/> falso), o fim não se liga ao começo e basta o
+    /// traço ter dado quase a volta.
+    /// </summary>
+    private static double EllipseError(Point[] samples, Point center, Point major, Point minor, bool closed = true)
     {
         double majorSquared = major.Dot(major);
         double minorSquared = minor.Dot(minor);
@@ -218,7 +228,8 @@ public static partial class ShapeFitter
         // A elipse deve ser percorrida uma vez, sem retornos grandes pelo mesmo caminho.
         double turn = 0;
         double travel = 0;
-        for (int i = 0; i < unitLoop.Length; i++)
+        int steps = closed ? unitLoop.Length : unitLoop.Length - 1;
+        for (int i = 0; i < steps; i++)
         {
             Point current = unitLoop[i];
             Point next = unitLoop[(i + 1) % unitLoop.Length];
@@ -229,6 +240,11 @@ public static partial class ShapeFitter
             // No círculo unitário, a mudança de direção entre duas cordas é metade do arco.
             // Compare cordas de vários pontos para detectar quinas sem reagir ao tremor local.
             const int offset = 4;
+            if (!closed && (i < offset || i + offset >= unitLoop.Length))
+            {
+                continue;
+            }
+
             Point before = unitLoop[(i + unitLoop.Length - offset) % unitLoop.Length];
             Point after = unitLoop[(i + offset) % unitLoop.Length];
             Point incoming = current - before;
@@ -241,7 +257,7 @@ public static partial class ShapeFitter
             }
         }
 
-        return Math.Abs(turn) >= 1.9 * Math.PI && travel <= 2.4 * Math.PI
+        return Math.Abs(turn) >= (closed ? 1.9 * Math.PI : OpenLoopTurn) && travel <= 2.4 * Math.PI
             ? Math.Sqrt(sumSquared / samples.Length)
             : double.PositiveInfinity;
     }

@@ -24,6 +24,12 @@ public enum BoardTool
     /// <summary>Caneta de fórmula: o que é escrito passa pelo reconhecimento.</summary>
     FormulaPen,
 
+    /// <summary>
+    /// Caneta de formas: o desenho à mão vira forma limpa (reta, seta, círculo, retângulo, triângulo, polígono),
+    /// mesmo sem fechar e mesmo em vários traços seguidos; sem forma reconhecida, o traço fica como foi desenhado.
+    /// </summary>
+    ShapePen,
+
     /// <summary>Marca-texto: traço largo e translúcido, por baixo da escrita; nunca é convertido.</summary>
     Highlighter,
 

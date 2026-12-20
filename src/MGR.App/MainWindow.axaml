@@ -127,6 +127,12 @@
                 <TextBlock Classes="toolText" Text="{DynamicResource Variant.FreePen}" />
               </StackPanel>
             </ToggleButton>
+            <ToggleButton x:Name="ShapePenButton" Classes="tool variant">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Path Classes="icon" Data="{StaticResource Icon.Shapes}" />
+                <TextBlock Classes="toolText" Text="{DynamicResource Variant.ShapePen}" />
+              </StackPanel>
+            </ToggleButton>
             <ToggleButton x:Name="HighlighterButton" Classes="tool variant">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <Path Classes="icon" Data="{StaticResource Icon.Highlighter}" />
