@@ -63,9 +63,19 @@ public sealed record AppSettings
     /// Motor principal do reconhecimento: o app ou um modelo externo que lê a fórmula inteira (a leitura dele vale quando
     /// o app consegue alinhá-la aos traços; senão fica a do app). Sem o modelo na pasta, vale o app.
     /// </summary>
-    public RecognitionEngine Engine { get; init; } = RecognitionEngine.App;
+    public RecognitionEngine Engine { get; init; } = RecognitionEngine.Combined;
 
-    public bool ExperimentalRecognition { get; init; }
+    /// <summary>Revisão experimental das divergências (R40). Ligada por padrão desde 20/12/2026.</summary>
+    public bool ExperimentalRecognition { get; init; } = true;
+
+    /// <summary>
+    /// Versão dos padrões com que o arquivo foi gravado. Quando os padrões mudam de propósito (o motor combinado em
+    /// 20/12/2026), um arquivo mais antigo é atualizado uma vez; depois vale o que a pessoa escolher.
+    /// </summary>
+    public int DefaultsVersion { get; init; } = CurrentDefaults;
+
+    /// <summary>Versão atual dos padrões (1: motor combinado e reconhecimento experimental).</summary>
+    public const int CurrentDefaults = 1;
 
     /// <summary>Tempo parado até converter a escrita, em segundos.</summary>
     public double ConvertAfterSeconds { get; init; } = 1.5;
@@ -231,15 +241,41 @@ public static class AppSettingsStore
     {
         try
         {
-            return File.Exists(path)
-                ? (JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), Options) ?? AppSettings.Default).Sanitized()
-                : AppSettings.Default;
+            if (!File.Exists(path))
+            {
+                return AppSettings.Default;
+            }
+
+            string json = File.ReadAllText(path);
+            AppSettings settings = (JsonSerializer.Deserialize<AppSettings>(json, Options) ?? AppSettings.Default).Sanitized();
+            return Migrated(settings, StoredDefaults(json));
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException or NotSupportedException)
         {
             // Preferências ilegíveis não podem impedir o uso da lousa.
             return AppSettings.Default;
         }
+    }
+
+    /// <summary>Versão dos padrões gravada no arquivo; 0 se o arquivo é de antes dela existir.</summary>
+    private static int StoredDefaults(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.ValueKind == JsonValueKind.Object
+            && document.RootElement.TryGetProperty("defaultsVersion", out JsonElement version) && version.TryGetInt32(out int value)
+            ? value
+            : 0;
+    }
+
+    /// <summary>Atualiza uma vez os padrões que mudaram desde a versão gravada.</summary>
+    private static AppSettings Migrated(AppSettings settings, int stored)
+    {
+        if (stored < 1)
+        {
+            settings = settings with { Engine = RecognitionEngine.Combined, ExperimentalRecognition = true };
+        }
+
+        return settings with { DefaultsVersion = AppSettings.CurrentDefaults };
     }
 
     public static void Save(AppSettings settings, string path)

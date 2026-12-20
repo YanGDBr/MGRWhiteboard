@@ -85,14 +85,38 @@ public sealed class MorePreferencesTests(ITestOutputHelper output)
         });
 
     [Fact]
+    public void OldPreferencesMoveOnceToTheCombinedEngine()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"mgr-prefs-{Guid.NewGuid():N}.json");
+        try
+        {
+            // Arquivo de antes da versão dos padrões, com o motor do app e sem o experimental.
+            File.WriteAllText(path, """{ "engine": "app", "experimentalRecognition": false, "penWidth": 3 }""");
+            AppSettings migrated = AppSettingsStore.Load(path);
+            Assert.Equal(RecognitionEngine.Combined, migrated.Engine);
+            Assert.True(migrated.ExperimentalRecognition);
+            Assert.Equal(3, migrated.PenWidth);
+
+            // Depois de gravado com a versão nova, a escolha da pessoa vale.
+            AppSettingsStore.Save(migrated with { Engine = RecognitionEngine.App, ExperimentalRecognition = false }, path);
+            AppSettings chosen = AppSettingsStore.Load(path);
+            Assert.Equal(RecognitionEngine.App, chosen.Engine);
+            Assert.False(chosen.ExperimentalRecognition);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public Task TheMainRecognitionEngineCanBeChosenAndIsSaved() =>
         BoardDriver.RunAsync(board =>
         {
             PreferencesWindow preferences = board.Window.OpenPreferences();
             Assert.Equal(Enum.GetValues<RecognitionEngine>().Length, preferences.EngineBox.ItemCount);
-            Assert.Equal(RecognitionEngine.App, board.Window.Settings.Engine);
-            Assert.False(board.Window.Settings.RecognitionOptions.Experimental);
-            preferences.ExperimentalCheck.IsChecked = true;
+            // O combinado com a revisão experimental é o padrão.
+            Assert.Equal(RecognitionEngine.Combined, board.Window.Settings.Engine);
             Assert.True(board.Window.Settings.RecognitionOptions.Experimental);
 
             preferences.EngineBox.SelectedIndex = Array.IndexOf(PreferencesWindow.Engines, RecognitionEngine.Ink2Latex);
@@ -107,8 +131,8 @@ public sealed class MorePreferencesTests(ITestOutputHelper output)
                 preferences.ExperimentalCheck.IsChecked = false;
                 Assert.False(board.Window.Settings.RecognitionOptions.Experimental);
 
-                // Um valor desconhecido no arquivo volta para o motor do app.
-                Assert.Equal(RecognitionEngine.App, (board.Window.Settings with { Engine = (RecognitionEngine)99 }).Sanitized().Engine);
+                // Um valor desconhecido no arquivo volta para o padrão.
+                Assert.Equal(RecognitionEngine.Combined, (board.Window.Settings with { Engine = (RecognitionEngine)99 }).Sanitized().Engine);
             }
             finally
             {
