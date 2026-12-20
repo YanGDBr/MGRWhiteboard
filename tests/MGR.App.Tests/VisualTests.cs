@@ -191,4 +191,37 @@ public sealed class VisualTests
                 return true;
             },
             TestContext.Current.CancellationToken);
+
+    [Fact]
+    public Task FocusModeRenders() =>
+        HeadlessApp.Session.Dispatch(
+            () =>
+            {
+                string path = Path.Combine(Path.GetTempPath(), $"mgr-visual-profile-{Guid.NewGuid():N}.json");
+                var panel = new HandwritingPanel(HandwritingProfile.Empty, path, DefaultTemplates.Create());
+                var window = new Avalonia.Controls.Window { Content = panel, Width = 1100, Height = 740 };
+                window.Show();
+                string panelImage = Render(window, "handwriting-essentials.png");
+                FocusTeachPanel focus = panel.OpenFocus();
+                focus.Pad.SetStrokes([[new MGR.Core.Geometry.InkPoint(240, 60, 0), new MGR.Core.Geometry.InkPoint(300, 40, 10), new MGR.Core.Geometry.InkPoint(320, 120, 20), new MGR.Core.Geometry.InkPoint(250, 200, 30), new MGR.Core.Geometry.InkPoint(330, 200, 40)]]);
+                focus.CommitNow();
+                _output.WriteLine(panelImage);
+                _output.WriteLine(Render(window, "focus-mode.png"));
+                window.Close();
+                File.Delete(path);
+                return true;
+            },
+            TestContext.Current.CancellationToken);
+
+    private static string Render(Avalonia.Controls.Window window, string name)
+    {
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        string image = Path.Combine(AppContext.BaseDirectory, "artifacts", name);
+        Directory.CreateDirectory(Path.GetDirectoryName(image)!);
+        using var bitmap = new RenderTargetBitmap(new PixelSize((int)window.Width, (int)window.Height));
+        bitmap.Render(window);
+        bitmap.Save(image, PngBitmapEncoderOptions.Default);
+        return image;
+    }
 }

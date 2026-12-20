@@ -848,6 +848,47 @@
   <sys:String x:Key="Profile.TestResult">Sem o perfil: {0}    Com o perfil: {1}</sys:String>
   <sys:String x:Key="Profile.Nothing">nada reconhecido</sys:String>
   <sys:String x:Key="Profile.SavedStatus">Exemplo salvo. O reconhecimento da lousa já usa a sua caligrafia.</sys:String>
+  <sys:String x:Key="Profile.Focus.Open">Ensinar os símbolos essenciais</sys:String>
+  <sys:String x:Key="Profile.Focus.Progress">{0} de {1} símbolos essenciais ensinados</sys:String>
+  <sys:String x:Key="Profile.Focus.Done">Todos os essenciais ensinados. Ensinar mais exemplos melhora ainda mais.</sys:String>
+  <sys:String x:Key="Profile.ShowAll">Mostrar todos os símbolos</sys:String>
+  <sys:String x:Key="Profile.ShowEssentials">Mostrar só os essenciais</sys:String>
+  <sys:String x:Key="Profile.Group.Essentials">Essenciais</sys:String>
+
+  <!-- Modo foco de Minha caligrafia -->
+  <sys:String x:Key="Focus.StepProgress">Símbolo {0} de {1}</sys:String>
+  <sys:String x:Key="Focus.Example">Exemplo {0} de {1}</sys:String>
+  <sys:String x:Key="Focus.Hint">Desenhe do seu jeito, na área abaixo. Ao parar, o exemplo é salvo e o próximo aparece sozinho.</sys:String>
+  <sys:String x:Key="Focus.PairHint">Escreva {0} minúsculo à esquerda e {1} maiúsculo à direita, na mesma linha, cada um no tamanho em que você costuma escrever.</sys:String>
+  <sys:String x:Key="Focus.PairApart">Escreva os dois separados, lado a lado: a minúscula à esquerda e a maiúscula à direita.</sys:String>
+  <sys:String x:Key="Focus.Redo">Refazer</sys:String>
+  <sys:String x:Key="Focus.Redo.Tip">Apaga o último exemplo e pede de novo (Ctrl+Z)</sys:String>
+  <sys:String x:Key="Focus.Skip">Pular símbolo</sys:String>
+  <sys:String x:Key="Focus.Pause">Pausar</sys:String>
+  <sys:String x:Key="Focus.Pause.Tip">O que já foi feito fica salvo; da próxima vez continua daqui (Esc)</sys:String>
+  <sys:String x:Key="Focus.Saved">Exemplo salvo.</sys:String>
+  <sys:String x:Key="Focus.LooksLike">Pareceu {0}. Se não era o que você quis desenhar, clique em Refazer.</sys:String>
+  <sys:String x:Key="Focus.Finished.Title">Pronto!</sys:String>
+  <sys:String x:Key="Focus.Finished">{0} símbolos com {1} exemplos. A lousa já reconhece a sua letra.</sys:String>
+  <sys:String x:Key="Focus.Finished.More">Qualquer outro símbolo (outras letras, gregas, setas, conjuntos) pode ser ensinado no painel Minha caligrafia, escolhendo-o na lista.</sys:String>
+  <sys:String x:Key="Focus.MoreSymbols">Mais símbolos</sys:String>
+  <sys:String x:Key="Focus.BackToBoard">Voltar à lousa</sys:String>
+  <sys:String x:Key="Focus.Digit">Algarismo {0}</sys:String>
+  <sys:String x:Key="Focus.Lowercase">Letra {0} minúscula</sys:String>
+  <sys:String x:Key="Focus.Uppercase">Letra {0} maiúscula</sys:String>
+  <sys:String x:Key="Focus.Pair">Letras {0} e {1}</sys:String>
+  <sys:String x:Key="Focus.Name.Δ">Delta maiúsculo, Δ</sys:String>
+  <sys:String x:Key="Focus.Name.π">Pi, π</sys:String>
+  <sys:String x:Key="Focus.Name.θ">Teta, θ</sys:String>
+  <sys:String x:Key="Focus.Name.λ">Lambda, λ</sys:String>
+  <sys:String x:Key="Focus.Name.α">Alfa, α</sys:String>
+  <sys:String x:Key="Focus.Name.ω">Ômega minúsculo, ω</sys:String>
+  <sys:String x:Key="Focus.Name.(">Abre parêntese, (</sys:String>
+  <sys:String x:Key="Focus.Name.)">Fecha parêntese, )</sys:String>
+  <sys:String x:Key="Focus.Name.x">Letra x minúscula (variável)</sys:String>
+  <sys:String x:Key="Focus.Name.plus">Sinal de mais, +</sys:String>
+  <sys:String x:Key="Focus.Name.hline">Sinal de menos, − (também a barra de fração)</sys:String>
+  <sys:String x:Key="Focus.Name.equals">Sinal de igual, =</sys:String>
 
   <!-- Calibração por fórmulas -->
   <sys:String x:Key="Calibration.Title">Ensinar copiando fórmulas</sys:String>

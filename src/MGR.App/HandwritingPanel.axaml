@@ -15,10 +15,18 @@
         <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Profile.Symbols}" Classes="cardTitle" />
         <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Profile.SymbolsHint}" Classes="hint" TextWrapping="Wrap"
                    Margin="0,2,0,10" />
-        <Button x:Name="CalibrateButton" DockPanel.Dock="Top" Classes="accent" Content="{DynamicResource Calibration.Open}"
+        <Button x:Name="FocusButton" DockPanel.Dock="Top" Classes="accent" Content="{DynamicResource Profile.Focus.Open}"
+                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+        <TextBlock x:Name="FocusProgressText" DockPanel.Dock="Top" Classes="hint" TextWrapping="Wrap" Margin="0,4,0,8" />
+        <Button x:Name="CalibrateButton" DockPanel.Dock="Top" Content="{DynamicResource Calibration.Open}"
                 HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,0,0,12" />
+        <Button x:Name="ShowAllButton" DockPanel.Dock="Bottom" Content="{DynamicResource Profile.ShowAll}"
+                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,10,0,0" />
         <ScrollViewer>
-          <StackPanel x:Name="SymbolGroups" Spacing="14" />
+          <Panel>
+            <StackPanel x:Name="EssentialGroups" Spacing="14" />
+            <StackPanel x:Name="SymbolGroups" Spacing="14" IsVisible="False" />
+          </Panel>
         </ScrollViewer>
       </DockPanel>
     </Border>
@@ -83,7 +91,8 @@
     <Path Classes="icon" Data="{StaticResource Icon.Close}" />
   </Button>
 
-  <!-- A calibração por fórmulas abre por cima, dentro do mesmo painel. -->
+  <!-- A calibração por fórmulas e o modo foco abrem por cima, dentro do mesmo painel. -->
   <Border x:Name="CalibrationHost" IsVisible="False" Background="{DynamicResource Page.Background}" />
+  <Border x:Name="FocusHost" IsVisible="False" Background="{DynamicResource Page.Background}" />
   </Panel>
 </UserControl>

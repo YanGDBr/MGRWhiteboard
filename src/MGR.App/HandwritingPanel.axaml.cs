@@ -60,7 +60,8 @@ public partial class HandwritingPanel : UserControl
         ("Profile.Group.Greek", s => s is [>= '\u0370' and <= '\u03FF']),
     ];
 
-    private readonly Dictionary<string, (Button Tile, TextBlock Badge)> _tiles = new(StringComparer.Ordinal);
+    /// <summary>Botões de cada símbolo (um na grade completa e, nos essenciais, outro no grupo deles).</summary>
+    private readonly Dictionary<string, List<(Button Tile, TextBlock Badge)>> _tiles = new(StringComparer.Ordinal);
     private string _selectedShape = ShapeClasses.X;
     private readonly IReadOnlyList<ShapeTemplate> _defaults;
     private readonly NeuralShapeClassifier? _neural = NeuralShapeClassifier.CreateDefault();
@@ -96,12 +97,24 @@ public partial class HandwritingPanel : UserControl
         ClearTestButton.Click += (_, _) => TestPad.Clear();
         SaveButton.Click += (_, _) => SaveSample();
         CalibrateButton.Click += (_, _) => OpenCalibration();
+        FocusButton.Click += (_, _) => OpenFocus();
+        ShowAllButton.Click += (_, _) => ShowAllSymbols(!SymbolGroups.IsVisible);
         CloseButton.Click += (_, _) => Close();
 
         // Com a calibração aberta, a Esc fecha só ela (o foco pode ter ficado no botão que a abriu).
         KeyDown += (_, e) =>
         {
-            if (e.Key == Avalonia.Input.Key.Escape && CalibrationHost.Child is CalibrationPanel calibration)
+            if (e.Key != Avalonia.Input.Key.Escape)
+            {
+                return;
+            }
+
+            if (FocusHost.Child is FocusTeachPanel focus)
+            {
+                focus.Close();
+                e.Handled = true;
+            }
+            else if (CalibrationHost.Child is CalibrationPanel calibration)
             {
                 calibration.Close();
                 e.Handled = true;
@@ -150,13 +163,24 @@ public partial class HandwritingPanel : UserControl
 
     private string SelectedShape => _selectedShape;
 
-    /// <summary>Monta a grade de símbolos: um título por categoria e um botão por símbolo, com o número de exemplos.</summary>
+    /// <summary>
+    /// Monta a grade de símbolos: um título por categoria e um botão por símbolo, com o número de exemplos. A grade
+    /// começa só com os essenciais; "Mostrar todos" abre as categorias completas.
+    /// </summary>
     private void BuildTiles()
     {
+        EssentialGroups.Children.Add(TileGroup("Profile.Group.Essentials", EssentialSymbols.All));
         foreach ((string key, Func<string, bool> belongs) in Groups)
         {
+            SymbolGroups.Children.Add(TileGroup(key, Repertoire.Where(belongs)));
+        }
+    }
+
+    private StackPanel TileGroup(string key, IEnumerable<string> shapes)
+    {
+        {
             var tiles = new WrapPanel();
-            foreach (string shape in Repertoire.Where(belongs))
+            foreach (string shape in shapes)
             {
                 var badge = new TextBlock { Classes = { "badge" } };
                 var tile = new Button
@@ -174,23 +198,45 @@ public partial class HandwritingPanel : UserControl
                 ToolTip.SetTip(tile, Label(shape));
                 tile.Click += (_, _) => SelectShape(shape);
                 tiles.Children.Add(tile);
-                _tiles[shape] = (tile, badge);
+                if (!_tiles.TryGetValue(shape, out List<(Button, TextBlock)>? list))
+                {
+                    _tiles[shape] = list = [];
+                }
+
+                list.Add((tile, badge));
             }
 
-            SymbolGroups.Children.Add(new StackPanel
+            return new StackPanel
             {
                 Spacing = 6,
                 Children = { new TextBlock { Text = Text(key), Classes = { "hint" } }, tiles },
-            });
+            };
         }
+    }
+
+    /// <summary>Mostra a grade completa (todas as categorias) ou só os essenciais.</summary>
+    internal void ShowAllSymbols(bool all)
+    {
+        SymbolGroups.IsVisible = all;
+        EssentialGroups.IsVisible = !all;
+        ShowAllButton.Content = Text(all ? "Profile.ShowEssentials" : "Profile.ShowAll");
     }
 
     private void SelectShape(string shape)
     {
         _selectedShape = shape;
-        foreach ((string key, (Button tile, _)) in _tiles)
+        foreach ((string key, List<(Button Tile, TextBlock Badge)> tiles) in _tiles)
         {
-            tile.Classes.Set("selected", key == shape);
+            foreach ((Button tile, _) in tiles)
+            {
+                tile.Classes.Set("selected", key == shape);
+            }
+        }
+
+        // Um símbolo fora dos essenciais (vindo de uma correção na lousa) abre a grade completa.
+        if (!EssentialSymbols.All.Contains(shape))
+        {
+            ShowAllSymbols(true);
         }
 
         ShowShape();
@@ -199,12 +245,20 @@ public partial class HandwritingPanel : UserControl
     /// <summary>Número de exemplos de cada símbolo na grade e do símbolo escolhido no cabeçalho.</summary>
     private void ShowCounts()
     {
-        foreach ((string shape, (_, TextBlock badge)) in _tiles)
+        foreach ((string shape, List<(Button Tile, TextBlock Badge)> tiles) in _tiles)
         {
             int count = _profile.CountFor(shape);
-            badge.Text = count.ToString(CultureInfo.CurrentCulture);
-            badge.IsVisible = count > 0;
+            foreach ((_, TextBlock badge) in tiles)
+            {
+                badge.Text = count.ToString(CultureInfo.CurrentCulture);
+                badge.IsVisible = count > 0;
+            }
         }
+
+        int taught = EssentialSymbols.All.Count(s => EssentialSymbols.IsTaught(_profile.CountFor, s));
+        FocusProgressText.Text = taught == EssentialSymbols.All.Count
+            ? Text("Profile.Focus.Done")
+            : Format("Profile.Focus.Progress", taught, EssentialSymbols.All.Count);
 
         Instruction.Text = Format("Profile.Instruction", Short(SelectedShape), _profile.CountFor(SelectedShape));
         RefreshSamples();
@@ -268,12 +322,46 @@ public partial class HandwritingPanel : UserControl
         return calibration;
     }
 
+    /// <summary>
+    /// Abre o modo foco por cima, dentro deste painel: os essenciais um por vez, cada exemplo salvo na hora.
+    /// "Mais símbolos" volta ao painel com a grade completa; "Voltar à lousa" fecha tudo.
+    /// </summary>
+    internal FocusTeachPanel OpenFocus()
+    {
+        var focus = new FocusTeachPanel(_profile, UpdateProfile, () => _profileRecognizer);
+        void CloseFocus()
+        {
+            FocusHost.Child = null;
+            FocusHost.IsVisible = false;
+        }
+
+        focus.Closed += (_, _) => CloseFocus();
+        focus.MoreSymbolsRequested += (_, _) =>
+        {
+            CloseFocus();
+            ShowAllSymbols(true);
+        };
+        focus.BackToBoardRequested += (_, _) =>
+        {
+            CloseFocus();
+            Close();
+        };
+        FocusHost.Child = focus;
+        FocusHost.IsVisible = true;
+        return focus;
+    }
+
     /// <summary>Disparado ao fechar (✕, Esc ou clique fora do painel).</summary>
     public event EventHandler? Closed;
 
     /// <summary>Fecha o painel (e a calibração, se estiver aberta).</summary>
     public void Close()
     {
+        if (FocusHost.Child is FocusTeachPanel focus)
+        {
+            focus.Close();
+        }
+
         if (CalibrationHost.Child is CalibrationPanel calibration)
         {
             calibration.Close();
