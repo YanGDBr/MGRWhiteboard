@@ -8,7 +8,7 @@
     <PackageVersion Include="Avalonia.Skia" Version="12.2.0" />
   </ItemGroup>
   <ItemGroup Label="Documentos">
-    <PackageVersion Include="PDFtoImage" Version="5.2.1" />
+    <PackageVersion Include="PDFtoImage" Version="6.1.0" />
   </ItemGroup>
   <ItemGroup Label="Reconhecimento">
     <PackageVersion Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
