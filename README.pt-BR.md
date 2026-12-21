@@ -11,6 +11,8 @@
 ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)
 ![Avalonia UI](https://img.shields.io/badge/interface-Avalonia-8B44AC)
 ![Offline](https://img.shields.io/badge/funciona-100%25%20offline-2EA44F)
+[![Estrelas no GitHub](https://img.shields.io/github/stars/YanGDBr/MGRWhiteboard?style=flat&logo=github&label=estrelas&color=E5A526)](https://github.com/YanGDBr/MGRWhiteboard/stargazers)
+[![Desenvolvido por YanGDBr](https://img.shields.io/badge/desenvolvido%20por-YanGDBr-356AC3)](https://github.com/YanGDBr)
 
 [English](README.md) · **Português**
 
@@ -24,7 +26,19 @@ Toda conversão **pode ser desfeita**: os seus traços originais ficam guardados
 
 Roda **inteiro no seu computador**. Sem conta, sem nuvem, sem chamadas de rede, sem telemetria.
 
-![Conversão da fórmula escrita à mão](assets/previews/conversion.gif)
+![Sete fórmulas de matemática, física e química escritas e convertidas na lousa](assets/previews/conversion.gif)
+
+*Demonstração guiada com traços simulados e leitura orientada de algumas letras e setas.*
+
+## Como corrigir uma leitura
+
+**Clique com o botão direito para trocar um símbolo.** Na conta abaixo, a lousa leu o sinal de multiplicação como a letra `x`. Clique com o botão direito no `x` e escolha **Ler como ×**. O restante da expressão fica como estava.
+
+![O menu de correção troca a letra x pelo sinal de multiplicação em 2 × 3 = 6](assets/previews/right-click.gif)
+
+**Apague e reescreva só o que precisa mudar.** Selecione a borracha com **E** e toque no `8`. A lousa mostra os traços originais de `2 + 3 =`. Volte à caneta de fórmula com **F**, escreva `5` e pressione **Enter**.
+
+![A borracha remove apenas o 8 e a caneta completa a conta com 5](assets/previews/rewrite.gif)
 
 ## Download para Windows 11 x64
 

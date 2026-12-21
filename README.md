@@ -11,6 +11,8 @@
 ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)
 ![Avalonia UI](https://img.shields.io/badge/UI-Avalonia-8B44AC)
 ![Offline](https://img.shields.io/badge/works-100%25%20offline-2EA44F)
+[![GitHub stars](https://img.shields.io/github/stars/YanGDBr/MGRWhiteboard?style=flat&logo=github&label=stars&color=E5A526)](https://github.com/YanGDBr/MGRWhiteboard/stargazers)
+[![Developed by YanGDBr](https://img.shields.io/badge/developed%20by-YanGDBr-356AC3)](https://github.com/YanGDBr)
 
 **English** · [Português](README.pt-BR.md)
 
@@ -24,7 +26,19 @@ Every conversion is **reversible**: your original strokes are kept, one right-cl
 
 It runs **entirely on your computer**. No account, no cloud, no network calls, no telemetry.
 
-![Handwritten formula before and after conversion](assets/previews/conversion.gif)
+![Seven math, physics and chemistry formulas written and converted on the board](assets/previews/conversion.gif)
+
+*Guided demo with simulated pen strokes and some letter and arrow readings supplied in advance.*
+
+## Correcting a reading
+
+**Right-click to change one symbol.** Here the board read the multiplication sign as the letter `x`. Right-click the `x` and choose **Read as ×** (*Ler como ×* in the demo). The rest of the equation stays in place.
+
+![The correction menu replaces x with the multiplication sign in 2 × 3 = 6](assets/previews/right-click.gif)
+
+**Erase and rewrite just one part.** Press **E** for the eraser and tap the `8`. The board brings back the original strokes for `2 + 3 =`. Press **F** for the formula pen, write `5` and press **Enter**.
+
+![The eraser removes just the 8 and the formula pen completes the equation with 5](assets/previews/rewrite.gif)
 
 ## Download for Windows 11 x64
 
