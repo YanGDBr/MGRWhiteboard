@@ -75,13 +75,16 @@ public partial class MainWindow
         }
 
         UpdateLibraryVisibility();
+        if (open)
+        {
+            AdvanceLesson(9);
+        }
     }
 
-    /// <summary>A barra aparece se estiver aberta, fora da tela cheia e da apresentação.</summary>
+    /// <summary>A tela cheia mantém a biblioteca. Só a apresentação oculta também o botão.</summary>
     private void UpdateLibraryVisibility()
     {
-        bool shown = _settings.LibraryOpen && !Presenting && WindowState != WindowState.FullScreen;
-        LibraryPanel.IsVisible = shown;
+        LibraryPanel.IsVisible = _settings.LibraryOpen && !Presenting;
         LibraryButton.IsVisible = !_settings.LibraryOpen && !Presenting;
     }
 

@@ -11,6 +11,13 @@ namespace MGR.App.Board;
 
 public sealed partial class BoardCanvas
 {
+    internal Rect CorrectionArea(ConvertedExpression expression)
+    {
+        var area = DoubtParts(expression).FirstOrDefault()?.Box ?? DrawnBounds(expression);
+        return new Rect(_viewport.ToScreen(new Point(area.Left, area.Top)),
+            _viewport.ToScreen(new Point(area.Right, area.Bottom)));
+    }
+
     private const double DoubtClickSlop = 4;
     private (IPointer Pointer, Point Start, DoubtTarget Target)? _doubtClick;
 
@@ -20,7 +27,7 @@ public sealed partial class BoardCanvas
 
     private void BeginDoubtClick(PointerPressedEventArgs e, Point screen)
     {
-        if (e.Pointer.Type != PointerType.Mouse || _replay is not null)
+        if (e.Pointer.Type == PointerType.Touch || _replay is not null)
         {
             return;
         }

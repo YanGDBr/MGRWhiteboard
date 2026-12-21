@@ -28,7 +28,7 @@ public static class StrokeOutline
         ArgumentNullException.ThrowIfNull(options);
 
         List<StrokePoint> points = BuildPoints(input, options, timestamps);
-        if (options.SimulatePressure && options.Size > 0 && points.Count > 1)
+        if (options.SimulatePressure && options.Size > 0 && points.Count > 1 && input[0].Pressure is null)
         {
             SimulatePressures(points, options);
         }
@@ -51,7 +51,7 @@ public static class StrokeOutline
         Point first = (points[0].X, points[0].Y);
         if (points.Count == 1)
         {
-            return DrawDot(first, options.Size / 2);
+            return DrawDot(first, DotRadius(input[0], options));
         }
 
         // Os dois lados são amostrados separadamente para eliminar variações pequenas do contorno.
@@ -127,10 +127,14 @@ public static class StrokeOutline
         return left;
     }
 
+    internal static double DotRadius(InkPoint sample, StrokeOutlineOptions options) =>
+        options.Size * (0.5 + (options.Thinning * ((sample.Pressure ?? 0.5) - 0.5)));
+
     private static List<StrokePoint> BuildPoints(
         IReadOnlyList<InkPoint> input, StrokeOutlineOptions options, List<double>? timestamps)
     {
         var samples = new List<Point>(input.Count);
+        List<double>? pressures = input.Count > 0 && input[0].Pressure.HasValue ? new(input.Count) : null;
         List<double>? sampleTimes = timestamps is null ? null : new(input.Count);
         for (int i = 0; i < input.Count; i++)
         {
@@ -139,6 +143,7 @@ public static class StrokeOutline
             if (samples.Count == 0 || samples[^1] != point)
             {
                 samples.Add(point);
+                pressures?.Add(sample.Pressure ?? 0.5);
                 sampleTimes?.Add(sample.TimestampMs);
             }
         }
@@ -154,9 +159,12 @@ public static class StrokeOutline
             // Subdivide o segmento mínimo para que a suavização também atue em traços curtos.
             Point end = samples[1];
             samples.RemoveAt(1);
+            double endPressure = pressures?[1] ?? 0.5;
+            pressures?.RemoveAt(1);
             for (int i = 1; i <= 4; i++)
             {
                 samples.Add(Lerp(previous, end, i / 4.0));
+                pressures?.Add(CenterlineSample.Mix(pressures[0], endPressure, i / 4.0));
             }
 
             if (sampleTimes is not null)
@@ -170,7 +178,7 @@ public static class StrokeOutline
             }
         }
 
-        var points = new List<StrokePoint>(samples.Count) { new(previous.X, previous.Y, 0.25, 0, 0, default) };
+        var points = new List<StrokePoint>(samples.Count) { new(previous.X, previous.Y, pressures?[0] ?? 0.25, 0, 0, default) };
         timestamps?.Add(sampleTimes![0]);
         double runningLength = 0;
         bool reachedMinimumLength = false;
@@ -200,7 +208,7 @@ public static class StrokeOutline
             }
 
             Point vector = (delta.X / distance, delta.Y / distance);
-            points.Add(new StrokePoint(point.X, point.Y, 0.5, distance, runningLength, vector));
+            points.Add(new StrokePoint(point.X, point.Y, pressures?[i] ?? 0.5, distance, runningLength, vector));
             timestamps?.Add(sampleTimes![i]);
             previous = point;
         }

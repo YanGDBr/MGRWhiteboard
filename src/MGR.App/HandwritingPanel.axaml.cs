@@ -19,27 +19,13 @@ namespace MGR.App;
 public partial class HandwritingPanel : UserControl
 {
     /// <summary>
-    /// Símbolos que só o modelo neural lê (letras, gregas, parênteses, relações): o rótulo é o próprio
-    /// símbolo. Ordem: minúsculas, maiúsculas, gregas e o resto.
+    /// O alfabeto da pessoa é completo, mesmo quando o modelo agrupa uma letra com um algarismo.
+    /// A entrada de x também serve para o sinal de multiplicação desenhado.
     /// </summary>
-    private static readonly string[] OtherSymbols =
-    [
-        .. NeuralShapeClassifier.Vocabulary.Concat(NeuralShapeClassifier.SameShapeUppercase)
-            .Where(label => ShapeMeanings.ShapeOf(label) is null && label != "·")
-            .OrderBy(label => label switch
-            {
-                [>= 'a' and <= 'z'] => 0,
-                [>= 'A' and <= 'Z'] => 1,
-                [>= '\u0370' and <= '\u03FF'] => 2,
-                _ => 3,
-            })
-            .ThenBy(label => label, StringComparer.Ordinal),
-    ];
-
     private static readonly string[] Repertoire =
     [
-        ShapeClasses.X,
         .. Enumerable.Range(0, 10).Select(ShapeClasses.Digit),
+        .. "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ".Select(c => c.ToString()),
         ShapeClasses.Plus,
         ShapeClasses.HorizontalLine,
         ShapeClasses.EqualsSign,
@@ -47,7 +33,9 @@ public partial class HandwritingPanel : UserControl
         ShapeClasses.ArrowLeft,
         ShapeClasses.HarpoonRight,
         ShapeClasses.HarpoonLeft,
-        .. OtherSymbols,
+        .. NeuralShapeClassifier.Vocabulary
+            .Where(label => ShapeMeanings.ShapeOf(label) is null && !(label is [var c] && char.IsAsciiLetter(c)))
+            .Order(StringComparer.Ordinal),
     ];
 
     /// <summary>Categorias da grade, na ordem em que aparecem.</summary>
@@ -55,8 +43,8 @@ public partial class HandwritingPanel : UserControl
     [
         ("Profile.Group.Digits", s => ShapeClasses.IsDigit(s)),
         ("Profile.Group.Lowercase", s => s is [>= 'a' and <= 'z']),
-        ("Profile.Group.Operators", s => !ShapeClasses.IsDigit(s) && s is not [>= 'a' and <= 'z'] && s is not [>= 'A' and <= 'Z'] && s is not [>= '\u0370' and <= '\u03FF']),
         ("Profile.Group.Uppercase", s => s is [>= 'A' and <= 'Z']),
+        ("Profile.Group.Operators", s => !ShapeClasses.IsDigit(s) && s is not [>= 'a' and <= 'z'] && s is not [>= 'A' and <= 'Z'] && s is not [>= '\u0370' and <= '\u03FF']),
         ("Profile.Group.Greek", s => s is [>= '\u0370' and <= '\u03FF']),
     ];
 
@@ -272,13 +260,19 @@ public partial class HandwritingPanel : UserControl
 
     /// <summary>Nome do símbolo na lista: a descrição dos recursos, ou o próprio símbolo quando não há.</summary>
     private static string Label(string shapeClass) =>
-        Avalonia.Application.Current?.FindResource($"Shape.{shapeClass}") as string ?? shapeClass;
+        Avalonia.Application.Current?.FindResource($"Shape.{shapeClass}") as string ?? shapeClass switch
+        {
+            [>= 'a' and <= 'z'] => Format("Focus.Lowercase", shapeClass),
+            [>= 'A' and <= 'Z'] => Format("Focus.Uppercase", shapeClass),
+            _ => shapeClass,
+        };
 
     /// <summary>Mesmo classificador da lousa: o modelo neural com o perfil, ou o $Q se o modelo não carregar.</summary>
     private ISymbolClassifier CreateProfileRecognizer(HandwritingProfile profile) =>
         (ISymbolClassifier?)_neural?.WithProfile(profile) ?? profile.CreateRecognizer(_defaults);
 
-    private static string Short(string shapeClass) => Label(shapeClass).Split(' ')[0];
+    private static string Short(string shapeClass) =>
+        shapeClass is [var c] && char.IsAsciiLetter(c) ? shapeClass : Label(shapeClass).Split(' ')[0];
 
     private void ShowShape()
     {

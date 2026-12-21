@@ -29,6 +29,15 @@ public sealed class PartialEraseTests
     }
 
     [Fact]
+    public void PressureIsInterpolatedAcrossBothSurvivingPieces()
+    {
+        var pieces = StrokeCutter.Cut([new(0, 0, 0, 0), new(100, 0, 100, 1)], (50, -20), (50, 20), 5);
+        Assert.NotNull(pieces);
+        Assert.Equal(2, pieces.Count);
+        Assert.All(pieces.SelectMany(part => part), p => Assert.Equal(p.X / 100, p.Pressure!.Value, 5));
+    }
+
+    [Fact]
     public void EraserThatMissesLeavesTheStrokeAloneAndOneThatCoversItRemovesIt()
     {
         InkPoint[] line = [new(0, 0, 0), new(100, 0, 100)];

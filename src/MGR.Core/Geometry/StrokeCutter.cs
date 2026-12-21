@@ -69,7 +69,8 @@ public static class StrokeCutter
             for (int k = 1; k <= parts; k++)
             {
                 double t = (double)k / parts;
-                result.Add(new InkPoint(a.X + ((b.X - a.X) * t), a.Y + ((b.Y - a.Y) * t), a.TimestampMs + (long)((b.TimestampMs - a.TimestampMs) * t)));
+                result.Add(new InkPoint(a.X + ((b.X - a.X) * t), a.Y + ((b.Y - a.Y) * t),
+                    a.TimestampMs + (long)((b.TimestampMs - a.TimestampMs) * t), a.PressureTowards(b, t)));
             }
         }
 

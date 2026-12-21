@@ -40,7 +40,7 @@
     </DockPanel>
   </Border>
   <Panel Grid.Column="1" ClipToBounds="True">
-    <board:BoardCanvas x:Name="Board" />
+    <board:BoardCanvas x:Name="Board" FlowDirection="LeftToRight" />
     <!-- Camada para a caixa de digitação de texto e de fórmula, sobre a lousa. -->
     <Canvas x:Name="Overlay" />
     <Popup x:Name="DoubtPopup" Placement="BottomEdgeAlignedLeft" VerticalOffset="6"
@@ -80,6 +80,11 @@
               <MenuItem x:Name="PlacesMenuItem" Header="{DynamicResource Menu.Places}" />
               <MenuItem x:Name="SubjectMenuItem" Header="{DynamicResource Menu.Subject}" />
               <MenuItem x:Name="FullScreenMenuItem" Header="{DynamicResource Menu.FullScreen}" InputGesture="F11" ToggleType="CheckBox" />
+              <MenuItem Header="{DynamicResource Guide.Help}">
+                <MenuItem x:Name="TutorialMenuItem" Header="{DynamicResource Guide.Replay}" />
+                <MenuItem x:Name="HelpShortcutsMenuItem" Header="{DynamicResource Command.Commands}" />
+                <MenuItem x:Name="WritingTipsMenuItem" Header="{DynamicResource Guide.Tips}" />
+              </MenuItem>
               <MenuItem x:Name="CommandsMenuItem" Header="{DynamicResource Menu.Commands}" InputGesture="Ctrl+K">
                 <MenuItem.Icon>
                   <Path Classes="icon" Data="{StaticResource Icon.Commands}" />
@@ -114,8 +119,8 @@
             Padding="14,8" IsVisible="False">
       <StackPanel Orientation="Horizontal" Spacing="12">
         <TextBlock Text="{DynamicResource Recovery.Message}" Classes="toolText" />
-        <Button x:Name="RecoverButton" Content="{DynamicResource Recovery.Recover}" Classes="accent" />
-        <Button x:Name="DiscardRecoveryButton" Content="{DynamicResource Recovery.Discard}" />
+        <Button x:Name="RecoverButton" Content="{DynamicResource Recovery.Recover}" Classes="action primary" />
+        <Button x:Name="DiscardRecoveryButton" Classes="action" Content="{DynamicResource Recovery.Discard}" />
       </StackPanel>
     </Border>
 
@@ -375,7 +380,29 @@
       </StackPanel>
     </Border>
 
+    <Border x:Name="LessonCard" Classes="floating" HorizontalAlignment="Right" VerticalAlignment="Top"
+            Margin="12,76,16,12" Width="328" MaxHeight="244" Padding="16,12" IsVisible="False">
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="8">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock x:Name="LessonProgress" Classes="cardTitle" VerticalAlignment="Center" />
+            <Button Grid.Column="1" x:Name="LessonClose" Classes="tool" ToolTip.Tip="{DynamicResource Guide.Skip}">
+              <Path Classes="icon" Data="{StaticResource Icon.Close}" />
+            </Button>
+          </Grid>
+          <TextBlock x:Name="LessonBody" TextWrapping="Wrap" Foreground="{DynamicResource Text.Primary}" />
+          <WrapPanel>
+            <Button x:Name="LessonNext" Classes="action primary" Margin="0,4,6,0"/>
+            <Button x:Name="LessonTips" Classes="action" Content="{DynamicResource Guide.Help}" Margin="0,4,0,0" />
+          </WrapPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
   </Panel>
+
+    <Canvas x:Name="LessonPointer" Grid.ColumnSpan="2" IsHitTestVisible="False" ClipToBounds="True">
+      <Border x:Name="LessonHighlight" IsVisible="False" CornerRadius="11" BoxShadow="0 0 0 3 #26278FE4" BorderThickness="2" BorderBrush="{DynamicResource Accent}"/>
+    </Canvas>
 
     <!-- Painéis grandes (preferências, caligrafia) abertos por cima da lousa e da biblioteca, dentro da janela. -->
     <Panel x:Name="OverlayLayer" Grid.ColumnSpan="2" IsVisible="False">

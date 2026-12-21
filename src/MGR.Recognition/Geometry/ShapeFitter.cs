@@ -53,9 +53,15 @@ public static partial class ShapeFitter
             return null;
         }
 
-        Candidate? fit = TryClose(paths) is { } loop
-            ? loop.Contours.Select(contour => FitClosed(contour, loop.Drawn)).Aggregate((Candidate?)null, BetterFit)
-            : FitOpen(paths);
+        Candidate? fit = paths.Length == 1
+            ? FitShaft(paths[0]) ?? FitContinuousArrow(paths[0])
+            : FitLooseArrow(paths);
+        if (fit is null)
+        {
+            fit = TryClose(paths) is { } loop
+                ? loop.Contours.Select(contour => FitClosed(contour, loop.Drawn)).Aggregate((Candidate?)null, BetterFit)
+                : FitOpen(paths);
+        }
         if (fit is null)
         {
             return null;
@@ -168,7 +174,19 @@ public static partial class ShapeFitter
     /// </summary>
     private static (Point[][] Contours, Point[]? Drawn)? TryClose(Point[][] paths)
     {
+        // Em um contorno aberto com vários traços, o primeiro pode ter sido feito no
+        // sentido oposto. Tentar a outra ponta evita perder a conexão mais próxima.
+        return JoinContour(paths, false) ?? (paths.Length > 1 ? JoinContour(paths, true) : null);
+    }
+
+    private static (Point[][] Contours, Point[]? Drawn)? JoinContour(Point[][] paths, bool reverse)
+    {
         var contour = new List<Point>(paths[0]);
+        if (reverse)
+        {
+            contour.Reverse();
+        }
+
         var remaining = paths.Skip(1).ToList();
         while (remaining.Count > 0)
         {
@@ -311,7 +329,13 @@ public static partial class ShapeFitter
     /// </summary>
     private static Point[]? CloseLoop(Point[] chain)
     {
-        int span = Math.Max(2, chain.Length / 5);
+        // Limita a busca quadrática e evita que uma pausa perto de uma ponta elimine um lado.
+        if (chain.Length > 192)
+        {
+            chain = ResampleOpen(chain, 192);
+        }
+
+        int span = Math.Max(1, chain.Length / 5);
         double best = double.PositiveInfinity;
         (int Start, int End) cut = (0, chain.Length - 1);
         for (int j = 0; j < span; j++)

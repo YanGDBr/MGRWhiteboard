@@ -253,9 +253,11 @@ public enum ShapeKind
 /// </summary>
 public sealed class ShapeItem : BoardItem
 {
-    public ShapeItem(ItemId id, ShapeKind kind, ImmutableArray<(double X, double Y)> points, StrokeStyle style, int version = 1, FillStyle fill = FillStyle.None)
+    public ShapeItem(ItemId id, ShapeKind kind, ImmutableArray<(double X, double Y)> points, StrokeStyle style, int version = 1, FillStyle fill = FillStyle.None,
+        ImmutableArray<Stroke> originalInk = default)
         : base(id, version)
     {
+        OriginalInk = originalInk.IsDefault ? [] : originalInk;
         int expected = kind switch
         {
             ShapeKind.Rectangle => 4,
@@ -280,6 +282,9 @@ public sealed class ShapeItem : BoardItem
 
     public ShapeKind Kind { get; }
 
+    /// <summary>Traços originais na posição atual da forma. Formas prontas não têm manuscrito.</summary>
+    public ImmutableArray<Stroke> OriginalInk { get; }
+
     public ImmutableArray<(double X, double Y)> Points { get; }
 
     public StrokeStyle Style { get; }
@@ -290,15 +295,17 @@ public sealed class ShapeItem : BoardItem
     public override Bounds Bounds { get; }
 
     public override BoardItem Transform(Transform2D transform) =>
-        new ShapeItem(Id, Kind, [.. Points.Select(p => transform.Apply(p.X, p.Y))], Style, Version + 1, Fill);
+        new ShapeItem(Id, Kind, [.. Points.Select(p => transform.Apply(p.X, p.Y))], Style, Version + 1, Fill,
+            [.. OriginalInk.Select(s => s.Transform(transform))]);
 
-    public override BoardItem WithId(ItemId id) => new ShapeItem(id, Kind, Points, Style, 1, Fill);
+    public override BoardItem WithId(ItemId id) => new ShapeItem(id, Kind, Points, Style, 1, Fill, OriginalInk);
 
-    public ShapeItem Restyle(StrokeStyle style, FillStyle fill) => new(Id, Kind, Points, style, Version + 1, fill);
+    public ShapeItem Restyle(StrokeStyle style, FillStyle fill) => new(Id, Kind, Points, style, Version + 1, fill, OriginalInk);
 
     /// <summary>A forma girada em volta do centro (ângulo em radianos, horário na tela).</summary>
     public ShapeItem Rotate(double centerX, double centerY, double angle) =>
-        new(Id, Kind, [.. Points.Select(p => Transform2D.Rotate(p.X, p.Y, centerX, centerY, angle))], Style, Version + 1, Fill);
+        new(Id, Kind, [.. Points.Select(p => Transform2D.Rotate(p.X, p.Y, centerX, centerY, angle))], Style, Version + 1, Fill,
+            [.. OriginalInk.Select(s => s.Rotate(centerX, centerY, angle))]);
 
     /// <summary>Caixa exata da elipse c + a·cos t + b·sin t.</summary>
     private static Bounds EllipseBounds(ImmutableArray<(double X, double Y)> points)

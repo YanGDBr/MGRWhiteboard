@@ -11,7 +11,7 @@ internal static class InkGeometry
 {
     /// <summary>Contorno do traço com a largura da caneta. <paramref name="finished"/> falso enquanto a pessoa desenha.</summary>
     public static StreamGeometry Build(IReadOnlyList<InkPoint> points, double width, bool finished, Matrix? transform = null) =>
-        Build(points, InkStroke.DefaultOptions(width, finished), transform);
+        Build(points, InkStroke.DefaultOptions(width, finished, points.Count > 0 && points[0].Pressure.HasValue), transform);
 
     /// <summary>Contorno com a tinta, o estabilizador e a técnica de curva escolhidos.</summary>
     public static StreamGeometry Build(IReadOnlyList<InkPoint> points, double width, bool finished, InkLook look, double stabilizer,

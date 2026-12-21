@@ -179,13 +179,14 @@ public sealed class NeuralShapeClassifier : ISymbolClassifier
 
     /// <summary>
     /// Rótulo de um exemplo pessoal: o significado da forma ("plus" → "+"), com as equivalências de
-    /// símbolo. A maiúscula ensinada continua maiúscula: quem ensina "V" quer ler "V".
+    /// símbolo. O perfil preserva a letra exata, inclusive l, I, o e O. A preferência por 1 e 0
+    /// fica nas previsões do modelo, sem transformar os exemplos da pessoa em algarismos.
     /// </summary>
     public static string LabelOf(string shapeClass)
     {
         ArgumentNullException.ThrowIfNull(shapeClass);
         string label = ShapeMeanings.For(shapeClass) is [var first, ..] ? first : shapeClass;
-        return s_sameSymbol.TryGetValue(label, out string? same) ? same : label;
+        return label is [var c] && char.IsAsciiLetter(c) ? label : s_sameSymbol.GetValueOrDefault(label, label);
     }
 
     public static string Canonical(string label) => Merges.TryGetValue(label, out string? merged) ? merged : label;

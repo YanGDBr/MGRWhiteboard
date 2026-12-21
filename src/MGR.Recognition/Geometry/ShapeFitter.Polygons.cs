@@ -53,11 +53,13 @@ public static partial class ShapeFitter
             }
         }
 
+        // Um gesto rápido pode cortar a ponta de um triângulo mesmo com três lados bem retos.
+        double cornerLimit = n == 3 && sumSquared / counted < 0.015 * 0.015 ? 0.21 : 0.15;
         var vertices = new Point[n];
         for (int i = 0; i < n; i++)
         {
             (Point Origin, Point Direction) before = lines[(i + n - 1) % n], after = lines[i];
-            if (Intersect(before, after) is not { } vertex || (vertex - loop[corners[i]]).Length > 0.15)
+            if (Intersect(before, after) is not { } vertex || (vertex - loop[corners[i]]).Length > cornerLimit)
             {
                 return null;
             }
@@ -249,7 +251,13 @@ public static partial class ShapeFitter
 
     private static (GeometricShapeKind, ShapeDetail, Point[]) RegularizeQuadrilateral(Point[] v)
     {
-        bool rightAngles = Enumerable.Range(0, 4).All(i => Math.Abs(InteriorAngle(v, i) - (Math.PI / 2)) <= RightTolerance);
+        // Uma quina mais torta não transforma o retângulo em trapézio. Nos casos limítrofes,
+        // conferimos o conjunto de ângulos e se as duas diagonais têm comprimentos próximos.
+        double[] deviations = [.. Enumerable.Range(0, 4).Select(i => Math.Abs(InteriorAngle(v, i) - (Math.PI / 2)))];
+        double d02 = (v[0] - v[2]).Length, d13 = (v[1] - v[3]).Length;
+        bool rightAngles = deviations.Max() <= RightTolerance ||
+            (deviations.Max() <= 1.65 * RightTolerance && deviations.Average() <= RightTolerance
+                && Math.Max(d02, d13) < 1.14 * Math.Min(d02, d13));
         double[] sides = [.. Enumerable.Range(0, 4).Select(i => (v[(i + 1) % 4] - v[i]).Length)];
         bool equal = sides.Max() / sides.Min() <= EqualSides;
         double winding = Math.Sign((v[1] - v[0]).Cross(v[2] - v[1]));

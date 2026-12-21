@@ -97,6 +97,7 @@ public partial class MainWindow
         _history.Execute(command);
         Board.PruneLayouts();
         Teach(profile, targets.SelectMany(t => t.Strokes));
+        AdvanceLesson(4);
         _recognition.Reanalyze(area);
     }
 

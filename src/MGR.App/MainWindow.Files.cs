@@ -296,7 +296,8 @@ public partial class MainWindow
             return true;
         }
 
-        var dialog = new ConfirmDialog(Text("Unsaved.Message"), Text("Unsaved.Save"), Text("Unsaved.Discard"), Text("Unsaved.Cancel"));
+        var dialog = new ConfirmDialog { FlowDirection = FlowDirection, FontFamily = FontFamily };
+        dialog.BoardName.Text = _session.FileName ?? Text("File.Untitled");
         UnsavedChoice choice = await dialog.ShowDialog<UnsavedChoice>(this);
         return choice switch
         {

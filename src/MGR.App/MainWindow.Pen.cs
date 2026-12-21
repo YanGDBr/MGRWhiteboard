@@ -215,6 +215,7 @@ public partial class MainWindow
     {
         _history.Execute(MGR.Core.Commands.DocumentCommands.Restyle(_history.Document, Board.Selection, Board.SelectedItems, color, width, fill));
         Board.InvalidateVisual();
+        GuidePen(color, width);
     }
 
     /// <summary>Escolhe a forma da ferramenta Formas (exposto para os testes de interface).</summary>
@@ -267,9 +268,11 @@ public partial class MainWindow
     /// <summary>Muda a caneta (exposto para os testes de interface).</summary>
     internal void SetPenStyle(StrokeStyle style)
     {
+        StrokeStyle previous = Board.PenStyle;
         Board.PenStyle = style;
         UpdatePenSwatches();
         UpdateSettings(_settings with { PenColor = style.ColorArgb, PenWidth = style.Width });
+        GuidePen(previous.ColorArgb != style.ColorArgb ? style.ColorArgb : null, previous.Width != style.Width ? style.Width : null);
     }
 
     /// <summary>

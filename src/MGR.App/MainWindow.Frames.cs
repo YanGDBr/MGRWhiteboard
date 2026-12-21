@@ -51,7 +51,7 @@ public partial class MainWindow
     }
 
     /// <summary>Itens do clique direito sobre a seleção: emoldurar, chaves, copiar, recortar, duplicar e apagar.</summary>
-    internal List<MenuItem> BuildSelectionMenu() => [.. TableMenu(), .. PhysicsMenu(), .. GraphMenu(), .. CommonSelectionMenu()];
+    internal List<MenuItem> BuildSelectionMenu() => [.. SelectedShapeMenu(), .. TableMenu(), .. PhysicsMenu(), .. GraphMenu(), .. CommonSelectionMenu()];
 
     /// <summary>Com uma tabela selecionada: mais ou menos linhas e colunas.</summary>
     private List<MenuItem> TableMenu()

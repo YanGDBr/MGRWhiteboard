@@ -11,7 +11,8 @@ internal static class InkEngines
         var samples = new List<CenterlineSample>(points.Count);
         InkPoint previous = points[0];
         double time = 0;
-        samples.Add(new(previous.X, previous.Y, time, width / 2));
+        double Radius(InkPoint p) => width * (0.5 + (0.6 * ((p.Pressure ?? 0.5) - 0.5)));
+        samples.Add(new(previous.X, previous.Y, time, Radius(previous)));
         for (int i = 1; i < points.Count; i++)
         {
             InkPoint point = points[i];
@@ -22,7 +23,7 @@ internal static class InkEngines
 
             double elapsed = (double)point.TimestampMs - previous.TimestampMs;
             time = Math.Max(time + (elapsed > 0 ? elapsed : NominalIntervalMs), Math.BitIncrement(time));
-            samples.Add(new(point.X, point.Y, time, width / 2));
+            samples.Add(new(point.X, point.Y, time, Radius(point)));
             previous = point;
         }
 

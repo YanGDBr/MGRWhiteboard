@@ -29,6 +29,32 @@ public sealed class InkStrokeTests
 
     [Theory]
     [MemberData(nameof(LooksAndCurves))]
+    public void OnlyVariableInkRespondsToMeasuredPressure(InkLook look, InkCurve curve)
+    {
+        InkShape Draw(float pressure) => InkStroke.Build(
+            [.. Straight(8).Select(p => p with { Pressure = pressure })], Width, true, look, Stabilizer, curve);
+        static double Height(InkShape shape)
+        {
+            var values = shape.SmoothOutline.Select(p => p.Y)
+                .Concat(shape.Quads.SelectMany(Vertices).Select(p => p.Y))
+                .Concat(shape.Disks.SelectMany(d => new[] { d.Center.Y - d.Radius, d.Center.Y + d.Radius })).ToArray();
+            return values.Max() - values.Min();
+        }
+
+        var light = Draw(0.1f);
+        var heavy = Draw(0.9f);
+        if (look is InkLook.Uniform or InkLook.Exact)
+        {
+            SameShape(light, heavy);
+        }
+        else
+        {
+            Assert.True(Height(heavy) > 1.5 * Height(light));
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(LooksAndCurves))]
     public void StrokesStayFiniteAndCoverThePointerPath(InkLook look, InkCurve curve)
     {
         InkPoint[] straight = Straight(8);

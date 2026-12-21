@@ -43,7 +43,8 @@ public static class HandwritingProfileStore
             .. file.Samples.Select(s => new PersonalSample(
                 s.Id,
                 s.ShapeClass,
-                [.. s.Strokes.Select(stroke => stroke.Select(p => new InkPoint(p[0], p[1], (long)p[2])).ToImmutableArray())],
+                [.. s.Strokes.Select(stroke => stroke.Select(p => new InkPoint(p[0], p[1], (long)p[2],
+                    p.Length > 3 && p[3] is >= 0 and <= 1 ? (float)p[3] : null)).ToImmutableArray())],
                 s.CreatedAt,
                 s.Source == "correction" ? SampleSource.Correction : SampleSource.Taught)),
         ])
@@ -63,7 +64,7 @@ public static class HandwritingProfileStore
                     s.Id,
                     s.ShapeClass,
                     s.CreatedAt,
-                    [.. s.Strokes.Select(stroke => stroke.Select(p => new[] { Math.Round(p.X, 2), Math.Round(p.Y, 2), p.TimestampMs }).ToArray())],
+                    [.. s.Strokes.Select(stroke => stroke.Select(SavePoint).ToArray())],
                     s.Source == SampleSource.Correction ? "correction" : null)),
             ],
             profile.Cases.IsEmpty ? null : [.. profile.Cases.Select(c => new CaseFile(c.Letter.ToString(), c.Upper, Math.Round(c.Ratio, 4), c.CreatedAt))],
@@ -75,6 +76,10 @@ public static class HandwritingProfileStore
         File.WriteAllText(temporary, JsonSerializer.Serialize(file, Options));
         File.Move(temporary, path, overwrite: true);
     }
+
+    private static double[] SavePoint(InkPoint p) => p.Pressure is >= 0 and <= 1
+        ? [Math.Round(p.X, 2), Math.Round(p.Y, 2), p.TimestampMs, p.Pressure.Value]
+        : [Math.Round(p.X, 2), Math.Round(p.Y, 2), p.TimestampMs];
 
     private sealed record ProfileFile(
         [property: JsonPropertyName("version")] int Version,

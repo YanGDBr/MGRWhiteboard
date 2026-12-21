@@ -10,7 +10,7 @@ namespace MGR.Rendering;
 /// e setas). Variáveis saem em itálico, por estilo, sem mudar
 /// o símbolo guardado na árvore.
 /// </summary>
-public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? letters = null)
+public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? letters = null, bool brazilianNames = true, string? decimalSeparator = null)
 {
     private const double ScriptScale = 0.7;
     private const double SuperscriptRise = 0.45;
@@ -74,7 +74,7 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? lette
     /// </summary>
     private Box LayoutFunction(SymbolNode function, double size, bool spaceAfter)
     {
-        string name = MathFunctions.DisplayName(function.Value);
+        string name = brazilianNames ? MathFunctions.DisplayName(function.Value) : function.Value;
         GlyphExtent metrics = _measurer.Measure(name, size, GlyphStyle.Upright);
         double before = FunctionSpaceBefore * size;
         var box = new Box(before + metrics.Width + (spaceAfter ? FunctionSpaceAfter * size : 0), metrics.Ascent, metrics.Descent);
@@ -135,6 +135,13 @@ public sealed class MathLayoutEngine(IGlyphMeasurer measurer, LetterStyle? lette
                 // Espaço fino antes do diferencial, mantendo as duas letras juntas.
                 result.Width += size / 6;
                 inIntegral = false;
+            }
+
+            // Muda só o glifo entre algarismos, preservando os traços associados e o conteúdo da árvore.
+            if (decimalSeparator is not null && child is SymbolNode { Value: "," or "." } separator
+                && IsDigit(row.Children, i - 1) && IsDigit(row.Children, i + 1))
+            {
+                child = separator with { Value = decimalSeparator };
             }
 
             result.Append(LayoutNode(child, size), result.Width, 0);

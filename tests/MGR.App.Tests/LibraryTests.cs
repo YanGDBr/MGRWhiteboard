@@ -13,6 +13,29 @@ public sealed class LibraryTests
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
     [Fact]
+    public Task FullScreenKeepsTheSidebarAndAllowsReopeningIt() =>
+        BoardDriver.RunAsync(board =>
+        {
+            MainWindow window = board.Window;
+            Click(window.LibraryButton);
+            board.Key(Key.F11);
+            Assert.True(window.IsFullScreen);
+            Assert.True(window.LibraryPanel.IsEffectivelyVisible);
+            Click(window.CollapseLibraryButton);
+            Assert.True(window.LibraryButton.IsEffectivelyVisible);
+            Click(window.LibraryButton);
+            Assert.True(window.LibraryPanel.IsEffectivelyVisible);
+            board.Key(Key.OemBackslash, RawInputModifiers.Control);
+            Assert.False(window.LibraryPanel.IsVisible);
+            board.Key(Key.OemBackslash, RawInputModifiers.Control);
+            Assert.True(window.LibraryPanel.IsVisible);
+            board.Key(Key.F11);
+            Assert.False(window.IsFullScreen);
+            Assert.True(window.LibraryPanel.IsVisible);
+            return Task.CompletedTask;
+        });
+
+    [Fact]
     public Task ThePanelOpensAndCollapsesAndHidesWhilePresenting() =>
         BoardDriver.RunAsync(board =>
         {

@@ -62,6 +62,20 @@ public sealed class BoardFileTests
     }
 
     [Fact]
+    public void BoardPreservesMeasuredPressureAlongsideMouseInput()
+    {
+        var document = new BoardDocument();
+        var history = new CommandHistory(document);
+        var pen = Stroke.Create([new(10, 20, 1, 0.1f), new(20, 25, 2, 0.95f)], StrokeKind.Formula);
+        var mouse = Line(0, 0, 10, 10);
+        history.Execute(DocumentCommands.AddStroke(pen));
+        history.Execute(DocumentCommands.AddStroke(mouse));
+        var restored = RoundTrip(document);
+        Assert.Equal(pen.Points.ToArray(), restored.FindStroke(pen.Id)!.Points.ToArray());
+        Assert.All(restored.FindStroke(mouse.Id)!.Points, p => Assert.Null(p.Pressure));
+    }
+
+    [Fact]
     public void EmptyBoardRoundTrips() => Assert.Empty(RoundTrip(new BoardDocument()).Strokes);
 
     [Fact]

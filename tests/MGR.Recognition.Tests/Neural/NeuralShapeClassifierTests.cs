@@ -152,12 +152,30 @@ public sealed class NeuralShapeClassifierTests
     [InlineData(ShapeClasses.X, "x")]
     [InlineData("7", "7")]
     [InlineData("a", "a")]
-    [InlineData("O", "0")]
+    [InlineData("O", "O")]
     [InlineData("C", "C")]
     [InlineData("V", "V")]
     [InlineData(@"\triangle", "Δ")]
     public void ProfileShapesBecomeMeanings(string shapeClass, string label) =>
         Assert.Equal(label, NeuralShapeClassifier.LabelOf(shapeClass));
+
+    [Theory]
+    [InlineData("l", "1")]
+    [InlineData("I", "1")]
+    [InlineData("o", "0")]
+    [InlineData("O", "0")]
+    public void TaughtLettersHaveTheirOwnReadingWithoutChangingTheDefault(string letter, string digit)
+    {
+        Assert.Equal(digit, NeuralShapeClassifier.Canonical(letter));
+        var model = NeuralShapeClassifier.CreateDefault()!;
+        IReadOnlyList<IReadOnlyList<InkPoint>> drawing = digit == "0" ? [Ellipse(20, 30, 14, 26)] : s_vertical;
+        var profile = HandwritingProfile.Empty.Add(PersonalSample.Create(letter, drawing));
+        var personal = model.WithProfile(profile);
+        var readings = personal.ClassifyBatch([drawing])[0];
+        Assert.Contains(readings, c => c.ShapeClass == letter && c.FromPersonalTemplate);
+        Assert.Contains(readings, c => c.ShapeClass == digit && !c.FromPersonalTemplate);
+        Assert.DoesNotContain(model.ClassifyBatch([drawing])[0], c => c.ShapeClass == letter);
+    }
 
     [Fact]
     public void BundledModelReadsAPlusAndAZero()

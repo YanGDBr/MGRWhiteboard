@@ -179,7 +179,9 @@ public sealed partial class BoardCanvas
 
             int count = Math.Max(1, (int)Math.Ceiling(stroke.Points.Length * fraction));
             List<InkPoint> partial = [.. stroke.Points.Take(count)];
-            context.DrawGeometry(brush, null, InkGeometry.Build(partial, stroke.Style.Width, finished: false, InkLook, Stabilizer, InkCurve));
+            context.DrawGeometry(brush, null, stroke.Kind == StrokeKind.Highlighter
+                ? InkGeometry.Build(partial, InkGeometry.HighlighterOptions(stroke.Style.Width, finished: false))
+                : InkGeometry.Build(partial, stroke.Style.Width, finished: false, InkLook, Stabilizer, InkCurve));
         }
     }
 

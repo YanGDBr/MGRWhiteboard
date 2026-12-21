@@ -13,6 +13,11 @@ using MGR.Rendering.Handwriting;
 
 namespace MGR.App.Settings;
 
+/// <summary>Efeito visual após converter uma fórmula.</summary>
+public enum ConversionAnimation { Writing, Fade, None }
+
+public enum MathNotation { Automatic, Brazilian, International, DecimalComma }
+
 /// <summary>Tema da interface.</summary>
 public enum ThemeMode
 {
@@ -45,6 +50,18 @@ public enum HudSize
 public sealed record AppSettings
 {
     public static AppSettings Default { get; } = new();
+
+    public ConversionAnimation Animation { get; init; } = ConversionAnimation.Writing;
+
+    public WheelSpeed AnimationSpeed { get; init; } = WheelSpeed.Normal;
+
+    public string Language { get; init; } = "auto";
+
+    public MathNotation Notation { get; init; }
+
+    public int TutorialStep { get; init; }
+
+    public bool SkipHandwritingReminder { get; init; }
 
     public ThemeMode Theme { get; init; } = ThemeMode.System;
 
@@ -100,7 +117,7 @@ public sealed record AppSettings
 
     /// <summary>Aparência completa da transcrição, montada das preferências acima.</summary>
     [JsonIgnore]
-    public TranscriptionLook Look => new(Transcription, HandwritingPen, TypesetFont, new LetterStyle(LetterStyle), HandwritingFont);
+    public TranscriptionLook Look => new(Transcription, HandwritingPen, TypesetFont, new LetterStyle(LetterStyle), HandwritingFont, InterfaceLanguage.NotationFor(this));
 
     /// <summary>Como as letras (variáveis) aparecem na notação tipográfica.</summary>
     public GlyphStyle LetterStyle { get; init; } = GlyphStyle.Italic;
@@ -119,6 +136,12 @@ public sealed record AppSettings
 
     /// <summary>Estabilizador do traço, de 0 a 0,9.</summary>
     public double Stabilizer { get; init; } = 0.5;
+
+    /// <summary>Registra a pressão real nos novos traços da caneta digital.</summary>
+    public bool PenPressure { get; init; } = true;
+
+    /// <summary>Ignora os dedos e a palma apenas nas áreas de escrita.</summary>
+    public bool IgnoreTouch { get; init; }
 
     /// <summary>Técnica da curva que liga os pontos do traço (automática: a de cada tinta).</summary>
     public MGR.Rendering.Ink.InkCurve InkCurve { get; init; } = MGR.Rendering.Ink.InkCurve.Automatic;
@@ -195,6 +218,11 @@ public sealed record AppSettings
     {
         ConvertAfterSeconds = double.IsFinite(ConvertAfterSeconds) ? Math.Clamp(ConvertAfterSeconds, 0.3, 10) : Default.ConvertAfterSeconds,
         PenWidth = double.IsFinite(PenWidth) && PenWidth is > 0 and <= 20 ? PenWidth : Default.PenWidth,
+        Animation = Enum.IsDefined(Animation) ? Animation : Default.Animation,
+        AnimationSpeed = Enum.IsDefined(AnimationSpeed) ? AnimationSpeed : Default.AnimationSpeed,
+        Language = InterfaceLanguage.Codes.Contains(Language) ? Language : "auto",
+        Notation = Enum.IsDefined(Notation) ? Notation : Default.Notation,
+        TutorialStep = Math.Clamp(TutorialStep, 0, 10),
         Theme = Enum.IsDefined(Theme) ? Theme : Default.Theme,
         Conversion = Enum.IsDefined(Conversion) ? Conversion : Default.Conversion,
         Subject = Enum.IsDefined(Subject) ? Subject : Default.Subject,

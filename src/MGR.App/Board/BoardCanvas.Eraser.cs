@@ -38,6 +38,16 @@ public sealed partial class BoardCanvas
     /// <summary>Raio da borracha em pixels da tela (o mesmo em qualquer zoom).</summary>
     public double EraserSize { get; set; } = EraserDefaults.Size;
 
+    private void BeginErasing(Point board)
+    {
+        _erasingNow = true;
+        _erasing.Clear();
+        _erasingItems.Clear();
+        _partialPieces.Clear();
+        _lastPointerBoard = _eraserLast = board;
+        EraseAt(board, board);
+    }
+
     /// <summary>Apaga ao longo do caminho da borracha, de <paramref name="from"/> a <paramref name="to"/> (coordenadas da lousa).</summary>
     private void EraseAt(Point from, Point to)
     {
@@ -174,7 +184,7 @@ public sealed partial class BoardCanvas
     /// <summary>Círculo do tamanho da borracha em volta do mouse.</summary>
     private void DrawEraserCursor(DrawingContext context)
     {
-        if (Tool != BoardTool.Eraser || !_pointerInside)
+        if ((Tool != BoardTool.Eraser && !_erasingNow) || !_pointerInside)
         {
             return;
         }

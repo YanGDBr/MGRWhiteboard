@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Media;
 
+using MGR.App.Settings;
 using MGR.Core.Expressions;
 using MGR.Core.Ink;
 using MGR.Rendering;
@@ -16,7 +17,7 @@ namespace MGR.App.Board;
 /// e o estilo das letras escolhidos). Só a aparência; a árvore da expressão é a mesma em todas.
 /// </summary>
 public sealed record TranscriptionLook(
-    TranscriptionStyle Style, HandwritingPen Pen, TypesetFont Font, LetterStyle Letters, HandwritingFont Hand = HandwritingFont.None)
+    TranscriptionStyle Style, HandwritingPen Pen, TypesetFont Font, LetterStyle Letters, HandwritingFont Hand = HandwritingFont.None, MathNotation Notation = MathNotation.Brazilian)
 {
     public static TranscriptionLook Default { get; } = new(TranscriptionStyle.Handwriting, HandwritingPen.Neat, TypesetFont.Stix, LetterStyle.Italic);
 }
@@ -42,17 +43,19 @@ internal sealed class FormulaPainter
     {
         ArgumentNullException.ThrowIfNull(look);
         Look = look;
+        bool brazilian = look.Notation == MathNotation.Brazilian;
+        string separator = look.Notation == MathNotation.International ? "." : ",";
         if (look.Style == TranscriptionStyle.Handwriting)
         {
             _typeset = new AvaloniaGlyphMeasurer();
             _hand = HandwritingTypeface.For(look.Hand);
             IGlyphMeasurer strokes = new HandwritingGlyphMeasurer(_typeset);
-            Engine = new MathLayoutEngine(_hand is null ? strokes : new HandwritingFontMeasurer(_hand, strokes));
+            Engine = new MathLayoutEngine(_hand is null ? strokes : new HandwritingFontMeasurer(_hand, strokes), null, brazilian, separator);
         }
         else
         {
             _typeset = new AvaloniaGlyphMeasurer(look.Font);
-            Engine = new MathLayoutEngine(_typeset, look.Letters);
+            Engine = new MathLayoutEngine(_typeset, look.Letters, brazilian, separator);
         }
     }
 
@@ -66,19 +69,47 @@ internal sealed class FormulaPainter
     /// Desenha a notação com a origem (início da linha de base) em <paramref name="origin"/>. A cor de cada
     /// parte vem dos traços manuscritos de origem; <paramref name="seed"/> fixa as pequenas variações da escrita.
     /// </summary>
-    public void Draw(DrawingContext context, MathLayout layout, Point origin, int seed, Func<IReadOnlyCollection<StrokeId>, IBrush> brushFor)
+    public void Draw(DrawingContext context, MathLayout layout, Point origin, int seed, Func<IReadOnlyCollection<StrokeId>, IBrush> brushFor,
+        double progress = 1, bool writing = false)
     {
+        if (progress < 1 && (!writing || Style != TranscriptionStyle.Handwriting || _hand is not null))
+        {
+            using var opacity = context.PushOpacity(progress * (2 - progress));
+            if (writing)
+            {
+                double pad = layout.Ascent + layout.Descent;
+                using var clip = context.PushClip(new Rect(origin.X - pad, origin.Y - (2 * pad),
+                    pad + ((layout.Width + pad) * progress), 4 * pad));
+                Draw(context, layout, origin, seed, brushFor);
+                return;
+            }
+
+            Draw(context, layout, origin, seed, brushFor);
+            return;
+        }
+
         if (Style == TranscriptionStyle.Handwriting)
         {
             PaintedHandwriting painted = _handwriting.GetValue(layout, l => PaintedHandwriting.Create(l, seed, Look.Pen, _hand));
             using (context.PushTransform(Matrix.CreateTranslation(origin.X, origin.Y)))
             {
-                foreach ((StreamGeometry geometry, IReadOnlyCollection<StrokeId> sources) in painted.Strokes)
+                double count = painted.Strokes.Count * progress;
+                for (int i = 0; i < count; i++)
                 {
+                    var (geometry, sources) = painted.Strokes[i];
+                    if (i + 1 > count)
+                    {
+                        // Só o traço em andamento precisa de outro contorno.
+                        HandwrittenStroke stroke = painted.Ink[i];
+                        int n = Math.Max(1, (int)Math.Ceiling(stroke.Points.Length * (count - i)));
+                        geometry = InkGeometry.Build(stroke.Points[..n], HandwritingInk.OutlineOptions(stroke.Width, Look.Pen));
+                    }
+
                     context.DrawGeometry(brushFor(sources), null, geometry);
                 }
             }
 
+            using var fallbackOpacity = context.PushOpacity(progress);
             DrawTypeset(context, painted.Fallback.Where(g => _hand?.Covers(g.Text) != true), [], [], origin, brushFor);
             if (_hand is not null)
             {
@@ -196,6 +227,8 @@ internal sealed class FormulaPainter
 
         public List<(StreamGeometry Geometry, IReadOnlyCollection<StrokeId> Sources)> Strokes { get; }
 
+        public required IReadOnlyList<HandwrittenStroke> Ink { get; init; }
+
         public IReadOnlyList<PlacedGlyph> Fallback { get; }
 
         public static PaintedHandwriting Create(MathLayout layout, int seed, HandwritingPen pen, HandwritingTypeface? hand)
@@ -208,7 +241,7 @@ internal sealed class FormulaPainter
                 strokes.Add((InkGeometry.Build(stroke.Points, options), stroke.SourceStrokes));
             }
 
-            return new PaintedHandwriting(strokes, formula.FallbackGlyphs);
+            return new PaintedHandwriting(strokes, formula.FallbackGlyphs) { Ink = formula.Strokes };
         }
     }
 

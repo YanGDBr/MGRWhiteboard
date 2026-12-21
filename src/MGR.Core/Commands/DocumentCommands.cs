@@ -14,6 +14,50 @@ namespace MGR.Core.Commands;
 /// </summary>
 public static class DocumentCommands
 {
+    /// <summary>Corrige a forma mantendo sua identidade, ou devolve seus traços sem reutilizar IDs de cópias.</summary>
+    public static DocumentCommand CorrectShape(BoardDocument document, ItemId id, ShapePreset preset)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        if (document.RequireItem(id) is not ShapeItem shape || shape.OriginalInk.IsEmpty || document.IsLocked(id))
+        {
+            throw new InvalidOperationException("A forma não pode ser corrigida.");
+        }
+
+        if (preset == ShapePreset.Freehand)
+        {
+            DocumentCommand erase = EraseSelection(document, [], [id]);
+            return new("Restaurar desenho", [.. erase.Operations, .. shape.OriginalInk.Select(s =>
+                new AddStrokeOperation(Stroke.Create(s.Points, StrokeKind.Free, s.Style)))]);
+        }
+
+        Bounds bounds = shape.OriginalInk.Aggregate(Bounds.Empty, (b, s) => b.Union(s.Bounds));
+        var start = (bounds.Left, bounds.Top);
+        var end = (bounds.Right, bounds.Bottom);
+        if (preset is ShapePreset.Line or ShapePreset.Arrow && shape.Kind is ShapeKind.Line or ShapeKind.Arrow)
+        {
+            start = shape.Points[0];
+            end = shape.Points[1];
+        }
+        else if (preset is not (ShapePreset.Line or ShapePreset.Arrow))
+        {
+            // Uma reta horizontal ou vertical também precisa dar uma figura com área.
+            double min = Math.Max(2, Math.Max(bounds.Width, bounds.Height) * 0.15);
+            double w = Math.Max(bounds.Width, min), h = Math.Max(bounds.Height, min);
+            if (ShapePresets.KeepsProportion(preset))
+            {
+                w = h = Math.Max(w, h);
+            }
+
+            double cx = (bounds.Left + bounds.Right) / 2, cy = (bounds.Top + bounds.Bottom) / 2;
+            start = (cx - (w / 2), cy - (h / 2));
+            end = (cx + (w / 2), cy + (h / 2));
+        }
+
+        var built = ShapePresets.Build(preset, start, end) ?? throw new ArgumentOutOfRangeException(nameof(preset));
+        var replacement = new ShapeItem(id, built.Kind, built.Points, shape.Style, shape.Version + 1, shape.Fill, shape.OriginalInk);
+        return new("Trocar forma", [new ReplaceItemOperation(shape, replacement)]);
+    }
+
     public static DocumentCommand AddStroke(Stroke stroke, string description = "Desenhar")
     {
         ArgumentNullException.ThrowIfNull(stroke);

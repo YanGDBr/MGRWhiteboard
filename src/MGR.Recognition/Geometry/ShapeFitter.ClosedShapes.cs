@@ -8,10 +8,24 @@ public static partial class ShapeFitter
     /// Polígono ou elipse. Num contorno completado (<paramref name="drawn"/> não nulo), a elipse é ajustada só com o
     /// que foi desenhado, sem a parte que faltou.
     /// </summary>
-    private static Candidate? FitClosed(Point[] contour, Point[]? drawn = null) =>
-        BetterFit(FitPolygon(contour), drawn is null
-            ? FitEllipse(ResampleLoop(contour, EllipseSampleCount))
-            : FitEllipse(ResampleOpen(drawn, EllipseSampleCount), closed: false));
+    private static Candidate? FitClosed(Point[] contour, Point[]? drawn = null)
+    {
+        Candidate? polygon = FitPolygon(contour);
+        Point[] samples = drawn is null ? ResampleLoop(contour, EllipseSampleCount) : ResampleOpen(drawn, EllipseSampleCount);
+        Candidate? ellipse = FitEllipse(samples, drawn is null);
+        if (ellipse is null || ellipse.Error > FitErrorLimit / 2)
+        {
+            // Só suaviza para a segunda tentativa. A primeira preserva o ajuste de desenhos precisos.
+            ellipse = BetterFit(ellipse, FitEllipse(SmoothContour(samples, drawn is null), drawn is null));
+        }
+
+        if (polygon is null && ellipse is null)
+        {
+            polygon = FitPolygon(SmoothContour(ResampleLoop(contour, LoopSamples), true));
+        }
+
+        return BetterFit(polygon, ellipse);
+    }
 
     private static Point[] FitRectangle(Point[] corners, double winding)
     {
@@ -228,6 +242,9 @@ public static partial class ShapeFitter
         // A elipse deve ser percorrida uma vez, sem retornos grandes pelo mesmo caminho.
         double turn = 0;
         double travel = 0;
+        // Numa curva que acompanha a elipse com desvio inferior a 4% do raio, pequenas
+        // oscilações nas regiões de maior curvatura não devem virar quinas.
+        double extraTurn = sumRelativeSquared <= samples.Length * 0.04 * 0.04 ? Math.PI / 5 : Math.PI / 6;
         int steps = closed ? unitLoop.Length : unitLoop.Length - 1;
         for (int i = 0; i < steps; i++)
         {
@@ -251,7 +268,7 @@ public static partial class ShapeFitter
             Point outgoing = after - current;
             double expectedTurn = Math.Abs(Math.Atan2(before.Cross(after), before.Dot(after))) / 2;
             double observedTurn = Math.Abs(Math.Atan2(incoming.Cross(outgoing), incoming.Dot(outgoing)));
-            if (observedTurn > expectedTurn + (Math.PI / 6))
+            if (observedTurn > expectedTurn + extraTurn)
             {
                 return double.PositiveInfinity;
             }

@@ -16,6 +16,7 @@ public sealed class InkPad : Control
 {
     private readonly List<List<InkPoint>> _strokes = [];
     private List<InkPoint>? _current;
+    private IPointer? _writer;
 
     public InkPad()
     {
@@ -85,13 +86,18 @@ public sealed class InkPad : Control
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (IsReadOnly || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        TabletInput.PrioritizePen(_writer, e.Pointer);
+        PointerPoint contact = e.GetCurrentPoint(this);
+        if (IsReadOnly || _writer is not null || TabletInput.BlockTouch(this, e.Pointer)
+            || (!contact.Properties.IsLeftButtonPressed && e.Pointer.Type != PointerType.Pen)
+            || TabletInput.IsEraser(contact) || contact.Properties.IsBarrelButtonPressed || contact.Properties.IsRightButtonPressed)
         {
             return;
         }
 
-        Point p = e.GetPosition(this);
-        _current = [new InkPoint(p.X, p.Y, (long)e.Timestamp)];
+        _writer = e.Pointer;
+        Point p = contact.Position;
+        _current = [new InkPoint(p.X, p.Y, (long)e.Timestamp, TabletInput.Pressure(contact, TabletInput.UsePressure(this, e.Pointer)))];
         e.Pointer.Capture(this);
         InvalidateVisual();
     }
@@ -99,7 +105,7 @@ public sealed class InkPad : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        if (_current is null)
+        if (_current is null || e.Pointer != _writer)
         {
             return;
         }
@@ -108,7 +114,8 @@ public sealed class InkPad : Control
         // pessoais tenham a mesma densidade de pontos da escrita que eles vão reconhecer.
         foreach (PointerPoint point in e.GetIntermediatePoints(this))
         {
-            _current.Add(new InkPoint(point.Position.X, point.Position.Y, (long)e.Timestamp));
+            _current.Add(new InkPoint(point.Position.X, point.Position.Y, (long)e.Timestamp,
+                TabletInput.Pressure(point, _current[0].Pressure.HasValue)));
         }
 
         InvalidateVisual();
@@ -117,16 +124,38 @@ public sealed class InkPad : Control
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
-        if (_current is null)
+        if (_current is null || e.Pointer != _writer)
         {
             return;
         }
 
+        if (e.Pointer.Type == PointerType.Pen)
+        {
+            Point end = e.GetPosition(this);
+            InkPoint last = _current[^1];
+            if (Math.Abs(end.X - last.X) + Math.Abs(end.Y - last.Y) >= 0.75)
+            {
+                _current.Add(new InkPoint(end.X, end.Y, Math.Max(last.TimestampMs, (long)e.Timestamp), last.Pressure));
+            }
+        }
+
+        _writer = null;
         e.Pointer.Capture(null);
         _strokes.Add(_current);
         _current = null;
         InvalidateVisual();
         StrokesChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        base.OnPointerCaptureLost(e);
+        if (_writer == e.Pointer)
+        {
+            _writer = null;
+            _current = null;
+            InvalidateVisual();
+        }
     }
 
     private Matrix FitTransform()

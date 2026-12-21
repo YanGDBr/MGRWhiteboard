@@ -106,6 +106,7 @@ public partial class MainWindow
             return;
         }
 
+        AdvanceLesson(4);
         if (reading == target.Symbol.Text)
         {
             _recognition.ConfirmDoubt(target.Symbol.Expression, target.Hypothesis);
@@ -121,6 +122,7 @@ public partial class MainWindow
     {
         CloseDoubtPanel();
         _recognition.ConfirmAllDoubts(expression);
+        AdvanceLesson(4);
     }
 
     /// <summary>Itens do clique direito para um símbolo com dúvida: "está certo" e "tudo certo nesta fórmula".</summary>

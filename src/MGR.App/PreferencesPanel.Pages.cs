@@ -21,7 +21,7 @@ public partial class PreferencesPanel
 
     private StackPanel[] Pages => [AppearancePage, InkPage, BoardPage, RecognitionPage, ShortcutsPage];
 
-    private void BuildSections()
+    private void BuildSectionItems()
     {
         (string Key, string Icon)[] sections =
         [
@@ -39,9 +39,15 @@ public partial class PreferencesPanel
             {
                 Orientation = Orientation.Horizontal,
                 Spacing = 10,
-                Children = { new Panel { Width = 20, Height = 20, Children = { icon } }, new TextBlock { Text = Text(s.Key), FontSize = 13.5, VerticalAlignment = VerticalAlignment.Center } },
+                Children = { new Panel { Width = 20, Height = 20, Children = { icon } }, new TextBlock { Text = Text(s.Key), FontSize = 13.5, MaxWidth = 144, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center } },
             };
         }).ToList();
+        SectionList.SelectedIndex = 0;
+    }
+
+    private void BuildSections()
+    {
+        BuildSectionItems();
         SectionList.SelectionChanged += (_, _) => ShowSection(SectionList.SelectedIndex);
         ShowSection(0);
 

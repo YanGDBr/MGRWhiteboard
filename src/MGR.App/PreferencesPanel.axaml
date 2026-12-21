@@ -14,7 +14,7 @@
             <Path Classes="icon" Data="{StaticResource Icon.Settings}" TextElement.Foreground="{DynamicResource Accent}"
                   HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6,6,0,0" />
           </Border>
-          <TextBlock Text="{DynamicResource Prefs.Title}" FontSize="17" FontWeight="SemiBold"
+          <TextBlock Text="{DynamicResource Prefs.Title}" TextWrapping="Wrap" MaxWidth="148" FontSize="17" FontWeight="SemiBold"
                      Foreground="{DynamicResource Text.Primary}" VerticalAlignment="Center" />
         </StackPanel>
         <TextBlock DockPanel.Dock="Bottom" Text="{DynamicResource Prefs.SavedLive}" Classes="rowHint" Margin="8,0" />
@@ -38,6 +38,69 @@
           </StackPanel>
 
           <StackPanel>
+            <TextBlock Text="{DynamicResource Language.Group}" Classes="groupLabel" />
+            <Border Classes="settingsGroup">
+              <StackPanel>
+                <Border Classes="settingRow">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="{DynamicResource Language.Title}" Classes="rowTitle" />
+                      <TextBlock x:Name="SystemLanguage" Classes="rowHint" />
+                    </StackPanel>
+                    <ComboBox x:Name="LanguageBox" Grid.Column="1" Classes="choice" />
+                  </Grid>
+                </Border>
+                <Border Classes="settingRow last">
+                  <StackPanel Spacing="10">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                      <TextBlock Text="{DynamicResource Notation.Title}" Classes="rowTitle" VerticalAlignment="Center" />
+                      <ComboBox x:Name="NotationBox" Classes="choice" Grid.Column="1" FlowDirection="LeftToRight" />
+                    </Grid>
+                    <TextBlock Text="{DynamicResource Notation.Hint}" Classes="rowHint" />
+                    <Border Background="{DynamicResource Page.Background}" CornerRadius="8" Padding="14,10">
+                      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                        <TextBlock Text="{DynamicResource Notation.Example}" Classes="rowHint" VerticalAlignment="Center" />
+                        <TextBlock x:Name="NotationExample" Grid.Column="1" HorizontalAlignment="Right" FlowDirection="LeftToRight"
+                                   FontSize="18" FontFamily="avares://MGRWhiteboard/Assets/Fonts#STIX Two Math"
+                                   Foreground="{DynamicResource Text.Primary}" />
+                      </Grid>
+                    </Border>
+                    <TextBlock x:Name="LanguageHint" Text="{DynamicResource Language.Restart}" Classes="rowHint" IsVisible="False" />
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <StackPanel>
+            <TextBlock Text="{DynamicResource Motion.Title}" Classes="groupLabel" />
+            <Border Classes="settingsGroup">
+              <StackPanel>
+                <Border Classes="settingRow">
+                  <StackPanel Spacing="12">
+                    <ListBox x:Name="AnimationBox" Classes="segmented" HorizontalAlignment="Center" />
+                    <Border Background="{DynamicResource Page.Background}" CornerRadius="9" Padding="12,4">
+                      <Grid ColumnDefinitions="38,*,38">
+                        <app:GuidePreview x:Name="MotionExample" Grid.Column="1" Height="70" />
+                        <Button Grid.Column="2" Classes="tool" x:Name="RepeatAnimation" VerticalAlignment="Center"
+                                ToolTip.Tip="{DynamicResource Motion.Replay}" AutomationProperties.Name="{DynamicResource Motion.Replay}">
+                          <Path Classes="icon" Data="{StaticResource Icon.ReplayMotion}" />
+                        </Button>
+                      </Grid>
+                    </Border>
+                    <TextBlock x:Name="MotionHint" Text="{DynamicResource Motion.Reduced}" Classes="rowHint" IsVisible="False" />
+                  </StackPanel>
+                </Border>
+                <Border Classes="settingRow last">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                    <TextBlock Text="{DynamicResource Motion.Speed}" Classes="rowTitle" VerticalAlignment="Center" />
+                    <ListBox x:Name="AnimationSpeedBox" Classes="segmented" Grid.Column="1" MaxWidth="292" VerticalAlignment="Center" />
+                  </Grid>
+                </Border>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+          <StackPanel>
             <TextBlock Text="{DynamicResource Prefs.Theme}" Classes="groupLabel" />
             <ListBox x:Name="ThemeBox" Classes="gallery" />
           </StackPanel>
@@ -48,7 +111,7 @@
               <StackPanel>
                 <Border Classes="settingRow">
                   <StackPanel Spacing="10">
-                    <app:FormulaPreview x:Name="TranscriptionPreview" Margin="4,6" />
+                    <app:FormulaPreview FlowDirection="LeftToRight" x:Name="TranscriptionPreview" Margin="4,6" />
                     <TextBlock Text="{DynamicResource Prefs.TranscriptionHint}" Classes="rowHint" />
                   </StackPanel>
                 </Border>
@@ -144,6 +207,33 @@
               </StackPanel>
             </Border>
             <TextBlock Text="{DynamicResource Prefs.InkHint}" Classes="rowHint" Margin="4,10,4,0" />
+          </StackPanel>
+          <StackPanel>
+            <TextBlock Text="{DynamicResource Prefs.Tablet}" Classes="groupLabel" />
+            <Border Classes="settingsGroup">
+              <StackPanel>
+                <Border Classes="settingRow">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+                    <StackPanel>
+                      <TextBlock Text="{DynamicResource Prefs.Pressure}" Classes="rowTitle" />
+                      <TextBlock Text="{DynamicResource Prefs.Pressure.Hint}" Classes="rowHint" />
+                    </StackPanel>
+                    <ToggleSwitch x:Name="PressureCheck" Grid.Column="1" OnContent="" OffContent="" VerticalAlignment="Center"
+                                  AutomationProperties.Name="{DynamicResource Prefs.Pressure}" />
+                  </Grid>
+                </Border>
+                <Border Classes="settingRow last">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+                    <StackPanel>
+                      <TextBlock Text="{DynamicResource Prefs.IgnoreTouch}" Classes="rowTitle" />
+                      <TextBlock Text="{DynamicResource Prefs.IgnoreTouch.Hint}" Classes="rowHint" />
+                    </StackPanel>
+                    <ToggleSwitch x:Name="IgnoreTouchCheck" Grid.Column="1" OnContent="" OffContent="" VerticalAlignment="Center"
+                                  AutomationProperties.Name="{DynamicResource Prefs.IgnoreTouch}" />
+                  </Grid>
+                </Border>
+              </StackPanel>
+            </Border>
           </StackPanel>
         </StackPanel>
 

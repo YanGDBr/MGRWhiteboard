@@ -23,6 +23,8 @@ namespace MGR.App.Board;
 /// </remarks>
 public sealed partial class RecognitionCoordinator
 {
+    internal event EventHandler<ConvertedExpression>? Converted;
+
     private readonly CommandHistory _history;
     private readonly DispatcherTimer _idleTimer;
     private ExpressionRecognizer _recognizer;
@@ -198,7 +200,9 @@ public sealed partial class RecognitionCoordinator
             return;
         }
 
-        _history.Execute(DocumentCommands.ApplyRecognition(Document, [suggestion.ToConverted()]));
+        ConvertedExpression accepted = suggestion.ToConverted();
+        _history.Execute(DocumentCommands.ApplyRecognition(Document, [accepted]));
+        Converted?.Invoke(this, accepted);
         Suggestions = [.. Suggestions.Where(s => s != suggestion)];
         SuggestionsChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -336,6 +340,10 @@ public sealed partial class RecognitionCoordinator
         if (converted.Count > 0 || releasesSomething)
         {
             _history.Execute(DocumentCommands.ApplyRecognition(Document, converted, released));
+            if (converted.Count == 1)
+            {
+                Converted?.Invoke(this, converted[0]);
+            }
         }
 
         foreach ((ConvertedExpression expression, RecognizedExpression reading) in marked)

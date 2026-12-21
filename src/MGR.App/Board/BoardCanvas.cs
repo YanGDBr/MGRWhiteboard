@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Avalonia.Threading;
 
 using MGR.Core.Commands;
 using MGR.Core.Documents;
@@ -67,6 +68,8 @@ public sealed partial class BoardCanvas : Control
     private CommandHistory? _history;
     private RecognitionCoordinator? _recognition;
     private bool _drawing;
+    private IPointer? _gesturePointer;
+    private bool _erasingNow;
     private bool _panning;
     private bool _spaceHeld;
     private Point _lastPanPoint;
@@ -83,6 +86,11 @@ public sealed partial class BoardCanvas : Control
         get => _tool;
         set
         {
+            if (_tool != value)
+            {
+                _recentSketch.Clear();
+            }
+
             _tool = value;
             UpdateCursor();
         }
@@ -107,8 +115,11 @@ public sealed partial class BoardCanvas : Control
         if (_recognition is not null)
         {
             _recognition.SuggestionsChanged -= OnDocumentChanged;
+            _recognition.Converted -= BeginConversion;
         }
 
+        StopConversion();
+        _recentSketch.Clear();
         _history = history;
         _recognition = recognition;
         _layoutCache.Clear();
@@ -124,6 +135,7 @@ public sealed partial class BoardCanvas : Control
         _drawing = false;
         history.Document.Changed += OnDocumentChanged;
         recognition.SuggestionsChanged += OnDocumentChanged;
+        recognition.Converted += BeginConversion;
         InvalidateVisual();
     }
 
@@ -198,6 +210,11 @@ public sealed partial class BoardCanvas : Control
     /// </summary>
     public void UseTranscription(TranscriptionLook look)
     {
+        if (_painter.Look == look)
+        {
+            return;
+        }
+
         _painter = new FormulaPainter(look);
         _layoutCache.Clear();
         _formulaCache.Clear();
@@ -367,10 +384,28 @@ public sealed partial class BoardCanvas : Control
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
+        TabletInput.PrioritizePen(_gesturePointer, e.Pointer);
+        if (TabletInput.BlockTouch(this, e.Pointer) || _gesturePointer is not null)
+        {
+            e.Handled = true;
+            return;
+        }
+
         Focus();
-        PointerPointProperties properties = e.GetCurrentPoint(this).Properties;
-        Point screen = e.GetPosition(this);
+        PointerPoint contact = e.GetCurrentPoint(this);
+        PointerPointProperties properties = contact.Properties;
+        Point screen = contact.Position;
         _doubtClick = null;
+
+        // A borracha física vale só durante o contato, mesmo se outra ferramenta estiver selecionada.
+        if (TabletInput.IsEraser(contact) && Document is not null)
+        {
+            _gesturePointer = e.Pointer;
+            e.Pointer.Capture(this);
+            BeginErasing(_viewport.ToBoard(screen));
+            e.Handled = true;
+            return;
+        }
 
         if (properties.IsMiddleButtonPressed || ((_spaceHeld || Tool == BoardTool.Hand) && properties.IsLeftButtonPressed))
         {
@@ -381,23 +416,25 @@ public sealed partial class BoardCanvas : Control
 
             _panning = true;
             _lastPanPoint = screen;
+            _gesturePointer = e.Pointer;
             e.Pointer.Capture(this);
             return;
         }
 
-        if (properties.IsRightButtonPressed && Document is not null)
+        if ((properties.IsRightButtonPressed || properties.IsBarrelButtonPressed) && Document is not null)
         {
             RequestSymbolContext(_viewport.ToBoard(screen));
             e.Handled = true;
             return;
         }
 
-        if (!properties.IsLeftButtonPressed || Document is null)
+        if ((!properties.IsLeftButtonPressed && e.Pointer.Type != PointerType.Pen) || Document is null)
         {
             return;
         }
 
         Point board = _viewport.ToBoard(screen);
+        _gesturePointer = e.Pointer;
         e.Pointer.Capture(this);
         _lastPointerBoard = board;
         if (Tool == BoardTool.Laser)
@@ -504,17 +541,44 @@ public sealed partial class BoardCanvas : Control
 
         if (Tool == BoardTool.Eraser)
         {
-            _erasing.Clear();
-            _partialPieces.Clear();
-            _eraserLast = board;
-            EraseAt(board, board);
+            BeginErasing(board);
             return;
         }
 
         _recognition?.OnStrokeStarting(board.X, board.Y, CurrentKind);
         _drawing = true;
         _currentPoints.Clear();
-        _currentPoints.Add(new InkPoint(board.X, board.Y, (long)e.Timestamp));
+        _currentPoints.Add(new InkPoint(board.X, board.Y, (long)e.Timestamp,
+            TabletInput.Pressure(contact, TabletInput.UsePressure(this, e.Pointer))));
+        InvalidateVisual();
+    }
+
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        base.OnPointerCaptureLost(e);
+        if (e.Pointer != _gesturePointer)
+        {
+            return;
+        }
+
+        // Uma troca de janela ou desconexão da mesa não pode deixar a ponta pressionada.
+        _gesturePointer = null;
+        _doubtClick = null;
+        _panning = _dragging = _rotating = _resizing = _lassoing = _lasering = false;
+        _placingShape = _placingSolid = _erasingNow = false;
+        _dragOffset = default;
+        _guides.Clear();
+        _lasso.Clear();
+        _erasing.Clear();
+        _erasingItems.Clear();
+        _partialPieces.Clear();
+        if (_drawing)
+        {
+            _currentPoints.Clear();
+            _drawing = false;
+            _recognition?.OnStrokeEnded();
+        }
+
         InvalidateVisual();
     }
 
@@ -522,7 +586,7 @@ public sealed partial class BoardCanvas : Control
     /// Shift segurado enquanto desenha: o traço vira uma reta do ponto inicial até o mouse, presa a
     /// ângulos de 15° (horizontal, vertical, 45°...). Soltar o Shift continua à mão a partir do fim da reta.
     /// </summary>
-    private void DrawStraight(Point to, long timestamp)
+    private void DrawStraight(Point to, long timestamp, float? pressure)
     {
         InkPoint start = _currentPoints[0];
         double dx = to.X - start.X, dy = to.Y - start.Y;
@@ -532,6 +596,7 @@ public sealed partial class BoardCanvas : Control
         double along = length * Math.Cos(Math.Atan2(dy, dx) - angle);
         int count = Math.Max(1, (int)Math.Ceiling(along / (2 / _viewport.Scale)));
         long time = Math.Max(start.TimestampMs + 1, timestamp);
+        var end = new InkPoint(to.X, to.Y, time, pressure);
         _currentPoints.RemoveRange(1, _currentPoints.Count - 1);
         for (int i = 1; i <= count; i++)
         {
@@ -539,7 +604,7 @@ public sealed partial class BoardCanvas : Control
             _currentPoints.Add(new InkPoint(
                 start.X + (along * t * Math.Cos(angle)),
                 start.Y + (along * t * Math.Sin(angle)),
-                start.TimestampMs + (long)((time - start.TimestampMs) * t)));
+                start.TimestampMs + (long)((time - start.TimestampMs) * t), start.PressureTowards(end, t)));
         }
 
         InvalidateVisual();
@@ -564,7 +629,7 @@ public sealed partial class BoardCanvas : Control
             if (Math.Abs(at.X - last.X) + Math.Abs(at.Y - last.Y) >= minStep)
             {
                 long stamp = previousTime + ((time - previousTime) * (i + 1) / points.Count);
-                _currentPoints.Add(new InkPoint(at.X, at.Y, stamp));
+                _currentPoints.Add(new InkPoint(at.X, at.Y, stamp, TabletInput.Pressure(points[i], last.Pressure.HasValue)));
                 added = true;
             }
         }
@@ -578,13 +643,18 @@ public sealed partial class BoardCanvas : Control
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
+        if ((_gesturePointer is not null && e.Pointer != _gesturePointer)
+            || (_gesturePointer is null && TabletInput.BlockTouch(this, e.Pointer)))
+        {
+            return;
+        }
+
         Point screen = e.GetPosition(this);
         TrackDoubtClick(e, screen);
         if (_panning)
         {
-            _viewport.PanByScreen(screen - _lastPanPoint);
+            PanBy(screen - _lastPanPoint);
             _lastPanPoint = screen;
-            InvalidateVisual();
             return;
         }
 
@@ -614,6 +684,13 @@ public sealed partial class BoardCanvas : Control
         }
 
         _lastPointerBoard = board;
+        if (_erasingNow)
+        {
+            EraseAt(_eraserLast, board);
+            _eraserLast = board;
+            return;
+        }
+
         if (MoveCircuit(board) || MoveChemistry(board))
         {
             return;
@@ -661,17 +738,12 @@ public sealed partial class BoardCanvas : Control
         {
             if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
             {
-                DrawStraight(_viewport.ToBoard(e.GetPosition(this)), (long)e.Timestamp);
+                DrawStraight(board, (long)e.Timestamp, TabletInput.Pressure(e.GetCurrentPoint(this), _currentPoints[0].Pressure.HasValue));
             }
             else
             {
                 AddDrawnPoints(e);
             }
-        }
-        else if (Tool == BoardTool.Eraser && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
-        {
-            EraseAt(_eraserLast, board);
-            _eraserLast = board;
         }
         else if (Tool == BoardTool.Eraser)
         {
@@ -683,7 +755,32 @@ public sealed partial class BoardCanvas : Control
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
+        if (e.Pointer != _gesturePointer)
+        {
+            return;
+        }
+
+        _gesturePointer = null;
         DoubtTarget? doubt = FinishDoubtClick(e);
+        // Um toque rápido da caneta pode trazer a última posição apenas ao levantar
+        // a ponta, quando o sensor já informa pressão zero.
+        if (e.Pointer.Type == PointerType.Pen)
+        {
+            Point end = _viewport.ToBoard(e.GetPosition(this));
+            if (_drawing && !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+            {
+                InkPoint last = _currentPoints[^1];
+                if (Math.Abs(end.X - last.X) + Math.Abs(end.Y - last.Y) >= 0.75 / _viewport.Scale)
+                {
+                    _currentPoints.Add(new InkPoint(end.X, end.Y, Math.Max(last.TimestampMs, (long)e.Timestamp), last.Pressure));
+                }
+            }
+            else if (_erasingNow && end != _eraserLast)
+            {
+                EraseAt(_eraserLast, end);
+            }
+        }
+
         e.Pointer.Capture(null);
         if (_panning)
         {
@@ -700,6 +797,14 @@ public sealed partial class BoardCanvas : Control
 
         if (_history is null)
         {
+            return;
+        }
+
+        if (_erasingNow)
+        {
+            _erasingNow = false;
+            FinishErasing(_history.Document);
+            InvalidateVisual();
             return;
         }
 
@@ -725,11 +830,14 @@ public sealed partial class BoardCanvas : Control
         if (_drawing)
         {
             _drawing = false;
-            List<InkPoint> drawn = Smooth(_currentPoints);
+            // A média de cinco eventos achatava os cantos em desenhos rápidos. O ajustador de
+            // formas filtra por distância e precisa das pontas originais, mesmo em traços curtos.
+            List<InkPoint> drawn = Tool is BoardTool.Shapes or BoardTool.ShapePen ? [.. _currentPoints] : Smooth(_currentPoints);
             _currentPoints.Clear();
             if (Tool is BoardTool.Shapes or BoardTool.ShapePen)
             {
                 AddShapeOrInk(drawn);
+                _recognition?.OnStrokeEnded();
                 InvalidateVisual();
                 return;
             }
@@ -764,6 +872,10 @@ public sealed partial class BoardCanvas : Control
             _dragOffset = default;
             _history.Execute(DocumentCommands.TransformSelection(
                 _history.Document, _selection, _selectedItems, Transform2D.Translation(offset.X, offset.Y), "Mover"));
+            if (offset.Length > 0)
+            {
+                SelectionMoved?.Invoke(this, EventArgs.Empty);
+            }
         }
         else if (_resizing)
         {
@@ -772,10 +884,6 @@ public sealed partial class BoardCanvas : Control
             _resizeScale = 1;
             _history.Execute(DocumentCommands.TransformSelection(
                 _history.Document, _selection, _selectedItems, Transform2D.ScaleAbout(_resizeAnchor.X, _resizeAnchor.Y, scale, scale), "Redimensionar"));
-        }
-        else if (Tool == BoardTool.Eraser)
-        {
-            FinishErasing(_history.Document);
         }
 
         InvalidateVisual();
@@ -813,9 +921,12 @@ public sealed partial class BoardCanvas : Control
     }
 
     /// <summary>Move a lousa pelo deslocamento dado em pixels da tela (positivo: o conteúdo vai para a direita e para baixo).</summary>
+    internal event EventHandler? ViewPanned;
+
     public void PanBy(Vector screenDelta)
     {
         _viewport.PanByScreen(screenDelta);
+        ViewPanned?.Invoke(this, EventArgs.Empty);
         InvalidateVisual();
     }
 
@@ -895,6 +1006,13 @@ public sealed partial class BoardCanvas : Control
         if (suggestion is not null)
         {
             SymbolContextRequested?.Invoke(this, new SymbolContextEventArgs(null, suggestion));
+            return;
+        }
+
+        if (Document is { } current && PickAt(current, board)?.Item is { } id
+            && current.FindItem(id) is ShapeItem { OriginalInk.IsEmpty: false } shape)
+        {
+            ShapeContextRequested?.Invoke(this, shape);
             return;
         }
 
@@ -1282,48 +1400,55 @@ public sealed partial class BoardCanvas : Control
 
         BoardDocument document = _history.Document;
         StrokeStyle style = PenStyle;
+        Stroke stroke = Stroke.Create(drawn, StrokeKind.Free, style);
 
-        // Só valem os pedaços desenhados em seguida e que ainda estão na lousa como ficaram.
-        if (_recentSketch.Count > 0 && (drawn[0].TimestampMs - _recentSketch[^1].EndTimeMs > ShapeJoinMs
-            || _recentSketch.Any(p => p.Item is { } item ? document.FindItem(item) is not ShapeItem : document.FindStroke(p.Stroke!.Value) is null)))
+        Stroke Original(SketchPiece piece) => piece.Item is { } id
+            ? ((ShapeItem)document.FindItem(id)!).OriginalInk[0]
+            : document.FindStroke(piece.Stroke!.Value)!;
+
+        // Uma forma inteira recém-desenhada tem prioridade sobre juntar traços vizinhos.
+        FittedShape? fitted = ShapeFitter.Fit([drawn]);
+        if (fitted is { Confidence: >= MinShapeConfidence, Kind: not GeometricShapeKind.Line })
         {
             _recentSketch.Clear();
         }
 
-        // A ponta desenhada depois de uma reta vira uma seta.
-        if (_recentSketch.Count > 0 && _recentSketch[^1] is { Item: { } lineId } last
-            && document.FindItem(lineId) is ShapeItem { Kind: ShapeKind.Line })
+        // Apenas o sufixo intacto pode participar de uma nova forma. Não absorve uma reta
+        // que tenha sido travada, movida, recolorida ou corrigida desde o desenho.
+        int stale = _recentSketch.FindLastIndex(p => p.Item is { } id
+            ? document.IsLocked(id) || document.FindItem(id) is not ShapeItem { Version: 1, Kind: ShapeKind.Line, OriginalInk.IsEmpty: false }
+            : document.FindStroke(p.Stroke!.Value) is not { Version: 1 });
+        _recentSketch.RemoveRange(0, stale + 1);
+        if (_recentSketch.Count > 0 && (drawn[0].TimestampMs - _recentSketch[^1].EndTimeMs > ShapeJoinMs
+            || Original(_recentSketch[^1]).Style != style))
         {
-            FittedShape? combined = ShapeFitter.Fit([last.Points, drawn]);
-            if (combined is { Kind: GeometricShapeKind.Arrow, Confidence: >= MinShapeConfidence })
-            {
-                _history.Execute(DocumentCommands.ReplaceItem(document, lineId, ToShapeItem(combined, style), "Adicionar forma"));
-                _recentSketch.Clear();
-                ShapeAdded?.Invoke(this, ShapeDetail.Arrow);
-                return;
-            }
+            _recentSketch.Clear();
         }
 
-        // Os pedaços anteriores com este fecham uma forma (do maior número de pedaços para o menor).
-        for (int count = Math.Min(5, _recentSketch.Count); count >= 1; count--)
+        // Haste e asas separadas também pertencem ao mesmo comando, em qualquer ordem.
+        for (int count = _recentSketch.Count; count >= 1; count--)
         {
             List<SketchPiece> pieces = _recentSketch[^count..];
             FittedShape? closed = ShapeFitter.Fit([.. pieces.Select(p => (IReadOnlyList<InkPoint>)p.Points), drawn]);
-            if (closed is { Kind: GeometricShapeKind.Triangle or GeometricShapeKind.Rectangle or GeometricShapeKind.Polygon or GeometricShapeKind.Ellipse, Confidence: >= MinShapeConfidence })
+            if (closed is { Kind: not GeometricShapeKind.Line, Confidence: >= MinShapeConfidence })
             {
                 _history.Execute(DocumentCommands.ReplaceWithItem(document,
                     pieces.Select(p => p.Stroke).OfType<StrokeId>(), pieces.Select(p => p.Item).OfType<ItemId>(),
-                    ToShapeItem(closed, style), "Adicionar forma"));
+                    ToShapeItem(closed, style, [.. pieces.Select(Original), stroke]), "Adicionar forma"));
                 _recentSketch.Clear();
                 ShapeAdded?.Invoke(this, closed.Detail);
                 return;
             }
         }
 
-        FittedShape? fitted = ShapeFitter.Fit([drawn]);
+        if (_recentSketch.Count == 5)
+        {
+            _recentSketch.RemoveAt(0);
+        }
+
         if (fitted is { Confidence: >= MinShapeConfidence })
         {
-            ShapeItem shape = ToShapeItem(fitted, style);
+            ShapeItem shape = ToShapeItem(fitted, style, [stroke]);
             _history.Execute(DocumentCommands.AddItem(shape));
             if (fitted.Kind == GeometricShapeKind.Line)
             {
@@ -1339,15 +1464,30 @@ public sealed partial class BoardCanvas : Control
         }
 
         // Sem forma: o traço fica como foi desenhado, mas pode completar uma forma com o próximo.
-        Stroke stroke = Stroke.Create(drawn, StrokeKind.Free, PenStyle);
         _history.Execute(DocumentCommands.AddStroke(stroke));
         _recentSketch.Add(new SketchPiece(null, stroke.Id, drawn, drawn[^1].TimestampMs));
+
+        // Aguarda o prazo de junção. Um primeiro arco ou um L ainda pode ser parte da forma.
+        DispatcherTimer.RunOnce(() =>
+        {
+            if (!_drawing && _recentSketch.LastOrDefault()?.Stroke == stroke.Id
+                && ReferenceEquals(Document?.FindStroke(stroke.Id), stroke))
+            {
+                ShapeMissed?.Invoke(this, EventArgs.Empty);
+            }
+        }, TimeSpan.FromMilliseconds(ShapeJoinMs));
     }
 
     /// <summary>Uma forma foi reconhecida pela ferramenta Formas (o nome dela, para o aviso).</summary>
     public event EventHandler<ShapeDetail>? ShapeAdded;
 
-    private ShapeItem ToShapeItem(FittedShape fitted, StrokeStyle style) =>
+    internal event EventHandler<ShapeItem>? ShapeContextRequested;
+
+    internal event EventHandler? SelectionMoved;
+
+    internal event EventHandler? ShapeMissed;
+
+    private ShapeItem ToShapeItem(FittedShape fitted, StrokeStyle style, System.Collections.Immutable.ImmutableArray<Stroke> originalInk) =>
         new(ItemId.New(), fitted.Kind switch
         {
             GeometricShapeKind.Line => ShapeKind.Line,
@@ -1356,7 +1496,7 @@ public sealed partial class BoardCanvas : Control
             GeometricShapeKind.Rectangle => ShapeKind.Rectangle,
             GeometricShapeKind.Triangle => ShapeKind.Triangle,
             _ => ShapeKind.Polygon,
-        }, fitted.ControlPoints, style, fill: ShapeFill);
+        }, fitted.ControlPoints, style, fill: ShapeFill, originalInk: originalInk);
 
     private StrokeKind CurrentKind => Tool switch
     {
@@ -1461,9 +1601,13 @@ public sealed partial class BoardCanvas : Control
     {
         (MathLayout layout, _) = LayoutFor(expression);
         IBrush ink = color ?? ExpressionBrush(expression);
+        double progress = ReferenceEquals(expression, _animating) ? _progress : 1;
         _painter.Draw(context, layout, LayoutOrigin(expression, layout), FormulaPainter.SeedOf(expression.Id),
-            strokes => strokes.Any(_erasing.Contains) ? MutedBrush : ink);
-        DrawDoubts(context, expression);
+            strokes => strokes.Any(_erasing.Contains) ? MutedBrush : ink, progress, _writing);
+        if (progress >= 1)
+        {
+            DrawDoubts(context, expression);
+        }
     }
 
     /// <summary>Notação de uma fórmula digitada (reaproveitada enquanto o item não muda); nula se o texto não é uma fórmula válida.</summary>

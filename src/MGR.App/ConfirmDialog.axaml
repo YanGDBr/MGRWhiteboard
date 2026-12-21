@@ -1,0 +1,36 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="MGR.App.ConfirmDialog"
+        Title="{DynamicResource Unsaved.Title}" Width="488" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" WindowDecorations="None" CanResize="False"
+        ShowInTaskbar="False" Background="{DynamicResource Floating.Background}">
+  <Border BorderBrush="{DynamicResource Floating.Border}" BorderThickness="1" CornerRadius="12" ClipToBounds="True">
+    <StackPanel>
+      <Grid ColumnDefinitions="Auto,*,Auto" Margin="24,24,16,22" ColumnSpacing="15">
+        <Border CornerRadius="13" Background="{DynamicResource Tool.Checked}" Width="46" Height="46" VerticalAlignment="Top">
+          <Path Classes="icon" Data="{StaticResource Icon.FileSave}" TextElement.Foreground="{DynamicResource Accent}"
+                HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+        <StackPanel Grid.Column="1" Spacing="7">
+          <TextBlock Text="{DynamicResource Unsaved.Title}" FontWeight="SemiBold" FontSize="19" TextWrapping="Wrap"
+                     Foreground="{DynamicResource Text.Primary}" />
+          <TextBlock x:Name="BoardName" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Text.Primary}" />
+          <TextBlock Text="{DynamicResource Unsaved.Message}" TextWrapping="Wrap" FontSize="13.5"
+                     Foreground="{DynamicResource Text.Secondary}" />
+        </StackPanel>
+        <Button Grid.Column="2" x:Name="CloseButton" Classes="tool" VerticalAlignment="Top"
+                ToolTip.Tip="{DynamicResource Overlay.Close}" AutomationProperties.Name="{DynamicResource Overlay.Close}">
+          <Path Classes="icon" Data="{StaticResource Icon.Close}" />
+        </Button>
+      </Grid>
+      <Border Background="{DynamicResource Page.Background}" BorderBrush="{DynamicResource Floating.Border}"
+              BorderThickness="0,1,0,0" Padding="16,12">
+        <WrapPanel HorizontalAlignment="Right">
+          <Button x:Name="DiscardButton" Classes="action" Content="{DynamicResource Unsaved.Discard}" Margin="4" />
+          <Button x:Name="CancelButton" Classes="action" Content="{DynamicResource Unsaved.Cancel}" Margin="4" IsCancel="True" />
+          <Button x:Name="SaveButton" Classes="action primary" Content="{DynamicResource Unsaved.Save}" Margin="4" MinWidth="94" IsDefault="True" />
+        </WrapPanel>
+      </Border>
+    </StackPanel>
+  </Border>
+</Window>

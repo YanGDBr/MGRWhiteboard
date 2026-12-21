@@ -39,5 +39,7 @@ public partial class MainWindow
             panel.RenderTransformOrigin = origin;
             panel.RenderTransform = Math.Abs(scale - 1) < 1e-9 ? null : new ScaleTransform(scale, scale);
         }
+
+        PositionGuide();
     }
 }

@@ -252,12 +252,25 @@ public static class BoardFile
         ["color"] = stroke.Style.ColorArgb,
         ["width"] = stroke.Style.Width,
         ["version"] = stroke.Version,
-        ["points"] = new JsonArray([.. stroke.Points.Select(p => (JsonNode)new JsonArray(Math.Round(p.X, 3), Math.Round(p.Y, 3), p.TimestampMs))]),
+        ["points"] = new JsonArray([.. stroke.Points.Select(PointToJson)]),
     };
+
+    // O quarto valor é opcional. Leitores anteriores continuam usando os três primeiros.
+    private static JsonNode PointToJson(InkPoint p)
+    {
+        var point = new JsonArray(Math.Round(p.X, 3), Math.Round(p.Y, 3), p.TimestampMs);
+        if (p.Pressure is >= 0 and <= 1)
+        {
+            point.Add(p.Pressure.Value);
+        }
+
+        return point;
+    }
 
     private static Stroke StrokeFromJson(JsonObject json) => new(
         new StrokeId((Guid)json["id"]!),
-        [.. Array(json, "points").Select(p => Required<JsonArray>(p)).Select(p => new InkPoint((double)p[0]!, (double)p[1]!, (long)p[2]!))],
+        [.. Array(json, "points").Select(p => Required<JsonArray>(p)).Select(p => new InkPoint(
+            (double)p[0]!, (double)p[1]!, (long)p[2]!, p.Count > 3 && (float?)p[3] is >= 0 and <= 1 ? (float?)p[3] : null))],
         new StrokeStyle((uint)json["color"]!, (double)json["width"]!),
         // Versões antigas leem "highlighter" como traço livre: continua na lousa, translúcido pela cor.
         (string?)json["kind"] switch
@@ -344,6 +357,11 @@ public static class BoardFile
                 json["points"] = new JsonArray([.. shape.Points.Select(p => (JsonNode)new JsonArray(p.X, p.Y))]);
                 json["color"] = shape.Style.ColorArgb;
                 json["width"] = shape.Style.Width;
+                if (!shape.OriginalInk.IsEmpty)
+                {
+                    json["originalInk"] = new JsonArray([.. shape.OriginalInk.Select(StrokeToJson)]);
+                }
+
                 WriteFill(json, shape.Fill);
                 break;
             case SolidItem solid:
@@ -434,7 +452,8 @@ public static class BoardFile
                 [.. Array(json, "points").Select(p => Required<JsonArray>(p)).Select(p => ((double)p[0]!, (double)p[1]!))],
                 new StrokeStyle((uint)json["color"]!, (double)json["width"]!),
                 version,
-                ReadFill(json)),
+                ReadFill(json),
+                json["originalInk"] is JsonArray ink ? [.. ink.Select(node => StrokeFromJson(Required(node)))] : []),
             "solid" => new SolidItem(
                 id,
                 Enum.Parse<SolidKind>((string)json["kind"]!),

@@ -30,10 +30,10 @@ public static class InkStroke
             case InkLook.Calligraphy:
                 IReadOnlyList<CenterlineSample> nibPath = CalligraphyPath(points, width, streamline, curve);
                 return nibPath.Count > 1
-                    ? new([], SweepNib(nibPath, width), [])
-                    : new(StrokeOutline.Outline(points, DefaultOptions(width, finished)), [], []);
+                    ? new([], SweepNib(nibPath), [])
+                    : new(StrokeOutline.Outline(points, DefaultOptions(width, finished, points[0].Pressure.HasValue)), [], []);
             default:
-                StrokeOutlineOptions options = LegacyOptions(width, finished, look, streamline);
+                StrokeOutlineOptions options = LegacyOptions(width, finished, look, streamline, points[0].Pressure.HasValue);
                 if (curve == InkCurve.Automatic || look == InkLook.Exact)
                 {
                     // O contorno do Exato arredonda as bordas, mas a trajetória tem segmentos retos.
@@ -47,7 +47,7 @@ public static class InkStroke
 
     /// <summary>Calcula os quadriláteros da pena chanfrada com a trajetória padrão.</summary>
     public static IReadOnlyList<InkQuad> CalligraphyQuads(IReadOnlyList<InkPoint> points, double width, double stabilizer) =>
-        SweepNib(CalligraphyPath(points, width, stabilizer, InkCurve.Automatic), width);
+        SweepNib(CalligraphyPath(points, width, stabilizer, InkCurve.Automatic));
 
     /// <summary>Área com sinal de um polígono fechado.</summary>
     public static double SignedArea(IReadOnlyList<Point> polygon)
@@ -62,16 +62,16 @@ public static class InkStroke
     }
 
     /// <summary>Opções padrão do contorno liso do perfect-freehand.</summary>
-    public static StrokeOutlineOptions DefaultOptions(double width, bool finished) => new()
+    public static StrokeOutlineOptions DefaultOptions(double width, bool finished, bool pen = false) => new()
     {
         Size = width,
-        Thinning = 0.1,
+        Thinning = pen ? 0.6 : 0.1,
         Last = finished,
     };
 
-    private static StrokeOutlineOptions LegacyOptions(double width, bool finished, InkLook look, double streamline)
+    private static StrokeOutlineOptions LegacyOptions(double width, bool finished, InkLook look, double streamline, bool pen)
     {
-        StrokeOutlineOptions options = DefaultOptions(width, finished) with { Streamline = streamline };
+        StrokeOutlineOptions options = DefaultOptions(width, finished, pen) with { Streamline = streamline };
         return look switch
         {
             InkLook.Uniform => options with { Thinning = 0, SimulatePressure = false },
@@ -103,6 +103,13 @@ public static class InkStroke
             InkLook.GoogleInk => InkEngines.GoogleInk(input, width, stabilizer),
             _ => InkEngines.CatmullRom(input, width, stabilizer),
         };
+        if (points[0].Pressure.HasValue)
+        {
+            // Cada motor filtra a posição de uma amostra por vez e pode repetir a ponta no fim.
+            // Na mesa, o raio vem da pressão medida antes da interpolação da curva.
+            path = [.. path.Select((p, i) => p with { Radius = input[Math.Min(i, input.Count - 1)].Radius })];
+        }
+
         if (curve == InkCurve.Automatic)
         {
             curve = look switch
@@ -123,7 +130,7 @@ public static class InkStroke
         var result = new CenterlineSample[path.Count];
         if (path.Count == 1)
         {
-            result[0] = new(path[0].X, path[0].Y, times[0], options.Size / 2);
+            result[0] = new(path[0].X, path[0].Y, times[0], StrokeOutline.DotRadius(input[0], options));
             return result;
         }
 
@@ -140,20 +147,21 @@ public static class InkStroke
     private static IReadOnlyList<CenterlineSample> CalligraphyPath(
         IReadOnlyList<InkPoint> input, double width, double stabilizer, InkCurve curve)
     {
-        var options = new StrokeOutlineOptions { Size = width, Streamline = stabilizer, SimulatePressure = false };
+        var options = new StrokeOutlineOptions { Size = width, Streamline = stabilizer, SimulatePressure = false,
+            Thinning = input.Count > 0 && input[0].Pressure.HasValue ? 0.6 : 0 };
         return CenterlineCurves.Sample(LegacyPath(input, options), curve, width);
     }
 
-    private static List<InkQuad> SweepNib(IReadOnlyList<CenterlineSample> path, double width)
+    private static List<InkQuad> SweepNib(IReadOnlyList<CenterlineSample> path)
     {
         // Cada trecho varre a pena chanfrada a 40 graus. Mantém todos os quadriláteros com área positiva.
-        double half = width * 0.95;
-        double nx = half * Math.Cos(40 * Math.PI / 180), ny = -half * Math.Sin(40 * Math.PI / 180);
+        double nx = 1.9 * Math.Cos(40 * Math.PI / 180), ny = -1.9 * Math.Sin(40 * Math.PI / 180);
         var quads = new List<InkQuad>(path.Count);
         for (int i = 1; i < path.Count; i++)
         {
             CenterlineSample a = path[i - 1], b = path[i];
-            var quad = new InkQuad((a.X + nx, a.Y + ny), (b.X + nx, b.Y + ny), (b.X - nx, b.Y - ny), (a.X - nx, a.Y - ny));
+            var quad = new InkQuad((a.X + (nx * a.Radius), a.Y + (ny * a.Radius)), (b.X + (nx * b.Radius), b.Y + (ny * b.Radius)),
+                (b.X - (nx * b.Radius), b.Y - (ny * b.Radius)), (a.X - (nx * a.Radius), a.Y - (ny * a.Radius)));
             // Usa os vértices emitidos para manter o sentido mesmo quando o avanço é quase paralelo à pena.
             double area = EdgeArea(quad.A, quad.B) + EdgeArea(quad.B, quad.C) + EdgeArea(quad.C, quad.D) + EdgeArea(quad.D, quad.A);
             quads.Add(area < 0 ? new(quad.D, quad.C, quad.B, quad.A) : quad);

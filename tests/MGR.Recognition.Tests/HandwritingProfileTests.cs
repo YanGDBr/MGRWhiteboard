@@ -19,6 +19,7 @@ public sealed class HandwritingProfileTests
         {
             HandwritingProfile profile = HandwritingProfile.Empty
                 .Add(PersonalSample.Create(ShapeClasses.X, Ink(LoopX)))
+                .Add(PersonalSample.Create("l", [[new InkPoint(2, 1, 2, 0.15f), new InkPoint(2, 8, 5, 0.9f)]]))
                 .Add(PersonalSample.Create(ShapeClasses.Digit(2), Ink([(0, 0), (50, 0), (0, 80), (60, 80)])));
 
             HandwritingProfileStore.Save(profile, path);
@@ -26,6 +27,8 @@ public sealed class HandwritingProfileTests
 
             Assert.Equal(profile.Samples.Select(s => (s.Id, s.ShapeClass)), loaded.Samples.Select(s => (s.Id, s.ShapeClass)));
             Assert.Equal(profile.Samples[0].Strokes[0].Length, loaded.Samples[0].Strokes[0].Length);
+            Assert.Equal(0.9f, Assert.Single(loaded.SamplesFor("l")).Strokes[0][1].Pressure);
+            Assert.Null(Assert.Single(loaded.SamplesFor(ShapeClasses.X)).Strokes[0][0].Pressure);
             Assert.False(File.Exists(path + ".tmp"));
         }
         finally

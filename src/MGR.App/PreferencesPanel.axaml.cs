@@ -82,28 +82,39 @@ public partial class PreferencesPanel : UserControl
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
 
         BuildSections();
-        ThemeBox.ItemsSource = Themes.Select(ThemeTile).ToList();
-        // As listas seguem a ordem dos arrays (o índice escolhido é a posição neles).
-        TranscriptionBox.ItemsSource = Transcriptions.Select(TranscriptionTile).ToList();
-        BuildShortcutRows();
-        BackgroundBox.ItemsSource = Backgrounds.Select(b => Text($"Background.{b}")).ToList();
-        WheelBox.ItemsSource = WheelActions.Select(w => Text($"Prefs.Wheel.{w}.Short")).ToList();
-        InkLookBox.ItemsSource = InkLooks.Select(InkTile).ToList();
-        PaperBox.ItemsSource = Papers.Select(p => Text($"Prefs.Paper.{p}.Short")).ToList();
-        PatternSizeBox.ItemsSource = PatternSizes.Select(p => Text($"Prefs.PatternSize.{p}.Short")).ToList();
-        WheelSpeedBox.ItemsSource = WheelSpeeds.Select(w => Text($"Prefs.WheelSpeed.{w}")).ToList();
-        HudBox.ItemsSource = HudSizes.Select(h => Text($"Prefs.HudSize.{h}.Short")).ToList();
-        LetterStyleBox.ItemsSource = LetterStyles.Select(s => Text($"Prefs.LetterStyle.{s}")).ToList();
-        ConversionBox.ItemsSource = Conversions.Select(c => Text($"Prefs.Conversion.{c}")).ToList();
-        // Um motor sem o modelo na pasta do app aparece, mas não pode ser escolhido.
-        EngineBox.ItemsSource = Engines.Select(e => new ListBoxItem
-        {
-            Content = Text($"Prefs.Engine.{e}"),
-            IsEnabled = MGR.Recognition.SecondOpinion.SecondOpinionReaders.IsAvailable(e),
-        }).ToList();
-        CurveBox.ItemsSource = Curves.Select(c => Text($"Prefs.Curve.{c}")).ToList();
+        PopulateChoices();
         ShowSettings(settings);
 
+        LanguageBox.SelectionChanged += (_, _) =>
+        {
+            if (!_loading && LanguageBox.SelectedIndex >= 0)
+            {
+                Change(s => s with { Language = InterfaceLanguage.Codes[LanguageBox.SelectedIndex] });
+                LanguageHint.IsVisible = true;
+                _loading = true;
+                BuildSectionItems();
+                PopulateChoices();
+                ShowSettings(_settings);
+            }
+        };
+        NotationBox.SelectionChanged += (_, _) => Change(s => s with { Notation = (MathNotation)Math.Max(0, NotationBox.SelectedIndex) });
+        AnimationBox.SelectionChanged += (_, _) =>
+        {
+            if (!_loading && AnimationBox.SelectedIndex >= 0)
+            {
+                Change(s => s with { Animation = (ConversionAnimation)AnimationBox.SelectedIndex });
+                MotionExample.Play(_settings);
+            }
+        };
+        AnimationSpeedBox.SelectionChanged += (_, _) =>
+        {
+            if (!_loading && AnimationSpeedBox.SelectedIndex >= 0)
+            {
+                Change(s => s with { AnimationSpeed = WheelSpeeds[AnimationSpeedBox.SelectedIndex] });
+                MotionExample.Play(_settings);
+            }
+        };
+        RepeatAnimation.Click += (_, _) => MotionExample.Play(_settings);
         ThemeBox.SelectionChanged += (_, _) => Change(s => s with { Theme = Themes[Math.Max(0, ThemeBox.SelectedIndex)] });
         TranscriptionBox.SelectionChanged += (_, _) => Change(s => WithTranscription(s, Transcriptions[Math.Max(0, TranscriptionBox.SelectedIndex)]));
         ResetShortcutsButton.Click += (_, _) =>
@@ -118,6 +129,8 @@ public partial class PreferencesPanel : UserControl
         WheelBox.SelectionChanged += (_, _) => Change(s => s with { WheelAction = WheelActions[Math.Max(0, WheelBox.SelectedIndex)] });
         InkLookBox.SelectionChanged += (_, _) => Change(s => s with { InkLook = InkLooks[Math.Max(0, InkLookBox.SelectedIndex)] });
         StabilizerSlider.ValueChanged += (_, _) => Change(s => s with { Stabilizer = StabilizerSlider.Value });
+        PressureCheck.IsCheckedChanged += (_, _) => Change(s => s with { PenPressure = PressureCheck.IsChecked == true });
+        IgnoreTouchCheck.IsCheckedChanged += (_, _) => Change(s => s with { IgnoreTouch = IgnoreTouchCheck.IsChecked == true });
         CurveBox.SelectionChanged += (_, _) => Change(s => s with { InkCurve = Curves[Math.Max(0, CurveBox.SelectedIndex)] });
         PaperBox.SelectionChanged += (_, _) => Change(s => s with { Paper = Papers[Math.Max(0, PaperBox.SelectedIndex)] });
         PatternSizeBox.SelectionChanged += (_, _) => Change(s => s with { PatternSize = PatternSizes[Math.Max(0, PatternSizeBox.SelectedIndex)] });
@@ -151,12 +164,18 @@ public partial class PreferencesPanel : UserControl
     {
         _loading = true;
         _settings = settings;
+        LanguageBox.SelectedIndex = Array.IndexOf(InterfaceLanguage.Codes, settings.Language);
+        NotationBox.SelectedIndex = (int)settings.Notation;
+        AnimationBox.SelectedIndex = (int)settings.Animation;
+        AnimationSpeedBox.SelectedIndex = Array.IndexOf(WheelSpeeds, settings.AnimationSpeed);
         ThemeBox.SelectedIndex = Array.IndexOf(Themes, settings.Theme);
         TranscriptionBox.SelectedIndex = TranscriptionIndex(settings);
         BackgroundBox.SelectedIndex = Array.IndexOf(Backgrounds, settings.Background);
         WheelBox.SelectedIndex = Array.IndexOf(WheelActions, settings.WheelAction);
         InkLookBox.SelectedIndex = Array.IndexOf(InkLooks, settings.InkLook);
         StabilizerSlider.Value = settings.Stabilizer;
+        PressureCheck.IsChecked = settings.PenPressure;
+        IgnoreTouchCheck.IsChecked = settings.IgnoreTouch;
         CurveBox.SelectedIndex = Array.IndexOf(Curves, settings.InkCurve);
         PaperBox.SelectedIndex = Array.IndexOf(Papers, settings.Paper);
         PatternSizeBox.SelectedIndex = Array.IndexOf(PatternSizes, settings.PatternSize);
@@ -190,8 +209,56 @@ public partial class PreferencesPanel : UserControl
         SettingsChanged?.Invoke(this, _settings);
     }
 
+    private void PopulateChoices()
+    {
+        _inkTilePreviews.Clear();
+        _shortcutButtons.Clear();
+        ShortcutRows.Children.Clear();
+        BuildDisplayOptions();
+        ThemeBox.ItemsSource = Themes.Select(ThemeTile).ToList();
+        // As listas seguem a ordem dos arrays (o índice escolhido é a posição neles).
+        TranscriptionBox.ItemsSource = Transcriptions.Select(TranscriptionTile).ToList();
+        BuildShortcutRows();
+        BackgroundBox.ItemsSource = Backgrounds.Select(b => Text($"Background.{b}")).ToList();
+        WheelBox.ItemsSource = WheelActions.Select(w => Text($"Prefs.Wheel.{w}.Short")).ToList();
+        InkLookBox.ItemsSource = InkLooks.Select(InkTile).ToList();
+        PaperBox.ItemsSource = Papers.Select(p => Text($"Prefs.Paper.{p}.Short")).ToList();
+        PatternSizeBox.ItemsSource = PatternSizes.Select(p => Text($"Prefs.PatternSize.{p}.Short")).ToList();
+        WheelSpeedBox.ItemsSource = WheelSpeeds.Select(w => Text($"Prefs.WheelSpeed.{w}")).ToList();
+        HudBox.ItemsSource = HudSizes.Select(h => Text($"Prefs.HudSize.{h}.Short")).ToList();
+        LetterStyleBox.ItemsSource = LetterStyles.Select(s => Text($"Prefs.LetterStyle.{s}")).ToList();
+        ConversionBox.ItemsSource = Conversions.Select(c => Text($"Prefs.Conversion.{c}")).ToList();
+        // Um motor sem o modelo na pasta do app aparece, mas não pode ser escolhido.
+        EngineBox.ItemsSource = Engines.Select(e => new ListBoxItem
+        {
+            Content = Text($"Prefs.Engine.{e}"),
+            IsEnabled = MGR.Recognition.SecondOpinion.SecondOpinionReaders.IsAvailable(e),
+        }).ToList();
+        CurveBox.ItemsSource = Curves.Select(c => Text($"Prefs.Curve.{c}")).ToList();
+    }
+
+    private void BuildDisplayOptions()
+    {
+        LanguageBox.ItemsSource = new[] { Text("Language.Auto") }.Concat(InterfaceLanguage.Names).ToArray();
+        NotationBox.ItemsSource = new[] { Text("Language.Auto"), "3,14 · sen · tg", "3.14 · sin · tan", "3,14 · sin · tan" };
+        AnimationBox.ItemsSource = Enum.GetValues<ConversionAnimation>().Select(a => Text($"Motion.{a}")).ToArray();
+        AnimationSpeedBox.ItemsSource = WheelSpeeds.Select(w => Text($"Prefs.WheelSpeed.{w}")).ToArray();
+        MotionHint.IsVisible = !BoardCanvas.MotionAllowed;
+        AnimationBox.IsEnabled = !MotionHint.IsVisible;
+    }
+
     private void UpdateLabels()
     {
+        AnimationSpeedBox.IsEnabled = AnimationBox.IsEnabled && _settings.Animation != ConversionAnimation.None;
+        RepeatAnimation.IsVisible = AnimationSpeedBox.IsEnabled;
+        SystemLanguage.IsVisible = _settings.Language == "auto";
+        SystemLanguage.Text = InterfaceLanguage.Names[Array.IndexOf(InterfaceLanguage.Codes, InterfaceLanguage.Resolve("auto")) - 1];
+        NotationExample.Text = InterfaceLanguage.NotationFor(_settings) switch
+        {
+            MathNotation.Brazilian => "sen(1,5) + tg(0,2)",
+            MathNotation.International => "sin(1.5) + tan(0.2)",
+            _ => "sin(1,5) + tan(0,2)",
+        };
         DelayLabel.Text = Format("Prefs.Delay.Value", _settings.ConvertAfterSeconds);
         DelaySlider.IsEnabled = _settings.AutoConvert;
         StabilizerLabel.Text = Format("Prefs.Stabilizer.Value", Math.Round(_settings.Stabilizer * 100));
@@ -213,6 +280,7 @@ public partial class PreferencesPanel : UserControl
         }
         LetterPreview.Text = Preview(_settings.LetterStyle);
         TranscriptionPreview.Show(_settings.Look);
+        MotionExample.SetLook(_settings.Look);
         UpdateShortcutButtons();
 
         // O estilo das letras só vale na transcrição tipográfica; na escrita à mão ele fica desativado.

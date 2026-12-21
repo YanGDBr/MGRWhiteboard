@@ -49,6 +49,11 @@ public partial class MainWindow : Window
         _session = new BoardFileSession(recoveryPath);
         _settingsPath = settingsPath ?? AppSettingsStore.DefaultPath;
         _settings = AppSettingsStore.Load(_settingsPath);
+        if (Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime
+            || _settings.Language != "auto")
+        {
+            InterfaceLanguage.Apply(this, _settings.Language);
+        }
         // Com preferências próprias (testes), a lista de recentes também é própria.
         _recent = new RecentBoards(settingsPath is null ? RecentBoards.DefaultPath : Path.ChangeExtension(settingsPath, ".recent.json"));
         _profilePath = profilePath ?? HandwritingProfileStore.DefaultPath;
@@ -101,6 +106,7 @@ public partial class MainWindow : Window
         Board.ScaleChanged += (_, _) => ZoomText.Text = $"{Math.Round(Board.ViewScale * 100)}%";
         SetUpToast();
         SetUpOverlay();
+        SetUpGuide();
         SetUpSearch();
         SetUpImport();
         Board.SymbolContextRequested += (_, e) => ShowSymbolMenu(e);
@@ -110,6 +116,15 @@ public partial class MainWindow : Window
             _openDoubt = null;
             DoubtPopup.Child = null;
         };
+        Board.ShapeMissed += (_, _) =>
+        {
+            StatusText.Text = Text("Shape.Missed");
+            ShowToast();
+        };
+        Board.ShapeContextRequested += (_, shape) =>
+            new ContextMenu { ItemsSource = ShapeMenu(shape), Placement = PlacementMode.Pointer }.Open(Board);
+        Board.ShapeAdded += (_, _) => AdvanceLesson(8);
+        Board.SelectionMoved += (_, _) => AdvanceLesson(6);
         Board.ShapeAdded += (_, detail) => StatusText.Text = Format("Shape.Recognized", Text($"ShapeDetail.{detail}"));
 
         AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
@@ -132,6 +147,7 @@ public partial class MainWindow : Window
             AutoConvert = _settings.AutoConvert,
             ConvertWithDoubt = ShouldConvertWithDoubt,
         };
+        _recognition.Converted += (_, expression) => GuideConverted(expression);
         _recognition.SuggestionsChanged += (_, _) =>
         {
             CloseStaleDoubtPanel();
@@ -350,6 +366,8 @@ public partial class MainWindow : Window
     {
         if (_history.Undo())
         {
+            GuideUndo();
+            Board.StopConversion();
             _recognition.OnHistoryNavigated();
             Board.PruneLayouts();
         }
@@ -359,6 +377,7 @@ public partial class MainWindow : Window
     {
         if (_history.Redo())
         {
+            Board.StopConversion();
             _recognition.OnHistoryNavigated();
             Board.PruneLayouts();
         }
@@ -442,6 +461,11 @@ public partial class MainWindow : Window
         {
             // Dúvida: "está certo" vem antes de tudo, para tirar o sublinhado.
             items.AddRange(DoubtMenuItems(symbol));
+            if (OnLesson(4) && items.Count == 0)
+            {
+                items.Add(Item(Format("Doubt.Correct", symbol.Text), () => AdvanceLesson(4)));
+            }
+
             IReadOnlyList<IReadOnlyList<MGR.Core.Geometry.InkPoint>> ink =
                 [.. symbol.Strokes.Select(document.FindStroke).OfType<MGR.Core.Ink.Stroke>().Select(s => (IReadOnlyList<MGR.Core.Geometry.InkPoint>)s.Points)];
 
@@ -469,6 +493,12 @@ public partial class MainWindow : Window
                 }
             }
 
+            // Só símbolos que existem em "Minha caligrafia" (o ponto da multiplicação é reconhecido pela forma).
+            if (HandwritingPanel.RepertoireEntryFor(symbol.Text) is not null)
+            {
+                items.Add(Item(Text("Menu.Teach"), () => OpenHandwritingProfile(symbol.Text, ink)));
+            }
+
             if (symbol.Strokes.Count >= 2)
             {
                 items.Add(Item(Text("Menu.SplitStrokes"), () => CorrectGrouping(DocumentCommands.Regroup(document, symbol.Strokes.Select(id => new[] { id })), symbol.Expression, symbol.Strokes)));
@@ -492,11 +522,6 @@ public partial class MainWindow : Window
 
             items.Add(Item(Text("Menu.FrameExpression"), () => FrameExpression(symbol.Expression)));
             items.Add(Item(Text("Menu.RestoreInk"), () => _history.Execute(DocumentCommands.RestoreInk(document, symbol.Expression.Id))));
-            // Só símbolos que existem em "Minha caligrafia" (o ponto da multiplicação é reconhecido pela forma).
-            if (HandwritingPanel.RepertoireEntryFor(symbol.Text) is not null)
-            {
-                items.Add(Item(Text("Menu.Teach"), () => OpenHandwritingProfile(symbol.Text, ink)));
-            }
         }
 
         return items;
@@ -546,6 +571,11 @@ public partial class MainWindow : Window
     /// <summary>Abre as preferências por cima da lousa (um painel só); cada mudança vale na hora e é salva.</summary>
     internal PreferencesPanel OpenPreferences()
     {
+        if (LibraryPanel.IsVisible)
+        {
+            AdvanceLesson(9);
+        }
+
         if (_preferences is { } open)
         {
             return open;
@@ -579,6 +609,24 @@ public partial class MainWindow : Window
             ShowToast();
         }
 
+        if (previous.Language != _settings.Language)
+        {
+            InterfaceLanguage.Apply(this, _settings.Language);
+            SubjectFlyout.Items.Clear();
+            SetUpContextMode();
+            UpdateTitle();
+            UpdateRecentMenu();
+            RefreshLibrary();
+            StatusText.Text = Text("Language.Restart");
+            ShowToast();
+        }
+
+        if (LessonCard.IsVisible && _settings.TutorialStep is >= 3 and < GuideComplete &&
+            (previous.Language != _settings.Language || previous.ToolKeys != _settings.ToolKeys))
+        {
+            UpdateLessonText(_settings.TutorialStep);
+        }
+
         ApplyAppearance();
         _recognition.IdleDelay = TimeSpan.FromSeconds(_settings.ConvertAfterSeconds);
         _recognition.AutoConvert = _settings.AutoConvert;
@@ -607,6 +655,8 @@ public partial class MainWindow : Window
             ThemeMode.Dark => ThemeVariant.Dark,
             _ => ThemeVariant.Default,
         };
+        Board.Animation = _settings.Animation;
+        Board.AnimationSpeed = _settings.AnimationSpeed;
         Board.UseTranscription(_settings.Look);
         Board.BackgroundPattern = _settings.Background;
         Board.WheelAction = _settings.WheelAction;
