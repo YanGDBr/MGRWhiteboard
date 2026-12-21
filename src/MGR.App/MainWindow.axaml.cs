@@ -43,7 +43,7 @@ public partial class MainWindow : Window
     /// biblioteca (os testes usam arquivos temporários, para nunca mexer nos arquivos reais da pessoa; com
     /// preferências próprias, a biblioteca fica numa pasta ao lado delas).
     /// </summary>
-    internal MainWindow(string recoveryPath, string? profilePath = null, string? settingsPath = null, string? libraryRoot = null)
+    internal MainWindow(string recoveryPath, string? profilePath = null, string? settingsPath = null, string? libraryRoot = null, string? launchPath = null)
     {
         InitializeComponent();
         _session = new BoardFileSession(recoveryPath);
@@ -78,7 +78,17 @@ public partial class MainWindow : Window
         SetUpToolGroups();
         SetUpFrames();
         ApplyAppearance();
-        ReopenLastBoard();
+        if (launchPath is null)
+        {
+            ReopenLastBoard();
+        }
+        else
+        {
+            _incomingBoards.Enqueue(launchPath);
+            Opened += (_, _) => ProcessIncomingBoards();
+        }
+
+        AboutMenuItem.Click += (_, _) => ShowAbout();
 
         FreePenButton.Click += (_, _) => SelectTool(BoardTool.FreePen);
         ShapePenButton.Click += (_, _) => SelectTool(BoardTool.ShapePen);

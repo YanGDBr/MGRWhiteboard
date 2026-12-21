@@ -1,0 +1,20 @@
+name: "Feature / Sugestão"
+description: "Propose an improvement. Sugira uma melhoria."
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Public reports expose attachments, including original strokes in .mgrwb files. Remove private data and use a new example board.
+        Anexos ficam públicos, inclusive os traços originais dos arquivos .mgrwb. Remova dados pessoais e use uma lousa nova de exemplo.
+  - type: textarea
+    id: field-0
+    attributes:
+      label: "What are you trying to do? / O que quer fazer?"
+    validations:
+      required: true
+  - type: textarea
+    id: field-1
+    attributes:
+      label: "Proposed behavior / Comportamento desejado"
+    validations:
+      required: true

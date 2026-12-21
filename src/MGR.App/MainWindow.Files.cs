@@ -37,6 +37,7 @@ public partial class MainWindow
         {
             _session.DiscardRecovery();
             RecoveryBanner.IsVisible = false;
+            ProcessIncomingBoards();
         };
         Opened += (_, _) => RecoveryBanner.IsVisible = _session.HasRecovery;
         Closing += OnClosing;
@@ -285,6 +286,7 @@ public partial class MainWindow
         }
 
         RecoveryBanner.IsVisible = false;
+        ProcessIncomingBoards();
     }
 
     /// <summary>Pergunta o que fazer com alterações não salvas. Devolve falso se a pessoa cancelou.</summary>

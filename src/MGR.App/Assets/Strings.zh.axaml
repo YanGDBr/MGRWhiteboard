@@ -1081,4 +1081,14 @@
   <sys:String x:Key="Prefs.Pressure.Hint">根据笔压调整新笔画的粗细。均匀墨迹、精确墨迹和荧光笔保持固定宽度。</sys:String>
   <sys:String x:Key="Prefs.IgnoreTouch">忽略书写区域的触摸操作</sys:String>
   <sys:String x:Key="Prefs.IgnoreTouch.Hint">手掌放在屏幕上不会留下痕迹。仍可使用笔和鼠标。</sys:String>
+  <sys:String x:Key="About.Title">关于 MGRWhiteboard</sys:String>
+  <sys:String x:Key="About.Credits">代码采用 GPL-3.0-only 许可 · © 2026 YanGDBr。识别数据来自 HWRT (ODbL 1.0) 和 UJI Pen Characters v2 (CC BY 4.0)。</sys:String>
+  <sys:String x:Key="About.Models">ink2latex r3 和 screen2tex 模型仅供非商业使用 (CC BY-NC-SA 4.0)。</sys:String>
+  <sys:String x:Key="About.Releases">查看版本</sys:String>
+  <sys:String x:Key="About.Licenses">许可证</sys:String>
+  <sys:String x:Key="Crash.Title">应用意外关闭</sys:String>
+  <sys:String x:Key="Crash.Hint">报告仅保存在本机。请在分享前检查内容。未发送任何数据。</sys:String>
+  <sys:String x:Key="Crash.Copy">复制详情</sys:String>
+  <sys:String x:Key="Crash.Logs">打开日志</sys:String>
+  <sys:String x:Key="Crash.Report">报告问题</sys:String>
 </ResourceDictionary>

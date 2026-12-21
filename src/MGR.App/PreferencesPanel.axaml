@@ -399,7 +399,7 @@
                     <ToggleSwitch x:Name="LearnCheck" Grid.Column="1" OnContent="" OffContent="" VerticalAlignment="Center" />
                   </Grid>
                 </Border>
-                <Border Classes="settingRow last">
+                <Border Classes="settingRow last" x:Name="SecondOpinionRow">
                   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
                     <StackPanel VerticalAlignment="Center">
                       <TextBlock Text="{DynamicResource Prefs.SecondOpinion}" Classes="rowTitle" />

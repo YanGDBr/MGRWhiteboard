@@ -1,0 +1,32 @@
+name: "App bug / Erro do aplicativo"
+description: "Report a crash or unexpected behavior. Relate uma falha ou comportamento inesperado."
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Public reports expose attachments, including original strokes in .mgrwb files. Remove private data and use a new example board.
+        Anexos ficam públicos, inclusive os traços originais dos arquivos .mgrwb. Remova dados pessoais e use uma lousa nova de exemplo.
+  - type: input
+    id: field-0
+    attributes:
+      label: "Version, edition and Windows / Versão, edição e Windows"
+    validations:
+      required: true
+  - type: textarea
+    id: field-1
+    attributes:
+      label: "Steps to reproduce / Passos para reproduzir"
+    validations:
+      required: true
+  - type: textarea
+    id: field-2
+    attributes:
+      label: "Expected result / Resultado esperado"
+    validations:
+      required: true
+  - type: textarea
+    id: field-3
+    attributes:
+      label: "Actual result / Resultado obtido"
+    validations:
+      required: true

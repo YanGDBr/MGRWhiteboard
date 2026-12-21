@@ -8,6 +8,7 @@ using Avalonia.Layout;
 
 using MGR.App.Board;
 using MGR.App.Settings;
+using MGR.Recognition.SecondOpinion;
 using MGR.Rendering;
 using MGR.Rendering.Handwriting;
 
@@ -53,6 +54,9 @@ public partial class PreferencesPanel : UserControl
     internal static readonly MGR.Rendering.Ink.InkCurve[] Curves = Enum.GetValues<MGR.Rendering.Ink.InkCurve>();
     private static readonly PaperColor[] Papers = Enum.GetValues<PaperColor>();
     internal static readonly MGR.Recognition.SecondOpinion.RecognitionEngine[] Engines = Enum.GetValues<MGR.Recognition.SecondOpinion.RecognitionEngine>();
+
+    private static RecognitionEngine AvailableEngine(RecognitionEngine engine) =>
+        SecondOpinionReaders.IsAvailable(engine) ? engine : RecognitionEngine.App;
     private static readonly PatternSize[] PatternSizes = Enum.GetValues<PatternSize>();
     private static readonly WheelSpeed[] WheelSpeeds = Enum.GetValues<WheelSpeed>();
     private static readonly HudSize[] HudSizes = Enum.GetValues<HudSize>();
@@ -189,7 +193,7 @@ public partial class PreferencesPanel : UserControl
         ReopenCheck.IsChecked = settings.ReopenLastBoard;
         LetterStyleBox.SelectedIndex = Array.IndexOf(LetterStyles, settings.LetterStyle);
         ConversionBox.SelectedIndex = Array.IndexOf(Conversions, settings.Conversion);
-        EngineBox.SelectedIndex = Array.IndexOf(Engines, settings.Engine);
+        EngineBox.SelectedIndex = Array.IndexOf(Engines, AvailableEngine(settings.Engine));
         DelaySlider.Value = settings.ConvertAfterSeconds;
         ProfileCheck.IsChecked = settings.UsePersonalProfile;
         LearnCheck.IsChecked = settings.LearnFromCorrections;
@@ -228,7 +232,8 @@ public partial class PreferencesPanel : UserControl
         HudBox.ItemsSource = HudSizes.Select(h => Text($"Prefs.HudSize.{h}.Short")).ToList();
         LetterStyleBox.ItemsSource = LetterStyles.Select(s => Text($"Prefs.LetterStyle.{s}")).ToList();
         ConversionBox.ItemsSource = Conversions.Select(c => Text($"Prefs.Conversion.{c}")).ToList();
-        // Um motor sem o modelo na pasta do app aparece, mas não pode ser escolhido.
+        SecondOpinionRow.IsVisible = SecondOpinionReaders.IsAvailable(RecognitionEngine.Combined);
+        EngineBox.IsVisible = Engines.Skip(1).Any(SecondOpinionReaders.IsAvailable);
         EngineBox.ItemsSource = Engines.Select(e => new ListBoxItem
         {
             Content = Text($"Prefs.Engine.{e}"),
@@ -272,7 +277,7 @@ public partial class PreferencesPanel : UserControl
         InkLookName.Text = Text($"Prefs.Ink.{_settings.InkLook}");
         InkLookDescription.Text = Text($"Prefs.Ink.{_settings.InkLook}.Description");
         ConversionDescription.Text = Text($"Prefs.Conversion.{_settings.Conversion}.Hint");
-        EngineDescription.Text = Text($"Prefs.Engine.{_settings.Engine}.Hint");
+        EngineDescription.Text = Text($"Prefs.Engine.{AvailableEngine(_settings.Engine)}.Hint");
         foreach (InkPreview tile in _inkTilePreviews)
         {
             tile.Stabilizer = _settings.Stabilizer;

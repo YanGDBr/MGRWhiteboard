@@ -1081,4 +1081,14 @@
   <sys:String x:Key="Prefs.Pressure.Hint">दबाव से नई रेखाओं की मोटाई बदलती है। एकसमान और सटीक स्याही और हाइलाइटर की मोटाई स्थिर रहती है।</sys:String>
   <sys:String x:Key="Prefs.IgnoreTouch">लिखने की जगह पर स्पर्श अनदेखा करें</sys:String>
   <sys:String x:Key="Prefs.IgnoreTouch.Hint">बिना निशान छोड़े हाथ टिकाएँ। पेन और माउस काम करते रहेंगे।</sys:String>
+  <sys:String x:Key="About.Title">MGRWhiteboard के बारे में</sys:String>
+  <sys:String x:Key="About.Credits">GPL-3.0-only लाइसेंस · © 2026 YanGDBr। पहचान के लिए HWRT (ODbL 1.0) और UJI Pen Characters v2 (CC BY 4.0) के डेटा का उपयोग होता है।</sys:String>
+  <sys:String x:Key="About.Models">ink2latex r3 और screen2tex मॉडल केवल गैर-व्यावसायिक उपयोग के लिए हैं (CC BY-NC-SA 4.0)।</sys:String>
+  <sys:String x:Key="About.Releases">संस्करण देखें</sys:String>
+  <sys:String x:Key="About.Licenses">लाइसेंस</sys:String>
+  <sys:String x:Key="Crash.Title">ऐप अचानक बंद हो गया</sys:String>
+  <sys:String x:Key="Crash.Hint">रिपोर्ट इसी कंप्यूटर पर है। साझा करने से पहले विवरण जाँचें। कोई डेटा नहीं भेजा गया।</sys:String>
+  <sys:String x:Key="Crash.Copy">विवरण कॉपी करें</sys:String>
+  <sys:String x:Key="Crash.Logs">लॉग खोलें</sys:String>
+  <sys:String x:Key="Crash.Report">समस्या बताएँ</sys:String>
 </ResourceDictionary>

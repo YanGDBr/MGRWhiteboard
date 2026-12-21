@@ -1103,4 +1103,14 @@
   <sys:String x:Key="Prefs.Pressure.Hint">A força da ponta varia a espessura dos novos traços. A tinta Uniforme, a Exata e o marca-texto mantêm a largura fixa.</sys:String>
   <sys:String x:Key="Prefs.IgnoreTouch">Ignorar toque nas áreas de escrita</sys:String>
   <sys:String x:Key="Prefs.IgnoreTouch.Hint">Apoie a mão sem deixar marcas. A caneta e o mouse continuam funcionando.</sys:String>
+  <sys:String x:Key="About.Title">Sobre o MGRWhiteboard</sys:String>
+  <sys:String x:Key="About.Credits">Código sob licença GPL-3.0-only · © 2026 YanGDBr. O reconhecimento usa dados de HWRT (ODbL 1.0) e UJI Pen Characters v2 (CC BY 4.0).</sys:String>
+  <sys:String x:Key="About.Models">Os modelos ink2latex r3 e screen2tex são de uso não comercial (CC BY-NC-SA 4.0).</sys:String>
+  <sys:String x:Key="About.Releases">Ver versões</sys:String>
+  <sys:String x:Key="About.Licenses">Licenças</sys:String>
+  <sys:String x:Key="Crash.Title">O aplicativo fechou inesperadamente</sys:String>
+  <sys:String x:Key="Crash.Hint">O relatório ficou neste computador. Revise os detalhes antes de compartilhá-los. Nenhum dado foi enviado.</sys:String>
+  <sys:String x:Key="Crash.Copy">Copiar detalhes</sys:String>
+  <sys:String x:Key="Crash.Logs">Abrir registros</sys:String>
+  <sys:String x:Key="Crash.Report">Relatar problema</sys:String>
 </ResourceDictionary>

@@ -1081,4 +1081,14 @@
   <sys:String x:Key="Prefs.Pressure.Hint">筆圧で新しい線の太さが変わります。均一・正確なインクと蛍光ペンは太さが一定です。</sys:String>
   <sys:String x:Key="Prefs.IgnoreTouch">書き込み領域のタッチ操作を無視する</sys:String>
   <sys:String x:Key="Prefs.IgnoreTouch.Hint">手を置いても跡がつきません。ペンとマウスは引き続き使えます。</sys:String>
+  <sys:String x:Key="About.Title">MGRWhiteboard について</sys:String>
+  <sys:String x:Key="About.Credits">GPL-3.0-only ライセンス · © 2026 YanGDBr。認識用データは HWRT (ODbL 1.0) と UJI Pen Characters v2 (CC BY 4.0) を使用しています。</sys:String>
+  <sys:String x:Key="About.Models">ink2latex r3 と screen2tex は非営利目的に限り利用できます (CC BY-NC-SA 4.0)。</sys:String>
+  <sys:String x:Key="About.Releases">リリース一覧</sys:String>
+  <sys:String x:Key="About.Licenses">ライセンス</sys:String>
+  <sys:String x:Key="Crash.Title">予期しない終了</sys:String>
+  <sys:String x:Key="Crash.Hint">レポートはこの端末に保存されました。共有前に内容を確認してください。データは送信されていません。</sys:String>
+  <sys:String x:Key="Crash.Copy">詳細をコピー</sys:String>
+  <sys:String x:Key="Crash.Logs">ログを開く</sys:String>
+  <sys:String x:Key="Crash.Report">問題を報告</sys:String>
 </ResourceDictionary>

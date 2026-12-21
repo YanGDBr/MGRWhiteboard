@@ -11,7 +11,6 @@
 ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)
 ![Avalonia UI](https://img.shields.io/badge/interface-Avalonia-8B44AC)
 ![Offline](https://img.shields.io/badge/funciona-100%25%20offline-2EA44F)
-![Testes](https://img.shields.io/badge/testes-900%2B-2EA44F)
 
 [English](README.md) · **Português**
 
@@ -24,6 +23,25 @@ Escreva à mão `x² + 2x = 3`, `F = m·a` ou `N₂ + 3H₂ ⇌ 2NH₃`, com o m
 Toda conversão **pode ser desfeita**: os seus traços originais ficam guardados, um clique direito os traz de volta e, quando o app não tem certeza, ele deixa o manuscrito como está e pergunta.
 
 Roda **inteiro no seu computador**. Sem conta, sem nuvem, sem chamadas de rede, sem telemetria.
+
+![Conversão da fórmula escrita à mão](assets/previews/conversion.gif)
+
+## Download para Windows 11 x64
+
+Na [página de versões](https://github.com/YanGDBr/MGRWhiteboard/releases), escolha a edição e o formato. O .NET está incluído.
+
+| Edição | Reconhecimento |
+|---|---|
+| **Completa** | Motor próprio, ink2latex r3, screen2tex e Combinado. Inclui modelos de uso não comercial. |
+| **Lite** | Motor próprio e Minha caligrafia, sem os dois modelos extras. |
+
+- **Setup.exe** instala para o usuário atual, cria o atalho no menu Iniciar e associa arquivos `.mgrwb`.
+- **Portable.zip** funciona sem instalar. Extraia tudo em uma pasta nova e abra `MGRWhiteboard.exe`.
+
+A v0.1.0 vem sem assinatura digital. O Windows pode mostrar um aviso de editor desconhecido. Baixe apenas de uma fonte de confiança e compare o resultado de `Get-FileHash .\nome-do-arquivo` no PowerShell com o valor em `SHA256SUMS.txt`.
+
+[Guia rápido e dúvidas frequentes](GUIDE.md#português) · [Novidades](CHANGELOG.md)
+
 
 ## Destaques
 
@@ -43,39 +61,22 @@ Roda **inteiro no seu computador**. Sem conta, sem nuvem, sem chamadas de rede, 
 **Uma lousa de estudo completa**
 - Lousa infinita com zoom suave, fundos de pontos, quadriculado, pautado e milimetrado, temas claro e escuro que seguem o Windows.
 - Caneta de fórmula, caneta livre, marca-texto, borracha parcial ou do traço inteiro, laço (mover, redimensionar, girar, mudar a cor), formas que se endireitam sozinhas, sólidos 3D.
-- Fórmulas digitadas (`x^2 + 2x = 3`, `N_2 + 3H_2 <=> 2NH_3`), texto, imagens coladas, tabelas.
+- Fórmulas digitadas (`x^2 + 2x = 3`, `N_2 + 3H_2 <=> 2NH_3`), texto, imagens, PDFs importados e tabelas.
 - Física (vetores, ângulos, plano inclinado, circuitos), química (fórmulas estruturais, átomo de Bohr, tabela periódica completa), gráficos.
 - Para estudar: cartões que escondem a resposta, ponteiro laser, modo apresentação, rever a resolução traço a traço, lugares marcados e ligações.
 - Paleta de comandos, atalhos configuráveis, desfazer e refazer em tudo, salvamento automático e recuperação.
 - 9 tintas digitais (entre elas os estilos Signature Pad, Atrament, Google Ink e Wacom WILL) e 5 técnicas de curva.
 
-## Em números
-
-| | |
+| Plano inclinado | Estrutura química |
 |---|---|
-| Símbolos reconhecidos | ~130 no vocabulário do app, de um modelo com 375 classes |
-| Estilos de transcrição | 20 (4 canetas, 12 fontes manuscritas, 4 tipográficos) |
-| Chamadas de rede | 0 |
-| Testes automáticos | 900+ (xUnit, incluindo testes da interface sem janela) |
-| Código-fonte | ~35.000 linhas de C# e XAML |
-| Tempo de reconhecimento | dezenas de milissegundos por fórmula, num processador de notebook comum |
-
-Os números de acerto medidos com pessoas novas entram aqui depois do teste com usuários previsto para a primeira versão.
-
-## Download
-
-A primeira versão pública (**v0.1.0**) está sendo preparada. Ela virá num ZIP portátil e num instalador para Windows x64, com tudo incluído: não precisa instalar o .NET.
-
-Até lá, dá para compilar a partir do código (abaixo).
-
-> **SmartScreen do Windows**: as primeiras versões não têm assinatura digital, então o Windows pode mostrar "O Windows protegeu o computador". Clique em *Mais informações* → *Executar assim mesmo*. O SHA-256 de cada arquivo estará na página da versão.
+| ![Física](assets/previews/physics.png) | ![Química](assets/previews/chemistry.png) |
 
 ## Compilar a partir do código
 
 Requisitos: Windows 11 x64 e o [SDK do .NET 10](https://dotnet.microsoft.com/download/dotnet/10.0) (10.0.404 ou mais novo, ver `global.json`).
 
 ```powershell
-git clone <endereço-do-repositório>
+git clone https://github.com/YanGDBr/MGRWhiteboard.git
 cd MGRWhiteboard
 dotnet build MGRWhiteboard.slnx
 dotnet test --solution MGRWhiteboard.slnx
@@ -95,13 +96,11 @@ dotnet run --project src/MGR.App
 | Paleta de comandos e todos os atalhos | `Ctrl+K` |
 | Nova / abrir / salvar lousa (`.mgrwb`) | `Ctrl+N` / `Ctrl+O` / `Ctrl+S` |
 
-## Privacidade
+## Privacidade e idiomas
 
-Tudo fica no seu computador. As lousas são arquivos `.mgrwb` onde você salvar; as preferências e o seu perfil de caligrafia ficam em `%AppData%\MGRWhiteboard`. Apague essa pasta para apagá-los.
+A biblioteca padrão fica em `Documentos\MGRWhiteboard`. O [guia](GUIDE.md#português) explica onde ficam os dados locais, como fazer backup e como usar `portable.flag`.
 
-## Idiomas
-
-Hoje a interface está em português do Brasil. Inglês, espanhol, chinês simplificado, hindi, árabe, francês, russo, japonês e alemão estão previstos para a primeira versão. O reconhecimento da escrita lê algarismos, letras latinas e gregas e símbolos matemáticos, qualquer que seja o idioma da interface.
+A interface está disponível em português do Brasil, inglês, espanhol, francês, alemão, russo, japonês, chinês simplificado, hindi e árabe. A leitura de fórmulas cobre algarismos, letras latinas e gregas e símbolos matemáticos, independentemente do idioma da interface.
 
 ## Como funciona
 
@@ -124,9 +123,7 @@ As bibliotecas do núcleo não dependem de nenhuma biblioteca de interface, ent�
 
 ## Como contribuir
 
-Relatos de erros, erros de reconhecimento, traduções e pull requests são bem-vindos.
-
-Ao relatar um erro de reconhecimento, você pode anexar a lousa `.mgrwb`. Lembre-se de que tudo o que é anexado a uma issue pública, inclusive a sua escrita, fica público.
+Veja [como contribuir](CONTRIBUTING.md#português) e [como relatar uma falha de segurança](SECURITY.md). Os arquivos `.mgrwb` preservam sua escrita original. Use um exemplo sem dados pessoais em relatos públicos.
 
 ## Licença
 

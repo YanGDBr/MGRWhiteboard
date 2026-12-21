@@ -1081,4 +1081,14 @@
   <sys:String x:Key="Prefs.Pressure.Hint">يتغيّر سمك الخطوط الجديدة حسب الضغط. يبقى سمك الحبر الموحّد والدقيق وقلم التمييز ثابتًا.</sys:String>
   <sys:String x:Key="Prefs.IgnoreTouch">تجاهل اللمس في مناطق الكتابة</sys:String>
   <sys:String x:Key="Prefs.IgnoreTouch.Hint">ضع يدك دون ترك علامات. يظل القلم والفأرة متاحين.</sys:String>
+  <sys:String x:Key="About.Title">حول MGRWhiteboard</sys:String>
+  <sys:String x:Key="About.Credits">الشفرة بترخيص GPL-3.0-only · © 2026 YanGDBr. بيانات التعرف من HWRT (ODbL 1.0) وUJI Pen Characters v2 (CC BY 4.0).</sys:String>
+  <sys:String x:Key="About.Models">نموذجا ink2latex r3 وscreen2tex للاستخدام غير التجاري فقط (CC BY-NC-SA 4.0).</sys:String>
+  <sys:String x:Key="About.Releases">عرض الإصدارات</sys:String>
+  <sys:String x:Key="About.Licenses">التراخيص</sys:String>
+  <sys:String x:Key="Crash.Title">أُغلق التطبيق بشكل غير متوقع</sys:String>
+  <sys:String x:Key="Crash.Hint">حُفظ التقرير على هذا الجهاز. راجع التفاصيل قبل مشاركتها. لم تُرسل أي بيانات.</sys:String>
+  <sys:String x:Key="Crash.Copy">نسخ التفاصيل</sys:String>
+  <sys:String x:Key="Crash.Logs">فتح السجلات</sys:String>
+  <sys:String x:Key="Crash.Report">الإبلاغ عن مشكلة</sys:String>
 </ResourceDictionary>

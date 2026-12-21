@@ -1081,4 +1081,14 @@
   <sys:String x:Key="Prefs.Pressure.Hint">La presión cambia el grosor de los trazos nuevos. Las tintas uniforme y exacta y el resaltador mantienen un grosor fijo.</sys:String>
   <sys:String x:Key="Prefs.IgnoreTouch">Ignorar toques en las áreas de escritura</sys:String>
   <sys:String x:Key="Prefs.IgnoreTouch.Hint">Apoya la mano sin dejar marcas. El lápiz y el ratón siguen funcionando.</sys:String>
+  <sys:String x:Key="About.Title">Acerca de MGRWhiteboard</sys:String>
+  <sys:String x:Key="About.Credits">Código GPL-3.0-only · © 2026 YanGDBr. El reconocimiento utiliza datos de HWRT (ODbL 1.0) y UJI Pen Characters v2 (CC BY 4.0).</sys:String>
+  <sys:String x:Key="About.Models">Los modelos ink2latex r3 y screen2tex son de uso no comercial (CC BY-NC-SA 4.0).</sys:String>
+  <sys:String x:Key="About.Releases">Ver versiones</sys:String>
+  <sys:String x:Key="About.Licenses">Licencias</sys:String>
+  <sys:String x:Key="Crash.Title">La aplicación se cerró inesperadamente</sys:String>
+  <sys:String x:Key="Crash.Hint">El informe se guardó en este equipo. Revísalo antes de compartirlo. No se envió ningún dato.</sys:String>
+  <sys:String x:Key="Crash.Copy">Copiar detalles</sys:String>
+  <sys:String x:Key="Crash.Logs">Abrir registros</sys:String>
+  <sys:String x:Key="Crash.Report">Informar de un problema</sys:String>
 </ResourceDictionary>

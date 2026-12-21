@@ -84,6 +84,8 @@
                 <MenuItem x:Name="TutorialMenuItem" Header="{DynamicResource Guide.Replay}" />
                 <MenuItem x:Name="HelpShortcutsMenuItem" Header="{DynamicResource Command.Commands}" />
                 <MenuItem x:Name="WritingTipsMenuItem" Header="{DynamicResource Guide.Tips}" />
+                <Separator />
+                <MenuItem x:Name="AboutMenuItem" Header="{DynamicResource About.Title}" />
               </MenuItem>
               <MenuItem x:Name="CommandsMenuItem" Header="{DynamicResource Menu.Commands}" InputGesture="Ctrl+K">
                 <MenuItem.Icon>

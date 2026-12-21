@@ -1,0 +1,26 @@
+name: "Translation / Tradução"
+description: "Correct a translation or a clipped label. Corrija um texto ou uma tradução."
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Public reports expose attachments, including original strokes in .mgrwb files. Remove private data and use a new example board.
+        Anexos ficam públicos, inclusive os traços originais dos arquivos .mgrwb. Remova dados pessoais e use uma lousa nova de exemplo.
+  - type: input
+    id: field-0
+    attributes:
+      label: "Language and screen / Idioma e tela"
+    validations:
+      required: true
+  - type: textarea
+    id: field-1
+    attributes:
+      label: "Current text / Texto atual"
+    validations:
+      required: true
+  - type: textarea
+    id: field-2
+    attributes:
+      label: "Suggested wording / Sugestão de texto"
+    validations:
+      required: true

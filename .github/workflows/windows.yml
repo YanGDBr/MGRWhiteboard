@@ -1,0 +1,75 @@
+name: Windows
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet build MGRWhiteboard.slnx -c Release
+      - run: dotnet test --solution MGRWhiteboard.slnx -c Release --no-build
+
+  packages:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Preparar instaladores e ZIPs
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content Directory.Build.props -Raw)).Project.PropertyGroup.Version
+          if ($env:GITHUB_REF_NAME -ne "v$version") { throw 'A versão não corresponde à tag.' }
+          $installer = Join-Path $env:RUNNER_TEMP 'innosetup.exe'
+          $folder = Join-Path $env:RUNNER_TEMP 'inno'
+          Invoke-WebRequest 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe' -OutFile $installer
+          if ((Get-FileHash $installer).Hash -ne 'A549929319F9120716677C685535CA4671E4B937B5FDC87E2585F32D8EB30E8C') {
+            throw 'O instalador do Inno Setup não corresponde à versão fixada.'
+          }
+          $params = @('/PORTABLE=1','/CURRENTUSER','/VERYSILENT','/NORESTART','/SUPPRESSMSGBOXES',('/DIR="' + $folder + '"'))
+          $process = Start-Process $installer -ArgumentList $params -Wait -WindowStyle Hidden -PassThru
+          if ($process.ExitCode) { throw 'Falha ao preparar o Inno Setup.' }
+          ./packaging/Build.ps1 -Compiler "$folder/ISCC.exe"
+          Copy-Item ".github/releases/v$version.md" "artifacts/releases/v$version/notes.md"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: artifacts/releases/${{ github.ref_name }}/
+          if-no-files-found: error
+          compression-level: 0
+
+  draft:
+    needs: packages
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-x64
+          path: packages
+      - name: Criar rascunho sem publicar
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $notes = Get-ChildItem packages -Filter notes.md -Recurse -File
+          $files = @(Get-ChildItem -LiteralPath $notes.DirectoryName -File | Where-Object Name -ne 'notes.md' | ForEach-Object FullName)
+          gh release create "$env:GITHUB_REF_NAME" @files --repo "$env:GITHUB_REPOSITORY" --draft --verify-tag --title "MGRWhiteboard $env:GITHUB_REF_NAME" --notes-file "$($notes.FullName)"

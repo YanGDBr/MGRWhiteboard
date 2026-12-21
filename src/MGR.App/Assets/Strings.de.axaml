@@ -1081,4 +1081,14 @@
   <sys:String x:Key="Prefs.Pressure.Hint">Der Druck bestimmt die Breite neuer Striche. Gleichmäßige und exakte Tinte sowie der Textmarker behalten ihre Breite.</sys:String>
   <sys:String x:Key="Prefs.IgnoreTouch">Berührungen im Schreibbereich ignorieren</sys:String>
   <sys:String x:Key="Prefs.IgnoreTouch.Hint">Legen Sie die Hand auf, ohne Spuren zu hinterlassen. Stift und Maus bleiben aktiv.</sys:String>
+  <sys:String x:Key="About.Title">Über MGRWhiteboard</sys:String>
+  <sys:String x:Key="About.Credits">GPL-3.0-only-Lizenz · © 2026 YanGDBr. Erkennungsdaten von HWRT (ODbL 1.0) und UJI Pen Characters v2 (CC BY 4.0).</sys:String>
+  <sys:String x:Key="About.Models">ink2latex r3 und screen2tex sind nur für nichtkommerzielle Nutzung (CC BY-NC-SA 4.0).</sys:String>
+  <sys:String x:Key="About.Releases">Versionen</sys:String>
+  <sys:String x:Key="About.Licenses">Lizenzen</sys:String>
+  <sys:String x:Key="Crash.Title">Unerwartetes Programmende</sys:String>
+  <sys:String x:Key="Crash.Hint">Der Bericht wurde lokal gespeichert. Prüfen Sie ihn vor dem Teilen. Es wurden keine Daten gesendet.</sys:String>
+  <sys:String x:Key="Crash.Copy">Details kopieren</sys:String>
+  <sys:String x:Key="Crash.Logs">Protokolle öffnen</sys:String>
+  <sys:String x:Key="Crash.Report">Problem melden</sys:String>
 </ResourceDictionary>

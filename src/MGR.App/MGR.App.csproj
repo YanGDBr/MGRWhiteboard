@@ -13,6 +13,7 @@
   <ItemGroup>
     <!-- Ícone da janela; o arquivo-fonte fica em assets/app-icon. -->
     <AvaloniaResource Include="..\..\assets\app-icon\mgrwhiteboard.ico" Link="Assets\mgrwhiteboard.ico" />
+    <AvaloniaResource Include="..\..\assets\app-icon\mgrwhiteboard-256.png" Link="Assets\brand.png" />
     <!-- Fonte matemática STIX Two Math (SIL OFL 1.1); licença em assets/fonts/STIX-OFL.txt. -->
     <AvaloniaResource Include="..\..\assets\fonts\STIXTwoMath-Regular.otf" Link="Assets\Fonts\STIXTwoMath-Regular.otf" />
     <!-- Latin Modern Math (GUST Font License; ver assets/fonts/GUST-FONT-LICENSE.txt) e Fira Math (SIL OFL 1.1; ver assets/fonts/FiraMath-OFL.txt). -->

@@ -12,5 +12,7 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <Company>MGR</Company>
     <Product>MGRWhiteboard</Product>
+    <Version>0.1.0</Version>
+    <RepositoryUrl>https://github.com/YanGDBr/MGRWhiteboard</RepositoryUrl>
   </PropertyGroup>
 </Project>

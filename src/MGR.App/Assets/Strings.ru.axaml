@@ -1081,4 +1081,14 @@
   <sys:String x:Key="Prefs.Pressure.Hint">Нажим меняет толщину новых штрихов. У равномерных и точных чернил и маркера толщина постоянна.</sys:String>
   <sys:String x:Key="Prefs.IgnoreTouch">Игнорировать касания в области письма</sys:String>
   <sys:String x:Key="Prefs.IgnoreTouch.Hint">Можно опереться на экран рукой, не оставляя следов. Перо и мышь остаются активными.</sys:String>
+  <sys:String x:Key="About.Title">О MGRWhiteboard</sys:String>
+  <sys:String x:Key="About.Credits">Код под лицензией GPL-3.0-only · © 2026 YanGDBr. Данные для распознавания из HWRT (ODbL 1.0) и UJI Pen Characters v2 (CC BY 4.0).</sys:String>
+  <sys:String x:Key="About.Models">Модели ink2latex r3 и screen2tex только для некоммерческого использования (CC BY-NC-SA 4.0).</sys:String>
+  <sys:String x:Key="About.Releases">Версии</sys:String>
+  <sys:String x:Key="About.Licenses">Лицензии</sys:String>
+  <sys:String x:Key="Crash.Title">Приложение неожиданно закрылось</sys:String>
+  <sys:String x:Key="Crash.Hint">Отчёт хранится на этом компьютере. Проверьте его перед публикацией. Данные не отправлялись.</sys:String>
+  <sys:String x:Key="Crash.Copy">Копировать сведения</sys:String>
+  <sys:String x:Key="Crash.Logs">Открыть журналы</sys:String>
+  <sys:String x:Key="Crash.Report">Сообщить об ошибке</sys:String>
 </ResourceDictionary>

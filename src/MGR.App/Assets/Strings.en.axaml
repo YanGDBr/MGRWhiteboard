@@ -1081,4 +1081,14 @@
   <sys:String x:Key="Prefs.Pressure.Hint">Pressure changes the width of new strokes. Uniform ink, Exact ink and the highlighter keep a fixed width.</sys:String>
   <sys:String x:Key="Prefs.IgnoreTouch">Ignore touch in writing areas</sys:String>
   <sys:String x:Key="Prefs.IgnoreTouch.Hint">Rest your hand without leaving marks. The pen and mouse still work.</sys:String>
+  <sys:String x:Key="About.Title">About MGRWhiteboard</sys:String>
+  <sys:String x:Key="About.Credits">GPL-3.0-only-licensed code · © 2026 YanGDBr. Recognition uses data from HWRT (ODbL 1.0) and UJI Pen Characters v2 (CC BY 4.0).</sys:String>
+  <sys:String x:Key="About.Models">The ink2latex r3 and screen2tex models are for noncommercial use (CC BY-NC-SA 4.0).</sys:String>
+  <sys:String x:Key="About.Releases">View releases</sys:String>
+  <sys:String x:Key="About.Licenses">Licenses</sys:String>
+  <sys:String x:Key="Crash.Title">The app closed unexpectedly</sys:String>
+  <sys:String x:Key="Crash.Hint">This report is stored locally. Review the details before sharing. No data was sent.</sys:String>
+  <sys:String x:Key="Crash.Copy">Copy details</sys:String>
+  <sys:String x:Key="Crash.Logs">Open logs</sys:String>
+  <sys:String x:Key="Crash.Report">Report issue</sys:String>
 </ResourceDictionary>

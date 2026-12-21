@@ -1081,4 +1081,14 @@
   <sys:String x:Key="Prefs.Pressure.Hint">La pression règle l’épaisseur des nouveaux traits. Les encres uniforme et exacte et le surligneur gardent une largeur fixe.</sys:String>
   <sys:String x:Key="Prefs.IgnoreTouch">Ignorer le toucher dans les zones d’écriture</sys:String>
   <sys:String x:Key="Prefs.IgnoreTouch.Hint">Posez la main sans laisser de marques. Le stylet et la souris restent actifs.</sys:String>
+  <sys:String x:Key="About.Title">À propos de MGRWhiteboard</sys:String>
+  <sys:String x:Key="About.Credits">Code sous licence GPL-3.0-only · © 2026 YanGDBr. Données de reconnaissance de HWRT (ODbL 1.0) et de UJI Pen Characters v2 (CC BY 4.0).</sys:String>
+  <sys:String x:Key="About.Models">Les modèles ink2latex r3 et screen2tex sont réservés à un usage non commercial (CC BY-NC-SA 4.0).</sys:String>
+  <sys:String x:Key="About.Releases">Versions</sys:String>
+  <sys:String x:Key="About.Licenses">Licences</sys:String>
+  <sys:String x:Key="Crash.Title">Fermeture inattendue de l’application</sys:String>
+  <sys:String x:Key="Crash.Hint">Le rapport est stocké sur cet ordinateur. Vérifiez-le avant de le partager. Aucune donnée envoyée.</sys:String>
+  <sys:String x:Key="Crash.Copy">Copier les détails</sys:String>
+  <sys:String x:Key="Crash.Logs">Ouvrir les journaux</sys:String>
+  <sys:String x:Key="Crash.Report">Signaler un problème</sys:String>
 </ResourceDictionary>
