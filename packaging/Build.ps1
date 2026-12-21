@@ -30,6 +30,22 @@ if ($LASTEXITCODE -ne 0) { throw 'Falha ao gerar o aplicativo.' }
 
 $notices = (New-Item -ItemType Directory -Path "$full/licenses" -Force).FullName
 Copy-Item -LiteralPath LICENSE,THIRD-PARTY-NOTICES.md -Destination $notices
+$source = "https://github.com/YanGDBr/MGRWhiteboard/tree/v$version"
+@"
+MGRWhiteboard $version · Copyright © 2026 YanGDBr
+SPDX-License-Identifier: GPL-3.0-only
+
+You may redistribute and modify this program under the GNU General Public
+License version 3 only. It comes without warranty. See LICENSE for details.
+Third-party components and optional models retain their own terms.
+
+Você pode redistribuir e modificar este programa conforme a Licença Pública
+Geral GNU, somente versão 3. Ele é fornecido sem garantia. Consulte LICENSE.
+Componentes de terceiros e modelos opcionais mantêm suas próprias licenças.
+
+Corresponding source code / Código-fonte correspondente
+$source
+"@ | Set-Content -LiteralPath "$notices/MGRWhiteboard.txt" -Encoding utf8
 Copy-Item -Path "$PSScriptRoot/licenses/*.txt" -Destination $notices
 Copy-Item -Path 'assets/fonts/*.txt','assets/fonts/handwriting/*.txt' -Destination $notices
 Copy-Item -LiteralPath 'assets/app-icon/board.ico',"$PSScriptRoot/README.txt","$PSScriptRoot/Full.txt" -Destination $full

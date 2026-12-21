@@ -13,6 +13,7 @@
     <Company>MGR</Company>
     <Product>MGRWhiteboard</Product>
     <Version>0.1.0</Version>
+    <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/YanGDBr/MGRWhiteboard</RepositoryUrl>
   </PropertyGroup>
 </Project>

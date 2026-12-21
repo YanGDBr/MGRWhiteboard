@@ -141,6 +141,6 @@ See [how to contribute](CONTRIBUTING.md) and [how to report a security issue](SE
 
 ## License
 
-The source code is released under the [GPL-3.0-only License](LICENSE).
+Copyright © 2026 YanGDBr. MGRWhiteboard code is licensed under the [GNU General Public License, version 3 only](LICENSE) (`GPL-3.0-only`). You may redistribute and modify it under those terms. It comes without warranty.
 
 Bundled fonts (SIL OFL, GUST) and trained models keep their own licenses, listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The symbol classifier and grouping models were trained on the [HWRT database](https://zenodo.org/records/50022) (ODbL) and [UJI Pen Characters v2](https://doi.org/10.24432/C5FG8S) (CC BY 4.0). The optional second-opinion models ([ink2latex](https://github.com/aburousan/ink2latex) and [screen2tex](https://huggingface.co/wei2hu0/screen2tex-student)) are CC BY-NC-SA 4.0: builds that include them are for non-commercial use only. The app works fully without them.

@@ -2,6 +2,9 @@ MGRWhiteboard | Windows 11 x64
 https://github.com/YanGDBr/MGRWhiteboard
 
 ENGLISH
+MGRWhiteboard code is licensed under GPL-3.0-only. See licenses\MGRWhiteboard.txt
+for the source code link and licenses\LICENSE for the full terms.
+
 Extract the entire ZIP into a new folder before opening MGRWhiteboard.exe.
 The .NET runtime is included. Keep all files together. The installer also
 adds the Start menu shortcut and registers .mgrwb files with Windows.
@@ -21,6 +24,9 @@ The Full download includes noncommercial models (see Full.txt).
 Lite omits these models. See licenses\ for source credits and license terms.
 
 PORTUGUÊS
+O código do MGRWhiteboard usa GPL-3.0-only. O link do código-fonte fica em
+licenses\MGRWhiteboard.txt e a licença completa em licenses\LICENSE.
+
 Extraia o ZIP inteiro em uma pasta nova antes de abrir MGRWhiteboard.exe.
 O .NET já vem incluído. Mantenha os arquivos juntos. O instalador também
 cria o atalho no menu Iniciar e associa os arquivos .mgrwb ao aplicativo.
